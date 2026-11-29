@@ -1,0 +1,35 @@
+{
+ "base": {
+  "c": 0.7,
+  "depth": 4,
+  "dets": 8
+ },
+ "cand": {
+  "c": 0.5,
+  "depth": 4,
+  "dets": 8
+ },
+ "iters": 8000,
+ "shard": 3,
+ "shards": 6,
+ "done": {
+  "411": [
+   0,
+   0
+  ],
+  "417": [
+   0,
+   1
+  ]
+ },
+ "halves": {
+  "423": {
+   "A": 0
+  }
+ },
+ "errors": 1,
+ "errorSamples": [
+  "側2：いちばんの手は選べず、4番目の手を打った（探索の上位 move 2、move 4、move 3、選べる手 {\"kind\":\"move\",\"slot\":0}{\"kind\":\"switch\",\"to\":0}、本当の場 Garchomp、記録係の場 garchomp）"
+ ],
+ "gameSeconds": 2022.696
+}
