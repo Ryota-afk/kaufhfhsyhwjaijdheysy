@@ -1,0 +1,31 @@
+{
+ "base": {
+  "c": 0.7,
+  "depth": 4,
+  "dets": 8
+ },
+ "cand": {
+  "c": 0.5,
+  "depth": 4,
+  "dets": 8
+ },
+ "iters": 8000,
+ "shard": 4,
+ "shards": 6,
+ "done": {
+  "442": [
+   0,
+   1
+  ],
+  "448": [
+   0,
+   1
+  ]
+ },
+ "halves": {},
+ "errors": 1,
+ "errorSamples": [
+  "側1：いちばんの手は選べず、5番目の手を打った（探索の上位 move 4、switch 3、switch 2、move 3、選べる手 {\"kind\":\"move\",\"slot\":0}、本当の場 Primarina、記録係の場 primarina）"
+ ],
+ "gameSeconds": 1380.3560000000002
+}
