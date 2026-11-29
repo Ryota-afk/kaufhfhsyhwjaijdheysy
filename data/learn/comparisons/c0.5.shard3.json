@@ -1,0 +1,262 @@
+{
+ "base": {
+  "c": 0.7,
+  "depth": 4,
+  "dets": 8
+ },
+ "cand": {
+  "c": 0.5,
+  "depth": 4,
+  "dets": 8
+ },
+ "iters": 8000,
+ "shard": 3,
+ "shards": 6,
+ "done": {
+  "87": [
+   0,
+   1
+  ],
+  "93": [
+   1,
+   0
+  ],
+  "99": [
+   0,
+   1
+  ],
+  "105": [
+   0,
+   0.5
+  ],
+  "111": [
+   0,
+   1
+  ],
+  "117": [
+   0,
+   0
+  ],
+  "123": [
+   0,
+   0
+  ],
+  "129": [
+   0,
+   1
+  ],
+  "135": [
+   0,
+   0
+  ],
+  "141": [
+   1,
+   0
+  ],
+  "147": [
+   1,
+   1
+  ],
+  "153": [
+   0,
+   1
+  ],
+  "159": [
+   0,
+   1
+  ],
+  "165": [
+   0,
+   1
+  ],
+  "171": [
+   0,
+   0
+  ],
+  "177": [
+   0,
+   1
+  ],
+  "183": [
+   1,
+   1
+  ],
+  "189": [
+   0,
+   0
+  ],
+  "195": [
+   0,
+   1
+  ],
+  "201": [
+   0,
+   1
+  ],
+  "207": [
+   0,
+   1
+  ],
+  "213": [
+   1,
+   0
+  ],
+  "219": [
+   1,
+   0
+  ],
+  "225": [
+   0,
+   1
+  ],
+  "231": [
+   0,
+   1
+  ],
+  "237": [
+   1,
+   0
+  ],
+  "243": [
+   0,
+   1
+  ],
+  "249": [
+   0,
+   0.5
+  ],
+  "255": [
+   0,
+   0
+  ],
+  "261": [
+   0,
+   1
+  ],
+  "267": [
+   1,
+   0
+  ],
+  "273": [
+   0,
+   0
+  ],
+  "279": [
+   0,
+   0
+  ],
+  "285": [
+   0,
+   1
+  ],
+  "291": [
+   1,
+   0.5
+  ],
+  "297": [
+   0,
+   1
+  ],
+  "303": [
+   1,
+   0
+  ],
+  "309": [
+   0,
+   1
+  ],
+  "315": [
+   1,
+   0
+  ],
+  "321": [
+   0,
+   1
+  ],
+  "327": [
+   0,
+   1
+  ],
+  "333": [
+   0,
+   1
+  ],
+  "339": [
+   0,
+   1
+  ],
+  "345": [
+   0,
+   1
+  ],
+  "351": [
+   0,
+   1
+  ],
+  "357": [
+   0.5,
+   0.5
+  ],
+  "363": [
+   0,
+   1
+  ],
+  "369": [
+   0,
+   1
+  ],
+  "375": [
+   0,
+   1
+  ],
+  "381": [
+   0,
+   0
+  ],
+  "387": [
+   1,
+   0
+  ],
+  "393": [
+   1,
+   1
+  ],
+  "399": [
+   1,
+   1
+  ],
+  "405": [
+   0,
+   0
+  ]
+ },
+ "halves": {
+  "411": {
+   "A": 0
+  }
+ },
+ "errors": 88,
+ "errorSamples": [
+  "側1：いちばんの手は選べず、2番目の手を打った（探索の上位 move 3、選べる手 {\"kind\":\"move\",\"slot\":0}{\"kind\":\"move\",\"slot\":1}{\"kind\":\"move\",\"slot\":3}{\"kind\":\"switch\",\"to\":0}{\"kind\":\"switch\",\"to\":2}、本当の場 Lopunny-Mega、記録係の場 lopunny）",
+  "側2：いちばんの手は選べず、2番目の手を打った（探索の上位 switch 2、選べる手 {\"kind\":\"move\",\"slot\":0}、本当の場 Charizard、記録係の場 charizard）",
+  "側1：いちばんの手は選べず、2番目の手を打った（探索の上位 move 3、選べる手 {\"kind\":\"move\",\"slot\":0}{\"kind\":\"move\",\"slot\":1}{\"kind\":\"move\",\"slot\":3}{\"kind\":\"switch\",\"to\":0}{\"kind\":\"switch\",\"to\":2}、本当の場 Lopunny-Mega、記録係の場 lopunny）",
+  "側1：いちばんの手は選べず、2番目の手を打った（探索の上位 move 3、選べる手 {\"kind\":\"move\",\"slot\":0}{\"kind\":\"move\",\"slot\":1}{\"kind\":\"move\",\"slot\":3}{\"kind\":\"switch\",\"to\":2}{\"kind\":\"switch\",\"to\":0}、本当の場 Lopunny-Mega、記録係の場 lopunny）",
+  "側1：いちばんの手は選べず、2番目の手を打った（探索の上位 move 3、選べる手 {\"kind\":\"move\",\"slot\":0}{\"kind\":\"move\",\"slot\":1}{\"kind\":\"move\",\"slot\":3}{\"kind\":\"switch\",\"to\":2}{\"kind\":\"switch\",\"to\":0}、本当の場 Lopunny-Mega、記録係の場 lopunny）",
+  "側1：いちばんの手は選べず、2番目の手を打った（探索の上位 move 3、選べる手 {\"kind\":\"move\",\"slot\":0}{\"kind\":\"move\",\"slot\":1}{\"kind\":\"move\",\"slot\":3}{\"kind\":\"switch\",\"to\":2}{\"kind\":\"switch\",\"to\":0}、本当の場 Lopunny-Mega、記録係の場 lopunny）",
+  "側2：いちばんの手は選べず、2番目の手を打った（探索の上位 switch 2、選べる手 {\"kind\":\"move\",\"slot\":0}{\"kind\":\"move\",\"slot\":1}{\"kind\":\"move\",\"slot\":2}{\"kind\":\"move\",\"slot\":3}、本当の場 Primarina、記録係の場 primarina）",
+  "側2：いちばんの手は選べず、2番目の手を打った（探索の上位 switch 2、選べる手 {\"kind\":\"move\",\"slot\":0}{\"kind\":\"move\",\"slot\":1}{\"kind\":\"move\",\"slot\":2}{\"kind\":\"move\",\"slot\":3}、本当の場 Primarina、記録係の場 primarina）",
+  "側2：いちばんの手は選べず、3番目の手を打った（探索の上位 switch 3、switch 2、選べる手 {\"kind\":\"move\",\"slot\":0}{\"kind\":\"move\",\"slot\":1}{\"kind\":\"move\",\"slot\":2}{\"kind\":\"move\",\"slot\":3}、本当の場 Garchomp、記録係の場 garchomp）",
+  "側1：いちばんの手は選べず、2番目の手を打った（探索の上位 switch 3、選べる手 {\"kind\":\"move\",\"slot\":0}{\"kind\":\"move\",\"slot\":1}{\"kind\":\"move\",\"slot\":2}{\"kind\":\"move\",\"slot\":3}、本当の場 Primarina、記録係の場 primarina）",
+  "側1：いちばんの手は選べず、2番目の手を打った（探索の上位 move 2、選べる手 {\"kind\":\"move\",\"slot\":0}{\"kind\":\"move\",\"slot\":2}{\"kind\":\"switch\",\"to\":2}、本当の場 Corviknight、記録係の場 corviknight）",
+  "側1：いちばんの手は選べず、2番目の手を打った（探索の上位 move 2、選べる手 {\"kind\":\"move\",\"slot\":0}{\"kind\":\"move\",\"slot\":2}{\"kind\":\"switch\",\"to\":2}、本当の場 Corviknight、記録係の場 corviknight）",
+  "側1：いちばんの手は選べず、2番目の手を打った（探索の上位 move 2、選べる手 {\"kind\":\"move\",\"slot\":0}{\"kind\":\"move\",\"slot\":2}、本当の場 Corviknight、記録係の場 corviknight）",
+  "側1：いちばんの手は選べず、2番目の手を打った（探索の上位 move 1、選べる手 {\"kind\":\"move\",\"slot\":1}{\"kind\":\"move\",\"slot\":2}{\"kind\":\"move\",\"slot\":3}{\"kind\":\"switch\",\"to\":1}{\"kind\":\"switch\",\"to\":2}、本当の場 Gyarados-Mega、記録係の場 gyarados）",
+  "側2：いちばんの手は選べず、2番目の手を打った（探索の上位 move 2、選べる手 {\"kind\":\"move\",\"slot\":0}{\"kind\":\"move\",\"slot\":2}{\"kind\":\"move\",\"slot\":3}、本当の場 Lucario-Mega、記録係の場 lucario）",
+  "側1：いちばんの手は選べず、2番目の手を打った（探索の上位 move 1、選べる手 {\"kind\":\"move\",\"slot\":1}{\"kind\":\"move\",\"slot\":2}{\"kind\":\"move\",\"slot\":3}{\"kind\":\"switch\",\"to\":0}{\"kind\":\"switch\",\"to\":2}、本当の場 Golisopod-Mega、記録係の場 golisopod）",
+  "側1：いちばんの手は選べず、2番目の手を打った（探索の上位 move 1、選べる手 {\"kind\":\"move\",\"slot\":1}{\"kind\":\"move\",\"slot\":2}{\"kind\":\"move\",\"slot\":3}{\"kind\":\"switch\",\"to\":0}{\"kind\":\"switch\",\"to\":2}、本当の場 Golisopod-Mega、記録係の場 golisopod）",
+  "側1：いちばんの手は選べず、2番目の手を打った（探索の上位 move 1、選べる手 {\"kind\":\"move\",\"slot\":1}{\"kind\":\"move\",\"slot\":2}{\"kind\":\"move\",\"slot\":3}{\"kind\":\"switch\",\"to\":0}{\"kind\":\"switch\",\"to\":2}、本当の場 Golisopod-Mega、記録係の場 golisopod）",
+  "側1：いちばんの手は選べず、2番目の手を打った（探索の上位 move 1、選べる手 {\"kind\":\"move\",\"slot\":1}{\"kind\":\"move\",\"slot\":2}{\"kind\":\"move\",\"slot\":3}{\"kind\":\"switch\",\"to\":0}{\"kind\":\"switch\",\"to\":2}、本当の場 Golisopod-Mega、記録係の場 golisopod）",
+  "側1：いちばんの手は選べず、2番目の手を打った（探索の上位 move 1、選べる手 {\"kind\":\"move\",\"slot\":1}{\"kind\":\"move\",\"slot\":2}{\"kind\":\"move\",\"slot\":3}{\"kind\":\"switch\",\"to\":0}{\"kind\":\"switch\",\"to\":2}、本当の場 Golisopod-Mega、記録係の場 golisopod）"
+ ],
+ "gameSeconds": 65887.94099999999
+}
