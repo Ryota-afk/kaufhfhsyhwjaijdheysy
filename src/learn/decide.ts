@@ -3,7 +3,8 @@
 // 試合は「先手後手と構築を入れ替えた2試合」を1組にして打つ。同じ組の2試合は似た結果になりやすいので、
 // 誤差は「試合を別々と見た標準誤差」と「組ごとの平均から出した標準誤差」の大きいほうを使う（控えめに見る）。
 
-export interface SearchSettings { c: number; depth: number; dets: number }
+// boost：盤面の評価で、場のポケモンの能力ランク（こうげき・とくこう・すばやさ）1段階の重み。なければ 0.03（最初の値）
+export interface SearchSettings { c: number; depth: number; dets: number; boost?: number }
 export const DEFAULT_SETTINGS: SearchSettings = { c: 0.7, depth: 4, dets: 8 };
 
 export const RULE = { minGames: 2000, minRate: 0.52 };

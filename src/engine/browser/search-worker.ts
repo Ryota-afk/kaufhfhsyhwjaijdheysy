@@ -17,7 +17,7 @@ self.onmessage = (ev: MessageEvent) => {
       let s = msg.seed >>> 0 || 1;
       const rand = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
       const roots = msg.positions.map((p: any, i: number) => new Runner(p, (msg.seed + i) >>> 0).battle);
-      const r = search(roots, clone, { timeMs: msg.timeMs, c: msg.c, depth: msg.depth, rand });
+      const r = search(roots, clone, { timeMs: msg.timeMs, c: msg.c, depth: msg.depth, boost: msg.boost, rand });
       // 頼みごとの番号（id）を返す。前の頼みごとの答えを、新しい頼みごとの答えと取り違えないため
       (self as any).postMessage({ type: 'search', id: msg.id, ...r });
     }

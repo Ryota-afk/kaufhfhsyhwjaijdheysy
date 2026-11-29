@@ -7,6 +7,7 @@ export interface SearchOptions {
   maxIters?: number;       // 回数の上限（テスト用）
   c?: number;              // 広げ方の定数（UCB1）。指示文の過去の実装の目安は0.7
   depth?: number;          // 先読みのターン数の上限
+  boost?: number;          // 盤面の評価の、能力ランク1段階の重み（なければ 0.03）
   rand?: () => number;
 }
 export interface ActionStat { choice: string; n: number; w: number }
@@ -60,7 +61,7 @@ export function step(b: any, c0: string, c1: string, rand: () => number) {
 }
 
 /** 盤面の良し悪し：p1 が勝つ見込み（0〜1）。残りのポケモンの数とHPの割合、状態異常、能力ランクから。 */
-export function evaluate(b: any): number {
+export function evaluate(b: any, boostW = 0.03): number {
   if (b.ended) return b.winner === b.sides[0].name ? 1 : b.winner === b.sides[1].name ? 0 : 0.5;
   const score = (side: any) => {
     let s = 0;
@@ -68,7 +69,7 @@ export function evaluate(b: any): number {
       if (p.fainted || p.hp <= 0) continue;
       s += 0.5 + 0.5 * p.hp / p.maxhp;
       if (p.status && p.status !== 'fnt') s -= p.status === 'slp' || p.status === 'frz' ? 0.15 : 0.08;
-      if (p.isActive) for (const k of ['atk', 'spa', 'spe']) s += 0.03 * Math.max(-3, Math.min(3, p.boosts[k]));
+      if (p.isActive) for (const k of ['atk', 'spa', 'spe']) s += boostW * Math.max(-3, Math.min(3, p.boosts[k]));
     }
     return s;
   };
@@ -97,7 +98,7 @@ function select(node: Node, side: 0 | 1, c: number, rand: () => number): string 
  * 戻り値の ours / theirs は、全部の盤面の根元の統計を足したもの（w は p1 から見た勝ちの合計。theirs も p1 から見た値）。
  */
 export function search(roots: any[], clone: (b: any) => any, opt: SearchOptions): SearchResult {
-  const c = opt.c ?? 0.7, depth = opt.depth ?? 4, rand = opt.rand ?? Math.random;
+  const c = opt.c ?? 0.7, depth = opt.depth ?? 4, rand = opt.rand ?? Math.random, boostW = opt.boost ?? 0.03;
   const trees = roots.map(() => newNode());
   const perRoot = roots.map(() => 0);
   const deadline = performance.now() + opt.timeMs;
@@ -110,7 +111,7 @@ export function search(roots: any[], clone: (b: any) => any, opt: SearchOptions)
     const path: [Node, string, string][] = [];
     let value: number | null = null;
     for (let d = 0; ; d++) {
-      if (b.ended || d >= depth) { value = evaluate(b); break; }
+      if (b.ended || d >= depth) { value = evaluate(b, boostW); break; }
       if (!node.acts) node.acts = [legalChoices(b.sides[0]), legalChoices(b.sides[1])];
       const a0 = select(node, 0, c, rand), a1 = select(node, 1, c, rand);
       // p2 は自分の勝ち（1 - p1 の勝ち）で選ぶので、統計は p1 から見た値のまま持ち、選ぶときに反転する
@@ -118,7 +119,7 @@ export function search(roots: any[], clone: (b: any) => any, opt: SearchOptions)
       step(b, a0, a1, rand);
       const key = a0 + '|' + a1;
       let child = node.children.get(key);
-      if (!child) { child = newNode(); node.children.set(key, child); node = child; value = evaluate(b); break; }
+      if (!child) { child = newNode(); node.children.set(key, child); node = child; value = evaluate(b, boostW); break; }
       node = child;
     }
     for (const [nd, a0, a1] of path) {

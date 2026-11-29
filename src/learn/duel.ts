@@ -42,7 +42,7 @@ export function playDuel(env: DuelEnv, d: DuelSpec): DuelResult {
       const dets: Position[] = ans[s].determinizations(d.settings[s].dets, rand);
       // 記録係の盤面は「こちらが p1」。p2 の側でも、そのまま p1 として探索する
       const roots = dets.map((p, k) => new FastRunner(p, (d.seed + k * 7919) >>> 0).battle);
-      const r = search(roots, clone, { timeMs: 1e9, maxIters: d.iters, c: d.settings[s].c, depth: d.settings[s].depth, rand });
+      const r = search(roots, clone, { timeMs: 1e9, maxIters: d.iters, c: d.settings[s].c, depth: d.settings[s].depth, boost: d.settings[s].boost, rand });
       // 回数の多い順に見て、本当に選べる手のうち最初のもの（記録係が追っていない状態、例：アンコール・かなしばりで選べない手がある）
       const same = (x: any, y: any) => x.kind === y.kind && (x.kind === 'switch' ? x.to === y.to : x.slot === y.slot && !!x.mega === !!y.mega);
       const ranked = [...r.ours].filter(x => x.n > 0).sort((x, y) => y.n - x.n);

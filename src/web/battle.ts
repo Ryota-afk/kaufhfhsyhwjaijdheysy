@@ -822,7 +822,7 @@ async function runSearch(t0 = performance.now()) {
     const prepMs = performance.now() - t0;
     // 再現が長すぎて残りがないときも、手を出すために最低1秒は探索する
     if (gen !== searchGen) return;
-    const r = await pool.run(positions as Position[], Math.max(1000, budget - prepMs - 300), { c: searchSettings.c, depth: searchSettings.depth });
+    const r = await pool.run(positions as Position[], Math.max(1000, budget - prepMs - 300), { c: searchSettings.c, depth: searchSettings.depth, boost: searchSettings.boost });
     if (gen !== searchGen) return;
     result = { ...r, prepMs, totalMs: performance.now() - t0, budget };
   } catch (e: any) { if (gen !== searchGen) return; message = `計算のエラー：${e.message}`; }
