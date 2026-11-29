@@ -40,6 +40,8 @@ export interface TurnInput {
   oppAbility?: string;             // 相手の特性の発動（英語名）
   ourMega?: boolean;               // こちらがこのターンにメガシンカした（技を出せなくてもメガシンカは起きる）
   oppMega?: boolean;               // 相手がこのターンにメガシンカした
+  oppRevived?: number;             // 相手のさいきのいのりで復活したポケモン（6匹の番号）。HP は半分
+  ourRevived?: number;             // こちらのさいきのいのりで復活したポケモン（盤面の並び）
   // ourActive の HP が0なら、そのポケモンは倒れて交代先がまだ（死に出しの場面）。oppActive も同じ（相手の HP% が0で、両方倒れたとき）
   // oppHps：ターンの後の場のポケモン以外の相手のポケモンの HP%（6匹の番号 → %）。場から下がったポケモン（とんぼがえり・ドラゴンテール・倒れた等）の値
   after: { ourActive: number; ourHp: number; ourStatus: StatusID; oppActive: number; oppHpPct: number; oppStatus: StatusID; ourHps?: number[]; oppHps?: Record<number, number> };
@@ -244,7 +246,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         const a0 = ours ? legal0.find(x => sameAction(x, ours)) ?? legal0[0] ?? null : (legal0[0] ?? null);
         const want1 = oppAct(r);
         const a1 = want1 ? legal1.find(x => sameAction(x, want1)) ?? legal1.find(x => x.kind === 'move' && want1.kind === 'move' && x.slot === want1.slot) ?? legal1[0] ?? null : (legal1[0] ?? null);
-        try { r.play(a0, a1, 6, [t.after.ourActive, order.indexOf(t.after.oppActive)]); } catch { continue; }
+        try { r.play(a0, a1, 6, [t.after.ourActive, order.indexOf(t.after.oppActive)], [t.ourRevived ?? null, t.oppRevived !== undefined ? order.indexOf(t.oppRevived) : null]); } catch { continue; }
         const log: string[] = r.battle.log;
         const p = r.toPosition();
         const score = this.mismatch(t, p, log, order);
@@ -276,6 +278,14 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         if (i === t.after.oppActive || this.opp[i].fainted || !this.opp[i].seen || !onFieldIdx.has(i) || t.after.oppHps?.[i] !== undefined) continue;
         const before = replayPos.sides[1].mons[k], after = pos.sides[1].mons[k];
         if (before && after && before.hp !== after.hp) this.opp[i].hpPct = shownPercent(after.hp, maxhpOf(after.set));
+      }
+      // さいきのいのりで復活した相手のポケモン：倒れていない、HP は再現の値（最大 HP の半分）
+      if (t.oppRevived !== undefined) {
+        const o = this.opp[t.oppRevived]; const k = order.indexOf(t.oppRevived);
+        o.fainted = false; o.seen = true;
+        const m = k >= 0 ? pos.sides[1].mons[k] : null;
+        if (m && m.hp <= 0) m.hp = Math.floor(maxhpOf(m.set) / 2);
+        o.hpPct = m ? shownPercent(m.hp, maxhpOf(m.set)) : 50;
       }
       // 画面で見えた相手のポケモンごとの HP%（場から下がったポケモンの値）
       for (const [is, pct] of Object.entries(t.after.oppHps ?? {})) { const i = Number(is); if (i === t.after.oppActive) continue; this.opp[i].seen = true; this.opp[i].hpPct = pct; this.opp[i].fainted = pct <= 0; const k = order.indexOf(i); if (k >= 0) { const m = pos.sides[1].mons[k]; m.hp = pct <= 0 ? 0 : Math.max(1, Math.round(maxhpOf(m.set) * pct / 100)); if (pct <= 0) m.status = ''; } }
@@ -322,7 +332,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
      *    ドラゴンテール等でターンの途中に入れ替わるとき、そのポケモンを出す（決めなければ番号の若いポケモン）
      *  - first：先に動いた側。決めたときは、その順になった乱数だけを使う（交代技を先に打てば、相手の攻撃は出てきたポケモンが受ける）
      */
-    predict(t: { ours: TurnInput['ours']; opp: TurnInput['opp'] }, seeds = 24, how: { ourTo?: number; oppTo?: number; first?: 'us' | 'them'; anyMove?: boolean } = {}): Prediction | null {
+    predict(t: { ours: TurnInput['ours']; opp: TurnInput['opp'] }, seeds = 24, how: { ourTo?: number; oppTo?: number; first?: 'us' | 'them'; anyMove?: boolean; ourRevive?: number; oppRevive?: number } = {}): Prediction | null {
       const start = this.pos;
       const oppActiveIdx = this.oppOrder[start.sides[1].active];
       const oppMove = t.opp.kind === 'move' ? t.opp.move : undefined;
@@ -379,7 +389,10 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
                 if (!side.activeRequest || side.activeRequest.wait || !side.activeRequest.forceSwitch) continue;
                 if (si === 0 && side.active[0]?.fainted) continue;
                 const opts = r.legalActions(si).filter((x: Action) => x.kind === 'switch') as { kind: 'switch'; to: number }[];
-                opts.sort((x, y) => (x.to === prefer[si] ? -1 : 0) - (y.to === prefer[si] ? -1 : 0) || x.to - y.to);
+                // さいきのいのりの要求なら、決めた復活先を選ぶ
+                const reviving = !!side.slotConditions[side.active[0]?.position]?.revivalblessing;
+                const want = reviving ? (si === 0 ? how.ourRevive ?? null : how.oppRevive !== undefined ? order.indexOf(how.oppRevive) : null) : prefer[si];
+                opts.sort((x, y) => (x.to === want ? -1 : 0) - (y.to === want ? -1 : 0) || x.to - y.to);
                 b.choose(side.id, opts.length ? r.choiceString(si, opts[0]) : 'pass'); chose = true;
               }
               if (!chose) break;

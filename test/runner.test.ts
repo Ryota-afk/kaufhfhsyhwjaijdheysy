@@ -61,3 +61,24 @@ test('死に出しの場面：場のポケモンが倒れていて控えがあ�
   assert.ok(sal.hp < 171, `HP ${sal.hp}`);
   assert.ok(r.legalActions(0).some(a => a.kind === 'move'));
 });
+
+test('さいきのいのり：選べるのは倒れたポケモンだけ。選んだポケモンが最大 HP の半分で復活し、場には出ない', () => {
+  const mon = (species: string, moves: string[], hp = 999) => ({ set: { species, item: '', ability: 'pickup', nature: 'Jolly', evs: { hp: 32, atk: 0, def: 0, spa: 0, spd: 0, spe: 32 }, moves }, hp, status: '' as any });
+  const pos: any = { sides: [
+    { mons: [mon('Pawmot', ['revivalblessing', 'nuzzle']), mon('Garchomp', ['earthquake'], 0), mon('Kleavor', ['stoneaxe'])], active: 0 },
+    { mons: [mon('Blissey', ['softboiled']), mon('Toxapex', ['recover']), mon('Corviknight', ['roost'])], active: 0 },
+  ] };
+  pos.sides[0].mons[0].set.ability = 'voltabsorb';
+  pos.sides[1].mons.forEach((m: any) => { m.set.ability = 'naturalcure'; });
+  pos.sides[1].mons[1].set.ability = 'regenerator'; pos.sides[1].mons[2].set.ability = 'pressure';
+  const r = new ShowdownRunner(pos, 1);
+  r.play({ kind: 'move', slot: 0 }, { kind: 'move', slot: 0 }, 0);
+  assert.equal(r.battle.requestState, 'switch');
+  assert.deepEqual(r.legalActions(0), [{ kind: 'switch', to: 1 }], '倒れたガブリアスだけ');
+  r.play(null, null, 6, [null, null], [1, null]);
+  const out = r.outcome();
+  assert.equal(out.sides[0].active, 0, '場はパーモットのまま');
+  const g = r.battle.sides[0].pokemon.find((p: any) => p.species.name === 'Garchomp');
+  assert.equal(g.fainted, false);
+  assert.equal(g.hp, Math.floor(g.maxhp / 2));
+});

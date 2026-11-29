@@ -26,6 +26,11 @@ export function legalChoices(side: any): string[] {
   const req = side.activeRequest;
   if (!req || req.wait) return [''];
   const out: string[] = [];
+  // さいきのいのり：選べるのは倒れたポケモン（復活させる相手）
+  if (req.forceSwitch && side.active[0] && side.slotConditions[side.active[0].position]?.revivalblessing) {
+    side.pokemon.forEach((p: any, k: number) => { if (p.fainted) out.push(`switch ${k + 1}`); });
+    return out.length ? out : ['pass'];
+  }
   if (req.forceSwitch) {
     side.pokemon.forEach((p: any, k: number) => { if (k >= 1 && !p.fainted) out.push(`switch ${k + 1}`); });
     return out.length ? out : ['pass'];

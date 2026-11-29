@@ -29,7 +29,15 @@ const pick = <T,>(xs: T[]) => xs[Math.floor(rand() * xs.length)];
 // 打った後に交代する技（Showdown の selfSwitch）。交代技を選べるとき、PIVOT の割合で選ぶ
 const isPivot = (b: any, si: number, a: Action | null) => { if (!a || a.kind !== 'move') return false; const m = dex.moves.get(b.sides[si].active[0].moveSlots[a.slot]?.id); return !!m.selfSwitch; };
 let pivots = 0;
-const pickAct = (b: any, si: number, xs: Action[]) => { const pv = xs.filter(a => isPivot(b, si, a)); return pv.length && rand() < PIVOT ? pick(pv) : pick(xs); };
+// REVIVE=1：相手の構築を、さいきのいのりを持つ型がいるものにし、そのポケモンを選出に入れる。倒れた味方がいれば、さいきのいのりを打つ
+const REVIVE = !!process.env.REVIVE;
+const isRevive = (b: any, si: number, a: Action | null) => !!a && a.kind === 'move' && b.sides[si].active[0].moveSlots[a.slot]?.id === 'revivalblessing';
+let revives = 0;
+const pickAct = (b: any, si: number, xs: Action[]) => {
+  const rv = xs.filter(a => isRevive(b, si, a));
+  if (REVIVE && rv.length && b.sides[si].pokemon.some((p: any) => p.fainted)) return rv[0];
+  const pv = xs.filter(a => isPivot(b, si, a)); return pv.length && rand() < PIVOT ? pick(pv) : pick(xs);
+};
 const pick3 = () => [0, 1, 2, 3, 4, 5].sort(() => rand() - 0.5).slice(0, 3);
 const setOf = (m: any) => ({ species: m.species, item: toID(m.item), ability: toID(m.ability), nature: m.nature, evs: m.evs, moves: m.moves.map(toID) });
 const base = (sp: string) => dex.species.get(sp).baseSpecies;
@@ -38,8 +46,11 @@ const bad: Record<string, number> = {}; const samples: string[] = [];
 const note = (kind: string, msg: string) => { bad[kind] = (bad[kind] ?? 0) + 1; if (samples.length < 40) samples.push(`${kind}：${msg}`); };
 let steps = 0, replaces = 0, ends = 0, games = 0, predTurns = 0, predMiss = 0, predNull = 0; const predSamples: string[] = [];
 for (let g = 0; g < GAMES; g++) {
-  const team: any = pick(okTeams);
-  const ourIdx = pick3(), oppIdx = pick3();
+  const reviveTeams = okTeams.filter((t: any) => t.mons.some((m: any) => m.moves.map(toID).includes('revivalblessing')));
+  const team: any = REVIVE ? pick(reviveTeams) : pick(okTeams);
+  const ourIdx = pick3();
+  let oppIdx = pick3();
+  if (REVIVE) { const ri = team.mons.findIndex((m: any) => m.moves.map(toID).includes('revivalblessing')); if (!oppIdx.includes(ri)) oppIdx = [oppIdx[0], oppIdx[1], ri]; }
   const ours = ourIdx.map(i => setOf(party[i])), oppSets = oppIdx.map(i => setOf(team.mons[i]));
   const oppSpecies = team.mons.map((m: any) => dex.species.get(m.species).name);
   const pos: Position = { sides: [
@@ -115,6 +126,7 @@ for (let g = 0; g < GAMES; g++) {
     }
     const lines = (b.log as string[]).slice(from);
     if (isPivot(b, 0, a0) || isPivot(b, 1, a1)) pivots++;
+    if (lines.some(l => l.includes('[from] move: Revival Blessing'))) revives++;
     const input = sideTurnInput(dex, b, view, lines, a0, a1, foeBefore);
     // 画面で「今の状態」を直さない使い方：見えている状態の本当の値は渡さない。こちらの行動は画面と同じ形（mega の印つき）にする
     if (process.env.NOVIS) { delete input.visible; if (input.ours.kind === 'move') input.ours = { ...input.ours, mega: !!input.ours.mega }; }
@@ -161,7 +173,7 @@ for (let g = 0; g < GAMES; g++) {
     }
   }
 }
-console.log(`試合 ${games}、ターン ${steps}（交代技を選んだターン ${pivots}）、死に出し ${replaces}、決着 ${ends}`);
+console.log(`試合 ${games}、ターン ${steps}（交代技を選んだターン ${pivots}、さいきのいのりで復活したターン ${revives}）、死に出し ${replaces}、決着 ${ends}`);
 console.log(Object.keys(bad).length ? `ずれ：${JSON.stringify(bad)}` : 'ずれ：なし');
 for (const x of samples) console.log('  ' + x);
 if (process.env.PRED) { console.log(`予想：${predTurns}ターン、HP が変わる・変わらないを外したターン ${predMiss}、予想できない ${predNull}`); for (const x of predSamples) console.log('  ' + x); }

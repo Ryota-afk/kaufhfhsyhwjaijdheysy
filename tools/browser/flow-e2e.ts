@@ -27,7 +27,15 @@ let st = SEED * 7907 + 3; const rand = () => { st = (st * 16807) % 2147483647; r
 const pick = <T,>(xs: T[]) => xs[Math.floor(rand() * xs.length)];
 // 打った後に交代する技（Showdown の selfSwitch）。選べるとき、PIVOT の割合で選ぶ
 const isPivot = (b: any, si: number, a: Action | null) => { if (!a || a.kind !== 'move') return false; return !!dex.moves.get(b.sides[si].active[0].moveSlots[a.slot]?.id).selfSwitch; };
-const pickAct = (b: any, si: number, xs: Action[]) => { const pv = xs.filter(a => isPivot(b, si, a)); return pv.length && rand() < PIVOT ? pick(pv) : pick(xs); };
+// REVIVE=1：相手の構築を、さいきのいのりを持つ型がいるものにして選出に入れ、倒れた味方がいればさいきのいのりを打つ
+const REVIVE = !!process.env.REVIVE;
+const isRevive = (b: any, si: number, a: Action | null) => !!a && a.kind === 'move' && b.sides[si].active[0].moveSlots[a.slot]?.id === 'revivalblessing';
+let revives = 0;
+const pickAct = (b: any, si: number, xs: Action[]) => {
+  const rv = xs.filter(a => isRevive(b, si, a));
+  if (REVIVE && rv.length && b.sides[si].pokemon.some((p: any) => p.fainted)) return rv[0];
+  const pv = xs.filter(a => isPivot(b, si, a)); return pv.length && rand() < PIVOT ? pick(pv) : pick(xs);
+};
 let pivotButtons = 0, pivots = 0, pivotFixes = 0, pivotWrong = 0, plain = 0, plainFixes = 0, plainWrong = 0;
 const setOf = (m: any) => ({ species: m.species, item: toID(m.item), ability: toID(m.ability), nature: m.nature, evs: m.evs, moves: m.moves.map(toID) });
 
@@ -47,12 +55,14 @@ for (let g = 0; g < GAMES; g++) {
   page.on('console', (m: any) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
   await page.addInitScript(([p, ms]: any) => { localStorage.clear(); localStorage.setItem('champions.parties', JSON.stringify([p])); localStorage.setItem('champions.searchMs', String(ms)); }, [partyDoc, SECS * 1000]);
   await page.goto(url); await page.waitForSelector('#s-start', { timeout: 60000 });
-  const team: any = pick(okTeams);
+  const reviveTeams = okTeams.filter((t: any) => t.mons.some((m: any) => m.moves.map(toID).includes('revivalblessing')));
+  const team: any = REVIVE ? pick(reviveTeams) : pick(okTeams);
   // LEAD=番号 のときは、その番号のポケモンを先発にして選出に入れる（交代技を持つポケモンの確かめ用）
   const forced = process.env.LEAD !== undefined ? Number(process.env.LEAD) : -1;
   let picks = [0, 1, 2, 3, 4, 5].sort(() => rand() - 0.5).slice(0, 3).sort((a, b) => a - b), lead = pick(picks);
   if (forced >= 0) { if (!picks.includes(forced)) picks = [...picks.slice(0, 2), forced].sort((a, b) => a - b); lead = forced; }
-  const oppPicks = [0, 1, 2, 3, 4, 5].sort(() => rand() - 0.5).slice(0, 3);
+  let oppPicks = [0, 1, 2, 3, 4, 5].sort(() => rand() - 0.5).slice(0, 3);
+  if (REVIVE) { const ri = team.mons.findIndex((m: any) => m.moves.map(toID).includes('revivalblessing')); if (!oppPicks.includes(ri)) oppPicks = [oppPicks[0], oppPicks[1], ri]; }
   for (let i = 0; i < 6; i++) { await page.fill(`.s-opp[data-i="${i}"]`, J('species', team.mons[i].species)); await page.dispatchEvent(`.s-opp[data-i="${i}"]`, 'change'); }
   await page.waitForFunction(() => /くじの結果|計算できません/.test(document.getElementById('s-select')?.innerText ?? ''), null, { timeout: 60000 });
   for (let i = 0; i < 6; i++) { const want = picks.includes(i); if ((await page.isChecked(`.s-pick[data-i="${i}"]`)) !== want) await page.click(`.s-pick[data-i="${i}"]`); }
@@ -133,6 +143,14 @@ for (let g = 0; g < GAMES; g++) {
       else { await clickRadio('t-opp', 'other'); await page.fill('#t-oppmove', J('moves', mv)); await page.dispatchEvent('#t-oppmove', 'change'); ops++; }
     } else await clickRadio('t-opp', 'none');
     if (lines.some(l => l.startsWith('|-mega|p2a')) && await page.$('#t-oppmega')) { await page.click('#t-oppmega'); ops++; }
+    // 相手のさいきのいのり：復活したポケモンのボタンを押す
+    const revLine = lines.find(l => /^\|-heal\|p2: .*\[from\] move: Revival Blessing/.test(l));
+    if (revLine) {
+      const nm = revLine.split('|')[2].slice(4); const p = b.sides[1].pokemon.find((q: any) => q.name === nm);
+      const ri = p ? oppIdxOf(p) : -1;
+      if (!(await page.isVisible('#row-opprev'))) note('復活のボタン', `試合${g} ターン${t}：さいきのいのりを選んだのに、復活したポケモンのボタンが出ない`);
+      else { await clickRadio('t-opprev', String(ri)); revives++; }
+    }
     const ourMoved = lines.some(l => l.startsWith('|move|p1a') && own(l));
     if (a0?.kind === 'switch') await clickRadio('t-our', `switch ${a0.to}`);
     else if (a0?.kind === 'move' && ourMoved) await clickRadio('t-our', `move ${a0.slot}`);
@@ -206,7 +224,7 @@ for (let g = 0; g < GAMES; g++) {
 await browser.close();
 try { process.kill(-server.pid!); } catch { /* もう止まっている */ }
 console.log(`試合 ${GAMES}、ターン ${turns}、死に出し ${replaces}、決着 ${ends}。1ターンの操作の平均 ${(opsTotal / Math.max(1, opsTurns)).toFixed(1)}回`);
-console.log(`交代先のボタンで入れたターン ${pivotButtons}`);
+console.log(`交代先のボタンで入れたターン ${pivotButtons}、相手の復活のボタンを押したターン ${revives}`);
 console.log(`こちらの HP の予想（場のポケモンを直して予想し直した後）：交代技のターン ${pivots}：直した欄 ${pivotFixes}、うち別のポケモンを外した欄 ${pivotWrong}／ほかのターン ${plain}：直した欄 ${plainFixes}、うち別のポケモンを外した欄 ${plainWrong}`);
 console.log(Object.keys(bad).length ? `ずれ：${JSON.stringify(bad)}` : 'ずれ：なし');
 for (const x of samples) console.log('  ' + x);

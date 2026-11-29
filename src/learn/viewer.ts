@@ -80,6 +80,16 @@ export function sideTurnInput(dex: any, b: any, v: SideView, lines: string[], mi
     if (bi >= 0 && bi !== oppActive) others[bi] = shownPercent(p.hp, p.maxhp);
   }
   if (Object.keys(others).length) input.after.oppHps = others;
+  // さいきのいのりで復活したポケモン（Showdown の記録：|-heal|p2: 名前|HP|[from] move: Revival Blessing）
+  for (const l of lines) {
+    const m = /^\|-heal\|(p[12])[a-z]?: ([^|]*)\|[^|]*\|\[from\] move: Revival Blessing/.exec(l);
+    if (!m) continue;
+    const sideMons = (m[1] === me ? mySide : foeSide).pokemon;
+    const p = sideMons.find((q: any) => q.name === m[2] || q.species.name === m[2]);
+    if (!p) continue;
+    if (m[1] === them) { const bi = v.foeSpecies.findIndex(n => dex.species.get(n).baseSpecies === p.baseSpecies.baseSpecies); if (bi >= 0) input.oppRevived = bi; }
+    else { const k = v.mySets.findIndex(o => dex.species.get(o.species).baseSpecies === p.baseSpecies.baseSpecies); if (k >= 0) input.ourRevived = k; }
+  }
   const boostsOf = (p: any): Record<string, number> => Object.fromEntries(Object.entries(p.boosts as Record<string, number>).filter(([, x]) => x));
   const condOf = (side: any) => { const c: any = {}; for (const k of ['stealthrock', 'spikes', 'toxicspikes', 'stickyweb', 'reflect', 'lightscreen', 'auroraveil', 'tailwind']) if (side.sideConditions[k]) c[k] = side.sideConditions[k].layers ?? 1; return c; };
   const volOf = (p: any) => ({ leechseed: !!p.volatiles.leechseed, substitute: !!p.volatiles.substitute });

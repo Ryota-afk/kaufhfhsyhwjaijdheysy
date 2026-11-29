@@ -202,6 +202,11 @@ export function makeRunner(PS: any, FORMAT: string) {
       const switches = () => side.pokemon.forEach((p: any, k: number) => {
         if (k >= 1 && !p.fainted && !p.isActive) out.push({ kind: 'switch', to: indexOf(ps, p) });
       });
+      // さいきのいのり：交代先を選ぶ要求で、選べるのは倒れたポケモン（選んだポケモンが HP 半分で復活する。Showdown の sim/side.ts）
+      if (req.forceSwitch && side.active[0] && side.slotConditions[side.active[0].position]?.revivalblessing) {
+        side.pokemon.forEach((p: any) => { if (p.fainted) out.push({ kind: 'switch', to: indexOf(ps, p) }); });
+        return out;
+      }
       if (req.forceSwitch) { switches(); return out; }
       const act = req.active[0];
       if (act.moves.length === 1 && (act.moves[0].id === 'struggle' || act.moves[0].maxpp === undefined)) {
@@ -220,7 +225,8 @@ export function makeRunner(PS: any, FORMAT: string) {
 
     /** 両者の行動を打ち、途中の交代は「番号の小さい控え」を選んで、次のターンの選択か決着まで進める。 */
     /** prefer：途中の交代で、選べるならこの番号のポケモンを出す（両者それぞれ）。 */
-    play(a0: Action | null, a1: Action | null, maxSteps = 6, prefer: [number | null, number | null] = [null, null]) {
+    // prefer：ターンの途中・倒れた後の交代先。revive：さいきのいのりの復活先（決めなければ番号の若い倒れたポケモン）
+    play(a0: Action | null, a1: Action | null, maxSteps = 6, prefer: [number | null, number | null] = [null, null], revive: [number | null, number | null] = [null, null]) {
       const b = this.battle;
       if (a0) b.choose('p1', this.choiceString(0, a0));
       if (a1) b.choose('p2', this.choiceString(1, a1));
@@ -229,7 +235,8 @@ export function makeRunner(PS: any, FORMAT: string) {
           const side = b.sides[si];
           if (!side.activeRequest || side.activeRequest.wait) continue;
           const opts = this.legalActions(si).filter(x => x.kind === 'switch') as { kind: 'switch'; to: number }[];
-          opts.sort((x, y) => (x.to === prefer[si] ? -1 : 0) - (y.to === prefer[si] ? -1 : 0) || x.to - y.to);
+          const want = side.active[0] && side.slotConditions[side.active[0].position]?.revivalblessing ? revive[si] : prefer[si];
+          opts.sort((x, y) => (x.to === want ? -1 : 0) - (y.to === want ? -1 : 0) || x.to - y.to);
           b.choose(side.id, opts.length ? this.choiceString(si, opts[0]) : 'pass');
         }
       }
