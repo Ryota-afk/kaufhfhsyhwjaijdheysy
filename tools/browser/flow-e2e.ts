@@ -36,7 +36,7 @@ const pickAct = (b: any, si: number, xs: Action[]) => {
   if (REVIVE && rv.length && b.sides[si].pokemon.some((p: any) => p.fainted)) return rv[0];
   const pv = xs.filter(a => isPivot(b, si, a)); return pv.length && rand() < PIVOT ? pick(pv) : pick(xs);
 };
-let pivotButtons = 0, pivots = 0, pivotFixes = 0, pivotWrong = 0, plain = 0, plainFixes = 0, plainWrong = 0;
+let downClicks = 0, pivotButtons = 0, pivots = 0, pivotFixes = 0, pivotWrong = 0, plain = 0, plainFixes = 0, plainWrong = 0;
 const setOf = (m: any) => ({ species: m.species, item: toID(m.item), ability: toID(m.ability), nature: m.nature, evs: m.evs, moves: m.moves.map(toID) });
 
 const server = spawn('npx', ['vite', 'preview', '--port', '4181', '--strictPort'], { stdio: 'ignore', detached: true });
@@ -125,7 +125,8 @@ for (let g = 0; g < GAMES; g++) {
     while (!b.ended && b.requestState === 'switch' && guard++ < 6) {
       const ourNeeds = !!b.sides[0].activeRequest?.forceSwitch, oppNeeds = !!b.sides[1].activeRequest?.forceSwitch;
       if (ourNeeds && b.sides[0].active[0].fainted) break;
-      if (oppNeeds && !ourNeeds && b.sides[1].active[0].fainted) { b.choose('p2', truth.choiceString(1, pick(truth.legalActions(1)))); continue; }
+      // 相手の場のポケモンが倒れた → 相手が出したポケモンは、こちらと同じく死に出しの画面で入れる（ここで止める）
+      if (oppNeeds && b.sides[1].active[0].fainted) break;
       if (ourNeeds) b.choose('p1', truth.choiceString(0, pick(truth.legalActions(0))));
       if (oppNeeds) b.choose('p2', truth.choiceString(1, pick(truth.legalActions(1))));
     }
@@ -164,6 +165,8 @@ for (let g = 0; g < GAMES; g++) {
       if (await page.$eval('input[name="t-first"]:checked', (x: any) => x.value).catch(() => '') !== want) { await clickRadio('t-first', want); await waitPred(); }
     }
     const toa = oppIdxOf(b.sides[1].active[0]);
+    // 倒れたら「倒れた」のボタンで入れる（予想で押された状態なら、そのまま）
+    const downBtn = async (id: string, want: boolean) => { if ((await page.isChecked(id)) !== want) { await page.click(`label:has(> ${id})`); ops++; downClicks++; } };
     // 場のポケモン（交代技の交代先など）を先に直し、予想し直すのを待ってから、ほかの欄を直す
     if (await setSel('#t-oppactive', String(toa))) await waitPred();
     // こちらが交代技を打って入れ替わったら、②の下の交代先のボタンで入れる（ボタンが出ていることも確かめる）
@@ -175,6 +178,8 @@ for (let g = 0; g < GAMES; g++) {
     if (await setSel('#t-ouractive', String(ourNow))) await waitPred();
     await setNum('#t-opphp', shownPercent(b.sides[1].active[0].hp, b.sides[1].active[0].maxhp));
     for (const el of await page.$$('input.t-oppother')) { const i = Number(await el.getAttribute('data-i')); const pct = pctOf(i); if (pct !== null) await setNum(`input.t-oppother[data-i="${i}"]`, pct); }
+    await downBtn('#t-oppdown', b.sides[1].active[0].fainted || b.sides[1].active[0].hp <= 0);
+    await downBtn('#t-ourdown', b.sides[0].active[0].fainted || b.sides[0].active[0].hp <= 0);
     const th = truthHps();
     const opsBeforeHp = ops;
     // 予想が「別のポケモン」を外したか：予想が無傷なのに本当は減った、または予想が減ったのに本当は変わらない欄
@@ -202,7 +207,8 @@ for (let g = 0; g < GAMES; g++) {
     if (b.requestState === 'switch' && b.sides[0].activeRequest?.forceSwitch) tp.push(0);
     if (b.requestState === 'switch' && b.sides[1].activeRequest?.forceSwitch) tp.push(1);
     if (JSON.stringify(v.pending) !== JSON.stringify(tp)) note('死に出しの場面の判定', `試合${g} ターン${t} 画面 ${JSON.stringify(v.pending)} ／ 本当 ${JSON.stringify(tp)}`);
-    if (tp.length) {
+    // 死に出し（出したポケモンがステルスロック等で倒れたら、もう一度）
+    for (let k = 0; k < 3 && tp.length && !b.ended; k++) {
       if (!(await page.$('#r-record'))) { note('死に出しの画面', `試合${g} ターン${t}：死に出しの画面が出ない`); break; }
       const c0 = tp.includes(0) ? pick(truth.legalActions(0)) as any : null, c1 = tp.includes(1) ? pick(truth.legalActions(1)) as any : null;
       if (c0) b.choose('p1', truth.choiceString(0, c0));
@@ -211,12 +217,16 @@ for (let g = 0; g < GAMES; g++) {
       if (c1) await clickRadio('r-opp', String(oppIdxOf(b.sides[1].active[0])));
       await page.waitForFunction(() => /予想を入れました|予想できません/.test(document.getElementById('r-predmsg')?.textContent ?? ''), null, { timeout: 30000 });
       const th2 = truthHps();
-      for (const el of await page.$$('.r-ourhp')) { const k = Number(await el.getAttribute('data-i')); await setNum(`.r-ourhp[data-i="${k}"]`, th2[k]); }
+      for (const el of await page.$$('.r-ourhp')) { const kk = Number(await el.getAttribute('data-i')); await setNum(`.r-ourhp[data-i="${kk}"]`, th2[kk]); }
       if (c1) await setNum('#r-opphp', shownPercent(b.sides[1].active[0].hp, b.sides[1].active[0].maxhp));
       await page.click('#r-record');
       await waitIdle();
       replaces++;
-      await compare(`試合${g} ターン${t} 死に出しの後`);
+      const v2 = await compare(`試合${g} ターン${t} 死に出しの後`);
+      tp.length = 0;
+      if (!b.ended && b.requestState === 'switch' && b.sides[0].activeRequest?.forceSwitch) tp.push(0);
+      if (!b.ended && b.requestState === 'switch' && b.sides[1].activeRequest?.forceSwitch) tp.push(1);
+      if (JSON.stringify(v2.pending) !== JSON.stringify(tp)) note('死に出しの場面の判定', `試合${g} ターン${t} 死に出しの後 画面 ${JSON.stringify(v2.pending)} ／ 本当 ${JSON.stringify(tp)}`);
     }
   }
   await page.close();
@@ -224,7 +234,7 @@ for (let g = 0; g < GAMES; g++) {
 await browser.close();
 try { process.kill(-server.pid!); } catch { /* もう止まっている */ }
 console.log(`試合 ${GAMES}、ターン ${turns}、死に出し ${replaces}、決着 ${ends}。1ターンの操作の平均 ${(opsTotal / Math.max(1, opsTurns)).toFixed(1)}回`);
-console.log(`交代先のボタンで入れたターン ${pivotButtons}、相手の復活のボタンを押したターン ${revives}`);
+console.log(`「倒れた」のボタンを押した回数 ${downClicks}、交代先のボタンで入れたターン ${pivotButtons}、相手の復活のボタンを押したターン ${revives}`);
 console.log(`こちらの HP の予想（場のポケモンを直して予想し直した後）：交代技のターン ${pivots}：直した欄 ${pivotFixes}、うち別のポケモンを外した欄 ${pivotWrong}／ほかのターン ${plain}：直した欄 ${plainFixes}、うち別のポケモンを外した欄 ${plainWrong}`);
 console.log(Object.keys(bad).length ? `ずれ：${JSON.stringify(bad)}` : 'ずれ：なし');
 for (const x of samples) console.log('  ' + x);

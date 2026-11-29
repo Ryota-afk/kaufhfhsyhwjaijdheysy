@@ -1,7 +1,7 @@
 // 対戦の流れの確かめ：本当の対戦（Showdown）を決着まで打ち、毎ターン・毎回の死に出しの後に、記録係の状態が本当と一致するかを見る。
 // 画面と同じ入力の流れにする：
 //  - こちらが倒れたら、ターンは「倒れたまま（交代先はまだ）」で記録し、交代先は死に出し（replace）で記録する
-//  - 相手だけが倒れたら、相手の交代先はターンの入力に入れる（画面ではターンの終わりに見える）
+//  - 相手が倒れたときも、ターンは「倒れたまま」で記録し、相手が出したポケモンは死に出し（replace）で記録する
 //  - 倒れた後の交代先は無作為に選ぶ（番号の若いポケモンとは限らない）。場から下がった相手のポケモンの HP% も入れる
 // 見るもの：場のポケモン（両方）、こちらの3匹の HP、相手の見えたポケモンの HP% と倒れたか、死に出しの場面の判定、決着の判定
 // 使い方：npx tsx tools/battle/flow-check.ts [試合数=20] [種=1] [交代技を選ぶ割合=0]
@@ -119,7 +119,8 @@ for (let g = 0; g < GAMES; g++) {
       // こちらの場のポケモンが倒れた → ターンは倒れたまま記録して、死に出しで交代先を入れる（ここで止める）
       if (ourNeeds && ourFainted) break;
       // 相手の場のポケモンが倒れた（こちらは倒れていない）→ 相手は交代先を出す（画面ではターンの終わりに見える）
-      if (oppNeeds && !ourNeeds && b.sides[1].active[0].fainted) { b.choose('p2', truth.choiceString(1, pick(truth.legalActions(1)))); continue; }
+      // 相手の場のポケモンが倒れた → 相手が出したポケモンは、こちらと同じく死に出しの画面で入れる（ここで止める）
+      if (oppNeeds && b.sides[1].active[0].fainted) break;
       // とんぼがえり等のターンの途中の交代
       if (ourNeeds) b.choose('p1', truth.choiceString(0, pick(truth.legalActions(0))));
       if (oppNeeds) b.choose('p2', truth.choiceString(1, pick(truth.legalActions(1))));
@@ -158,7 +159,8 @@ for (let g = 0; g < GAMES; g++) {
     if (b.requestState === 'switch' && b.sides[0].activeRequest?.forceSwitch) truthPend.push(0);
     if (b.requestState === 'switch' && b.sides[1].activeRequest?.forceSwitch) truthPend.push(1);
     if (JSON.stringify(pend) !== JSON.stringify(truthPend)) note('死に出しの場面の判定', `試合${g} ターン${t} 記録係 ${JSON.stringify(pend)} ／ 本当 ${JSON.stringify(truthPend)}`);
-    if (truthPend.length) {
+    // 死に出し（出したポケモンがステルスロック等で倒れたら、もう一度）
+    for (let k = 0; k < 3 && truthPend.length && !b.ended; k++) {
       const from2 = b.log.length;
       const c0 = truthPend.includes(0) ? pick(truth.legalActions(0)) as any : null, c1 = truthPend.includes(1) ? pick(truth.legalActions(1)) as any : null;
       if (c0) b.choose('p1', truth.choiceString(0, c0));
@@ -169,7 +171,10 @@ for (let g = 0; g < GAMES; g++) {
       an.replace({ ourTo: c0 ? c0.to : undefined, oppTo, ourHps: ourHpsTruth(), oppHpPct: oppTo !== undefined ? shownPercent(b.sides[1].active[0].hp, b.sides[1].active[0].maxhp) : undefined, oppAbility: rv.ability, oppItem: rv.item });
       replaces++;
       compare(`試合${g} ターン${t} 死に出しの後`);
-      if (an.pendingSides().length) note('死に出しの場面の判定', `試合${g} ターン${t} 死に出しの後も ${an.pendingSides()}`);
+      truthPend.length = 0;
+      if (!b.ended && b.requestState === 'switch' && b.sides[0].activeRequest?.forceSwitch) truthPend.push(0);
+      if (!b.ended && b.requestState === 'switch' && b.sides[1].activeRequest?.forceSwitch) truthPend.push(1);
+      if (JSON.stringify(an.pendingSides()) !== JSON.stringify(truthPend)) note('死に出しの場面の判定', `試合${g} ターン${t} 死に出しの後 記録係 ${JSON.stringify(an.pendingSides())} ／ 本当 ${JSON.stringify(truthPend)}`);
     }
   }
 }

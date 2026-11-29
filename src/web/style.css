@@ -36,3 +36,13 @@ button.big { font-size: 1.2rem; padding: 10px 28px; }
 .hps .hp.bench { opacity: 0.75; }
 .big-table td, .big-table th { font-size: 1.1rem; padding: 6px 10px; }
 details.box > summary { cursor: pointer; font-weight: bold; }
+/* 予想で入れた欄（手で直していない欄）。予想し直して値が変わった欄は一瞬光らせる */
+:root { --pred-bg: #fff4c2; --flash-bg: #ffd54f; }
+@media (prefers-color-scheme: dark) { :root { --pred-bg: #3d3519; --flash-bg: #7a5c00; } }
+input.pred, select.pred { background: var(--pred-bg); }
+@keyframes flash { from { background: var(--flash-bg); } to { background: var(--pred-bg); } }
+input.flash, select.flash { animation: flash 1.2s ease-out; }
+.pred-mark { font-size: 0.8em; color: var(--muted); }
+button.chip { font-size: 1.05em; padding: 6px 10px; margin: 2px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--fg); cursor: pointer; }
+button.chip.on { background: #cfe3ff; }
+@media (prefers-color-scheme: dark) { button.chip.on { background: #1e3a5f; } }

@@ -304,6 +304,8 @@ function renderBattle() {
       <div class="choices">${us.mons.map((m: any, i: number) => i !== us.active && m.hp > 0 ? `<label class="btn big"><input type="radio" name="t-pivot" value="${i}"> ${esc(jn('species', m.set.species))}</label>` : '').join('')}</div></div>
     <div id="t-result" hidden>
     <h3>③ 結果 <span class="muted" id="t-predmsg"></span></h3>
+    <p class="muted">黄色の欄は予想です。ゲームの画面と違う所だけ直してください。</p>
+    <div class="choices"><label class="btn big"><input type="checkbox" id="t-oppdown"> 相手の<span id="t-oppdown-name"></span>が倒れた</label><label class="btn big"><input type="checkbox" id="t-ourdown"> こちらの<span id="t-ourdown-name"></span>が倒れた</label></div>
     <p id="row-first" hidden><strong>先に動いた</strong>：<label class="btn big"><input type="radio" name="t-first" value="us"> こちら</label><label class="btn big"><input type="radio" name="t-first" value="them"> 相手</label></p>
     <div class="hps">
       <div class="hp"><span>相手の場のポケモン</span><select id="t-oppactive" class="big">${oppAlive.map((x: any) => `<option value="${x.i}" ${x.i === oaIdx ? 'selected' : ''}>${esc(jn('species', doc!.setup.oppSpecies[x.i]))}</option>`).join('')}</select><span><input id="t-opphp" class="big num" type="number" inputmode="numeric" min="0" max="100" value="${oa.hpPct}"> %</span></div>
@@ -313,7 +315,9 @@ function renderBattle() {
     </div>
     <p>状態異常：こちらの場のポケモン <select id="t-ourstatus" class="big">${Object.entries(STATUS_JA).map(([k, v]) => `<option value="${k}" ${k === (ua.status || '') ? 'selected' : ''}>${v}</option>`).join('')}</select>
       相手の場のポケモン <select id="t-oppstatus" class="big">${Object.entries(STATUS_JA).map(([k, v]) => `<option value="${k}" ${k === (oa.status || '') ? 'selected' : ''}>${v}</option>`).join('')}</select></p>
-    <details><summary>ほかに起きたこと（急所・持ち物や特性の発動。あったときだけ）</summary>
+    <p><strong>相手の持ち物が出た</strong>（あったときだけ）：${(sum?.items ?? []).filter((x: any) => x.name && x.p >= 0.02).slice(0, 6).map((x: any) => `<button type="button" class="chip" data-fill="t-oppitem" data-v="${esc(jn('items', x.name))}">${esc(jn('items', x.name))}</button>`).join('')}
+      <br><strong>相手の特性が出た</strong>（あったときだけ）：${(sum?.abilities ?? []).filter((x: any) => x.name && x.p >= 0.02).slice(0, 4).map((x: any) => `<button type="button" class="chip" data-fill="t-oppab" data-v="${esc(jn('abilities', x.name))}">${esc(jn('abilities', x.name))}</button>`).join('')}</p>
+    <details><summary>ほかに起きたこと（急所・ほかの持ち物や特性。あったときだけ）</summary>
     <p><strong>急所</strong>：<label class="btn"><input type="checkbox" id="t-critopp"> こちらの攻撃が急所</label> <label class="btn"><input type="checkbox" id="t-critus"> 相手の攻撃が急所</label>
       <span class="muted">（入れなければ「分からない」として計算します）</span></p>
     <p><strong>相手の持ち物の発動</strong> <input id="t-oppitem" list="dl-items2" placeholder="なし">
@@ -482,7 +486,8 @@ function bindTurn(radio: (n: string) => string) {
       if (!oppHp.dataset.touched) oppHp.value = String(view.opp[to].hpPct);
     }
   };
-  const touch = (el: HTMLElement) => { el.dataset.touched = '1'; };
+  // 手で直した欄は、予想の印（黄色）を外し、予想で上書きしない
+  const touch = (el: HTMLElement) => { el.dataset.touched = '1'; el.classList.remove('pred', 'flash'); };
   document.querySelectorAll<HTMLInputElement>('.t-ourhp').forEach(x => x.addEventListener('input', () => { touch(x); update(); }));
   oppHp.addEventListener('input', () => touch(oppHp));
   // 場のポケモン・先に動いた側を直したら、その条件で予想し直す（交代技・ドラゴンテール等の交代先や、先手・後手で、どのポケモンがダメージを受けるかが変わる）
@@ -494,6 +499,35 @@ function bindTurn(radio: (n: string) => string) {
   for (const id of ['t-ourstatus', 't-oppstatus']) document.getElementById(id)!.addEventListener('change', e => touch(e.target as HTMLElement));
   document.querySelectorAll<HTMLInputElement>('input[name="t-first"]').forEach(x => x.addEventListener('change', () => { document.querySelectorAll<HTMLInputElement>('input[name="t-first"]').forEach(touch); void predictNow(); }));
 
+  // 「倒れた」のボタン：押すと、そのポケモン（ターンの後の場のポケモン）の HP を0にする。外すと前の値に戻す。HP の欄を0にしても押した状態になる
+  const oppDownEl = document.getElementById('t-oppdown') as HTMLInputElement, ourDownEl = document.getElementById('t-ourdown') as HTMLInputElement;
+  const ourHpEl = () => document.querySelector(`.t-ourhp[data-i="${selOur.value}"]`) as HTMLInputElement;
+  const syncDown = () => {
+    document.getElementById('t-oppdown-name')!.textContent = jn('species', doc!.setup.oppSpecies[Number(selOpp.value)]);
+    document.getElementById('t-ourdown-name')!.textContent = jn('species', us.mons[Number(selOur.value)].set.species);
+    oppDownEl.checked = Number(oppHp.value) <= 0; ourDownEl.checked = Number(ourHpEl().value) <= 0;
+  };
+  oppDownEl.addEventListener('change', () => {
+    if (oppDownEl.checked) { oppHp.dataset.prev = oppHp.value; oppHp.value = '0'; touch(oppHp); }
+    else { oppHp.value = oppHp.dataset.prev && oppHp.dataset.prev !== '0' ? oppHp.dataset.prev : String(pred?.oppHps?.[Number(selOpp.value)] ?? view.opp[Number(selOpp.value)].hpPct ?? 1); }
+    update(); syncDown();
+  });
+  ourDownEl.addEventListener('change', () => {
+    const el = ourHpEl();
+    if (ourDownEl.checked) { el.dataset.prev = el.value; el.value = '0'; touch(el); }
+    else { const i = Number(selOur.value); el.value = el.dataset.prev && el.dataset.prev !== '0' ? el.dataset.prev : String(pred?.ourHps?.[i] > 0 ? pred.ourHps[i] : us.mons[i].hp || 1); }
+    update(); syncDown();
+  });
+  oppHp.addEventListener('input', syncDown);
+  document.querySelectorAll<HTMLInputElement>('.t-ourhp').forEach(x => x.addEventListener('input', syncDown));
+  selOur.addEventListener('change', syncDown); selOpp.addEventListener('change', syncDown);
+  // 持ち物・特性のボタン：押すと欄に入れる（もう一度押すと外す）
+  document.querySelectorAll<HTMLButtonElement>('button.chip[data-fill]').forEach(btn => btn.addEventListener('click', () => {
+    const el = document.getElementById(btn.dataset.fill!) as HTMLInputElement;
+    const on = el.value !== btn.dataset.v;
+    el.value = on ? btn.dataset.v! : '';
+    document.querySelectorAll<HTMLButtonElement>(`button.chip[data-fill="${btn.dataset.fill}"]`).forEach(b => b.classList.toggle('on', on && b === btn));
+  }));
   let predGen = 0;
   const actionsNow = (): { ours: TurnInput['ours']; opp: TurnInput['opp'] } | null => {
     const our = radio('t-our'), opp = radio('t-opp');
@@ -531,23 +565,28 @@ function bindTurn(radio: (n: string) => string) {
     if (gen !== predGen || !document.getElementById('t-result')) return;
     if (!p) { msg.textContent = '（予想できませんでした。画面の数字を入れてください）'; return; }
     pred = p;
-    const setIf = (el: HTMLInputElement | HTMLSelectElement | null, v: string | number) => { if (el && !el.dataset.touched) el.value = String(v); };
+    // 予想で入れた欄は黄色にする。前に予想で入れた値から変わったときは光らせる（勝手に変わったのが分かるように）
+    const setIf = (el: HTMLInputElement | HTMLSelectElement | null, v: string | number) => {
+      if (!el || el.dataset.touched) return;
+      const changed = el.dataset.filled === '1' && el.value !== String(v);
+      el.value = String(v); el.dataset.filled = '1'; el.classList.add('pred');
+      if (changed) { el.classList.remove('flash'); void (el as HTMLElement).offsetWidth; el.classList.add('flash'); }
+    };
     p.ourHps.forEach((h: number, i: number) => setIf(document.querySelector(`.t-ourhp[data-i="${i}"]`), h));
     // こちら：出ていたポケモン（交代先）が倒れる予想なら、そのポケモンのまま（死に出しの画面で交代先を選ぶ）
     const ourExp = acts.ours.kind === 'switch' ? acts.ours.to : us.active;
     setIf(selOur, p.ourHps[ourExp] <= 0 ? ourExp : p.ourActive);
-    // 相手：出ていたポケモンが倒れて、こちらも倒れる・3匹目なら、そのポケモンのまま。そうでなければ予想した場のポケモン
+    // 相手：出ていたポケモンが倒れる予想なら、そのポケモンのまま（相手が出したポケモンは、死に出しの画面で選ぶ）
     const oppExp = acts.opp.kind === 'switch' ? acts.opp.to : startOpp;
     const oppDown = (p.oppHps?.[oppExp] ?? p.oppHpPct) <= 0;
-    const stay = oppDown && (p.ourHps[ourExp] <= 0 || view.opp.filter((o: any) => o.fainted).length + 1 >= 3);
-    setIf(selOpp, stay ? oppExp : p.oppActive);
+    setIf(selOpp, oppDown ? oppExp : p.oppActive);
     setIf(oppHp, p.oppHps?.[Number(selOpp.value)] ?? p.oppHpPct);
     otherVals.clear();
     setIf(document.getElementById('t-ourstatus') as HTMLSelectElement, p.ourStatus || '');
     setIf(document.getElementById('t-oppstatus') as HTMLSelectElement, p.oppStatus || '');
     if (p.first) { const r = document.querySelector(`input[name="t-first"][value="${p.first}"]`) as HTMLInputElement | null; if (r && !r.dataset.touched) r.checked = true; }
-    update();
-    msg.textContent = `（予想を入れました。画面と違う所だけ直す。相手のHPの予想の幅 ${p.oppHpRange[0]}〜${p.oppHpRange[1]}%）`;
+    update(); syncDown();
+    msg.textContent = `（予想を入れました。相手のHPの予想の幅 ${p.oppHpRange[0]}〜${p.oppHpRange[1]}%）`;
   };
   // 復活した相手のポケモンは、同じターンに場に出てくることがある（場のポケモンが倒れた後）ので、場のポケモンの欄に足す
   document.querySelectorAll<HTMLInputElement>('input[name="t-opprev"]').forEach(x => x.addEventListener('change', () => {
@@ -633,10 +672,8 @@ async function recordTurn() {
   const oppHpPct = Number((document.getElementById('t-opphp') as HTMLInputElement).value);
   const oppHps: Record<number, number> = {};
   document.querySelectorAll<HTMLInputElement>('input.t-oppother').forEach(x => { oppHps[Number(x.dataset.i)] = Number(x.value); });
-  // さいきのいのりで復活したポケモンは、倒れた数に入れない
+  // さいきのいのりで復活したポケモン。相手が倒れたときの交代先は、記録の後の死に出しの画面で選ぶ
   const ourRev = revived('t-ourrev', 'row-ourrev'), oppRev = revived('t-opprev', 'row-opprev');
-  const oppDownAfter = view.opp.filter((o: any, i: number) => (o.fainted && i !== oppRev) || (oppHps[i] !== undefined && oppHps[i] <= 0) || (i === oppActive && oppHpPct <= 0)).length;
-  if (oppHpPct <= 0 && ourHps[ourActive] > 0 && oppDownAfter < 3) { msgEl.textContent = '相手の場のポケモンが倒れたときは、相手が出したポケモンを「相手の場のポケモン」で選び、倒れたポケモンの HP は0にしてください。'; return; }
   const ourStatus = (document.getElementById('t-ourstatus') as HTMLSelectElement).value as StatusID;
   const oppStatus = (document.getElementById('t-oppstatus') as HTMLSelectElement).value as StatusID;
   const critOpp = (document.getElementById('t-critopp') as HTMLInputElement).checked, critUs = (document.getElementById('t-critus') as HTMLInputElement).checked;
@@ -668,6 +705,9 @@ async function runSearch(t0 = performance.now()) {
   if (!view) return;
   // 決着していれば探索しない
   if (!view.pos.sides[0].mons.some((m: any) => m.hp > 0) || view.opp.filter((o: any) => o.fainted).length >= 3) { result = null; searching = false; renderBattle(); return; }
+  // 相手だけが死に出しの場面（相手が出したポケモンを入れるのを待つ）では、こちらの手はないので探索しない
+  const pend: number[] = view.pending ?? [];
+  if (pend.length && !pend.includes(0)) { result = null; searching = false; renderBattle(); return; }
   searching = true; renderBattle();
   try {
     const budget = load<number>(KEY_TIME, 10000);
