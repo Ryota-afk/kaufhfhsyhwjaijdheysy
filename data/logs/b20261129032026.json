@@ -1,0 +1,269 @@
+{
+ "id": "b20261129032026",
+ "partyName": "攻めパ",
+ "setup": {
+  "ours": [
+   {
+    "species": "salamence",
+    "item": "salamencite",
+    "ability": "intimidate",
+    "nature": "Adamant",
+    "evs": {
+     "hp": 1,
+     "atk": 24,
+     "def": 0,
+     "spa": 0,
+     "spd": 9,
+     "spe": 32
+    },
+    "moves": [
+     "doubleedge",
+     "earthquake",
+     "dragondance",
+     "roost"
+    ]
+   },
+   {
+    "species": "primarina",
+    "item": "sitrusberry",
+    "ability": "liquidvoice",
+    "nature": "Modest",
+    "evs": {
+     "hp": 32,
+     "atk": 0,
+     "def": 6,
+     "spa": 4,
+     "spd": 0,
+     "spe": 24
+    },
+    "moves": [
+     "moonblast",
+     "psychicnoise",
+     "aquajet",
+     "encore"
+    ]
+   },
+   {
+    "species": "rotomheat",
+    "item": "leftovers",
+    "ability": "levitate",
+    "nature": "Bold",
+    "evs": {
+     "hp": 32,
+     "atk": 0,
+     "def": 32,
+     "spa": 0,
+     "spd": 1,
+     "spe": 1
+    },
+    "moves": [
+     "overheat",
+     "willowisp",
+     "voltswitch",
+     "painsplit"
+    ]
+   }
+  ],
+  "ourLead": 1,
+  "oppSpecies": [
+   "pawmot",
+   "kleavor",
+   "garchomp",
+   "ninetalesalola",
+   "blastoise",
+   "golisopod"
+  ],
+  "ourTeamJa": [
+   "ボーマンダ",
+   "ルカリオ",
+   "ガブリアス",
+   "アシレーヌ",
+   "ヒートロトム",
+   "バサギリ"
+  ]
+ },
+ "start": {
+  "oppLead": 1
+ },
+ "turns": [
+  {
+   "input": {
+    "ours": {
+     "kind": "move",
+     "slot": 1,
+     "mega": false
+    },
+    "opp": {
+     "kind": "move",
+     "move": "stoneaxe"
+    },
+    "first": "them",
+    "ourMega": false,
+    "oppMega": false,
+    "after": {
+     "ourActive": 1,
+     "ourHp": 119,
+     "ourStatus": "",
+     "oppActive": 5,
+     "oppHpPct": 100,
+     "oppStatus": "",
+     "ourHps": [
+      171,
+      119,
+      157
+     ],
+     "oppHps": {
+      "1": 0
+     }
+    }
+   }
+  },
+  {
+   "input": {
+    "ours": {
+     "kind": "switch",
+     "to": 2
+    },
+    "opp": {
+     "kind": "move",
+     "move": "firstimpression"
+    },
+    "ourMega": false,
+    "oppMega": true,
+    "after": {
+     "ourActive": 2,
+     "ourHp": 76,
+     "ourStatus": "",
+     "oppActive": 5,
+     "oppHpPct": 100,
+     "oppStatus": "",
+     "ourHps": [
+      171,
+      119,
+      76
+     ]
+    }
+   }
+  },
+  {
+   "input": {
+    "ours": {
+     "kind": "move",
+     "slot": 0,
+     "mega": false
+    },
+    "opp": {
+     "kind": "none"
+    },
+    "ourMega": false,
+    "oppMega": false,
+    "after": {
+     "ourActive": 2,
+     "ourHp": 34,
+     "ourStatus": "",
+     "oppActive": 0,
+     "oppHpPct": 100,
+     "oppStatus": "",
+     "ourHps": [
+      171,
+      119,
+      34
+     ],
+     "oppHps": {
+      "5": 0
+     }
+    }
+   }
+  },
+  {
+   "input": {
+    "ours": {
+     "kind": "move",
+     "slot": 1,
+     "mega": false
+    },
+    "opp": {
+     "kind": "move",
+     "move": "revivalblessing"
+    },
+    "first": "them",
+    "ourMega": false,
+    "oppMega": false,
+    "after": {
+     "ourActive": 2,
+     "ourHp": 43,
+     "ourStatus": "",
+     "oppActive": 0,
+     "oppHpPct": 93,
+     "oppStatus": "brn",
+     "ourHps": [
+      171,
+      119,
+      43
+     ]
+    }
+   }
+  },
+  {
+   "input": {
+    "ours": {
+     "kind": "move",
+     "slot": 3,
+     "mega": false
+    },
+    "opp": {
+     "kind": "move",
+     "move": "closecombat"
+    },
+    "first": "them",
+    "ourMega": false,
+    "oppMega": false,
+    "after": {
+     "ourActive": 2,
+     "ourHp": 109,
+     "ourStatus": "",
+     "oppActive": 0,
+     "oppHpPct": 68,
+     "oppStatus": "brn",
+     "ourHps": [
+      171,
+      119,
+      109
+     ]
+    }
+   }
+  },
+  {
+   "input": {
+    "ours": {
+     "kind": "move",
+     "slot": 0,
+     "mega": false
+    },
+    "opp": {
+     "kind": "move",
+     "move": "closecombat"
+    },
+    "first": "them",
+    "ourMega": false,
+    "oppMega": false,
+    "after": {
+     "ourActive": 2,
+     "ourHp": 73,
+     "ourStatus": "",
+     "oppActive": 0,
+     "oppHpPct": 0,
+     "oppStatus": "",
+     "ourHps": [
+      171,
+      119,
+      73
+     ]
+    }
+   }
+  }
+ ],
+ "startedAt": "2026-11-29T03:20:26.589Z",
+ "endedAt": "2026-11-29T03:27:48.766Z",
+ "outcome": "勝ち"
+}
