@@ -185,6 +185,18 @@ export function makeRunner(PS: any, FORMAT: string) {
     }
 
     /** Showdown の選び方の文字列にする。 */
+    /**
+     * その側の場のポケモンを、このターンは動けないようにする（画面の「動けなかった」：ねむり・ひるみ・まひ・先に倒された等）。
+     * Showdown の「反動で動けない」状態（mustrecharge）を付けて要求を作り直す。選べる行動は「反動」だけになり、技は出ない。
+     */
+    stall(si: number) {
+      const b = this.battle, p = b.sides[si].active[0];
+      // ねむり・こおりは、Showdown の処理（残りの数え・とける）を通すため、ここでは止めない（止めると、ねむりの残りが減らない）
+      if (!p || p.fainted || b.requestState !== 'move' || p.status === 'slp' || p.status === 'frz') return;
+      p.volatiles.mustrecharge = b.initEffectState({ id: 'mustrecharge', name: 'mustrecharge', target: p, duration: 2 });
+      b.makeRequest('move');
+    }
+
     choiceString(si: number, a: Action): string {
       const side = this.battle.sides[si];
       if (a.kind === 'move') return `move ${a.slot + 1}${a.mega ? ' mega' : ''}`;

@@ -43,7 +43,7 @@ const setOf = (m: any) => ({ species: m.species, item: toID(m.item), ability: to
 const base = (sp: string) => dex.species.get(sp).baseSpecies;
 
 const bad: Record<string, number> = {}; const samples: string[] = [];
-const note = (kind: string, msg: string) => { bad[kind] = (bad[kind] ?? 0) + 1; if (samples.length < 40) samples.push(`${kind}：${msg}`); };
+const note = (kind: string, msg: string) => { if (process.env.ONLY && kind !== process.env.ONLY) return; bad[kind] = (bad[kind] ?? 0) + 1; if (samples.length < 40) samples.push(`${kind}：${msg}`); };
 let steps = 0, replaces = 0, ends = 0, games = 0, predTurns = 0, predMiss = 0, predNull = 0; const predSamples: string[] = [];
 for (let g = 0; g < GAMES; g++) {
   const reviveTeams = okTeams.filter((t: any) => t.mons.some((m: any) => m.moves.map(toID).includes('revivalblessing')));

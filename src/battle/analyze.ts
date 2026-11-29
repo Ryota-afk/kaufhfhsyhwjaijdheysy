@@ -240,6 +240,9 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         let r;
         try { r = new Runner(replayPos, seed); } catch (e: any) { this.notes.push(`再現できない：${e.message}`); break; }
         const ours = t.ours.kind === 'none' ? null : t.ours as Action;
+        // 「動けなかった」側は、本当に動けないようにする
+        if (t.ours.kind === 'none') r.stall(0);
+        if (t.opp.kind === 'none') r.stall(1);
         const legal0 = r.legalActions(0), legal1 = r.legalActions(1);
         // 選べる行動の中から、入力と同じ行動（技の番号・メガシンカの有無、または交代先）を探す。
         // 形で比べる（文字列で比べると、画面の入力の「mega: false」の印があるだけで一致しなくなり、いつも1番目の技で作り直していた）
@@ -363,6 +366,9 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         for (let seed = 1; seed <= seeds; seed++) {
           let r;
           try { r = new Runner(pos, seed); } catch { break; }
+          // 「動けなかった」側は、本当に動けないようにする（代わりの技を渡すと、本当は起きないダメージや反動が入る）
+          if (t.ours.kind === 'none') r.stall(0);
+          if (t.opp.kind === 'none') r.stall(1);
           const legal0 = r.legalActions(0), legal1 = r.legalActions(1);
           const same = (x: any, y: any) => x.kind === y.kind && (x.kind === 'switch' ? x.to === y.to : x.slot === y.slot && !!x.mega === !!y.mega);
           // 「動けなかった」（ねむり・ひるみ・先に倒された等）や、選べない行動のときは、記録と同じく選べる行動の最初を渡す
