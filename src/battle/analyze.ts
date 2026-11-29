@@ -42,6 +42,7 @@ export interface TurnInput {
   oppMega?: boolean;               // 相手がこのターンにメガシンカした
   oppRevived?: number;             // 相手のさいきのいのりで復活したポケモン（6匹の番号）。HP は半分
   drops?: [string[], string[]];    // 追加効果で下がった能力（[こちら, 相手]。例：[[], ['spa']] は相手のとくこうが1段階下がった）
+  subBroken?: [boolean, boolean];  // みがわりが壊れた（[こちら, 相手]。画面に「みがわりは壊れてしまった」と出る）
   ourMissed?: boolean;             // こちらの技が外れた（画面の「外れた」）
   oppMissed?: boolean;             // 相手の技が外れた
   ourRevived?: number;             // こちらのさいきのいのりで復活したポケモン（盤面の並び）
@@ -185,6 +186,32 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       const start = this.pos;
       const oppActiveIdx = this.oppOrder[start.sides[1].active];
       const beforePct = this.opp[oppActiveIdx].hpPct;
+      // みがわりの有無の見込み（残りHPは画面に出ないので、あるかどうかだけ）：
+      //  前からあって「壊れた」が押されていなければ残る。みがわりを張って HP が25%前後減ったら、ある（HP が足りず失敗したときは減らない）
+      const subExpect = ((): [boolean | null, boolean | null] => {
+        const us0 = start.sides[0].mons[start.sides[0].active], th0 = start.sides[1].mons[start.sides[1].active];
+        const ourMv = t.ours.kind === 'move' ? toID(us0.set.moves[t.ours.slot] ?? '') : '';
+        const ourStay = t.ours.kind !== 'switch' && t.after.ourActive === start.sides[0].active && t.after.ourHp > 0;
+        const oppStay = t.opp.kind !== 'switch' && t.after.oppActive === oppActiveIdx && t.after.oppHpPct > 0;
+        // 張った HP の減り：1/4（その後のたべのこし等の回復1回分（1/16）は引く）
+        const ourMx = maxhpOf(us0.set);
+        const ourTried = ourMv === 'substitute', oppTried = t.opp.kind === 'move' && toID(t.opp.move) === 'substitute';
+        const ourMade = ourTried && us0.hp - t.after.ourHp >= Math.floor(ourMx / 4) - Math.floor(ourMx / 16) - 1;
+        const oppMade = oppTried && beforePct - t.after.oppHpPct >= 25 - 7;
+        // 張った側より先に相手の攻撃が当たると、HP の減りが攻撃のぶんか、みがわりのぶんか分からない（失敗もありうる）。そのときは決めない
+        const ourDamagingFoe = t.opp.kind === 'move' && dex.moves.get(t.opp.move).category !== 'Status';
+        const oppDamagingFoe = t.ours.kind === 'move' && dex.moves.get(us0.set.moves[t.ours.slot] ?? '').category !== 'Status';
+        const ourUnclear = ourTried && ourDamagingFoe && t.first !== 'us';
+        const oppUnclear = oppTried && oppDamagingFoe && t.first !== 'them';
+        const decide = (stay: boolean, broken: boolean | undefined, had: boolean, tried: boolean, made: boolean, unclear: boolean): boolean | null =>
+          !stay ? null : broken ? false : had ? true : !tried ? false : unclear ? null : made;
+        return [
+          decide(ourStay, t.subBroken?.[0], !!us0.vol?.substitute, ourTried, ourMade, ourUnclear),
+          decide(oppStay, t.subBroken?.[1], !!th0.vol?.substitute, oppTried, oppMade, oppUnclear),
+        ];
+      })();
+      const subOf = (p: Position, si: 0 | 1) => !!p.sides[si].mons[p.sides[si].active]?.vol?.substitute;
+      const subPenalty = (p: Position) => ([0, 1] as const).reduce<number>((acc, si) => acc + (subExpect[si] !== null && subOf(p, si) !== subExpect[si] ? 1 : 0), 0);
       // 交代先が新しく見えたポケモンなら、相手の3匹に入れる
       const newOpp = [t.opp.kind === 'switch' ? t.opp.to : -1, t.after.oppActive].filter(i => i >= 0);
       for (const i of newOpp) this.opp[i].seen = true;
@@ -270,7 +297,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         try { r.play(a0, a1, 6, [t.after.ourActive, order.indexOf(t.after.oppActive)], [t.ourRevived ?? null, t.oppRevived !== undefined ? order.indexOf(t.oppRevived) : null]); } catch { continue; }
         const log: string[] = r.battle.log;
         const p = r.toPosition();
-        const score = this.mismatch(t, p, log, order);
+        const score = this.mismatch(t, p, log, order) + subPenalty(p);
         if (!best || score < best.score) best = { score, pos: p, log };
         if (score === 0) break;
       }
@@ -334,6 +361,16 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         this.notes.push(`作り直しで ${mv.name} が出なかったので、その能力変化を足しました`);
       };
       if (t.opp.kind === 'move' && t.after.oppActive === oppActiveIdx) selfBoost(1, oppMove, t.after.oppHpPct > 0);
+      // みがわりの有無が見込みと違えば、盤面を直す（新しく張ったときは最大HPの1/4、前からあったときは前の残り）
+      ([0, 1] as const).forEach(si => {
+        const want = subExpect[si]; if (want === null) return;
+        const sd = pos.sides[si], m = sd.mons[sd.active]; if (!m) return;
+        if (!!m.vol?.substitute === want) return;
+        const prev = start.sides[si].mons[start.sides[si].active]?.vol?.substitute;
+        const vol: any = { ...(m.vol ?? {}) };
+        if (want) vol.substitute = prev || Math.floor(maxhpOf(m.set) / 4); else delete vol.substitute;
+        if (Object.keys(vol).length) m.vol = vol; else delete m.vol;
+      });
       // 画面で入れた「追加効果で下がった能力」が、選んだ再現に入っていなければ、場のポケモンの能力ランクから1段階下げる
       t.drops?.forEach((ks, si) => {
         const sd = pos.sides[si], m = sd.mons[sd.active];

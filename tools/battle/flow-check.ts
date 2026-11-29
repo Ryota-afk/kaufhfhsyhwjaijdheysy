@@ -35,7 +35,13 @@ let pivots = 0;
 const REVIVE = !!process.env.REVIVE;
 const isRevive = (b: any, si: number, a: Action | null) => !!a && a.kind === 'move' && b.sides[si].active[0].moveSlots[a.slot]?.id === 'revivalblessing';
 let revives = 0;
+// SUB=1：みがわりを持つ型を選出に入れ、みがわりを選べるときは半分の割合で打つ
+const SUB = !!process.env.SUB;
+const isSub = (b: any, si: number, a: Action | null) => !!a && a.kind === 'move' && b.sides[si].active[0].moveSlots[a.slot]?.id === 'substitute';
+let subs = 0;
 const pickAct = (b: any, si: number, xs: Action[]) => {
+  const sb = xs.filter(a => isSub(b, si, a));
+  if (SUB && sb.length && !b.sides[si].active[0].volatiles.substitute && rand() < 0.5) return sb[0];
   const rv = xs.filter(a => isRevive(b, si, a));
   if (REVIVE && rv.length && b.sides[si].pokemon.some((p: any) => p.fainted)) return rv[0];
   const pv = xs.filter(a => isPivot(b, si, a)); return pv.length && rand() < PIVOT ? pick(pv) : pick(xs);
@@ -50,11 +56,13 @@ let steps = 0, replaces = 0, ends = 0, games = 0, predTurns = 0, predMiss = 0, p
 for (let g = 0; g < GAMES; g++) {
   const reviveTeams = okTeams.filter((t: any) => t.mons.some((m: any) => m.moves.map(toID).includes('revivalblessing')));
   const regenTeams = okTeams.filter((t: any) => t.mons.some((m: any) => toID(m.ability) === 'regenerator'));
-  const team: any = REVIVE ? pick(reviveTeams) : process.env.REGEN ? pick(regenTeams) : pick(okTeams);
+  const subTeams = okTeams.filter((t: any) => t.mons.some((m: any) => m.moves.map(toID).includes('substitute')));
+  const team: any = REVIVE ? pick(reviveTeams) : process.env.REGEN ? pick(regenTeams) : SUB ? pick(subTeams) : pick(okTeams);
   const ourIdx = pick3();
   let oppIdx = pick3();
   if (REVIVE) { const ri = team.mons.findIndex((m: any) => m.moves.map(toID).includes('revivalblessing')); if (!oppIdx.includes(ri)) oppIdx = [oppIdx[0], oppIdx[1], ri]; }
   if (process.env.REGEN) { const ri = team.mons.findIndex((m: any) => toID(m.ability) === 'regenerator'); if (!oppIdx.includes(ri)) oppIdx = [ri, oppIdx[0], oppIdx[1]]; }
+  if (SUB) { const ri = team.mons.findIndex((m: any) => m.moves.map(toID).includes('substitute')); if (!oppIdx.includes(ri)) oppIdx = [ri, oppIdx[0], oppIdx[1]]; }
   const ours = ourIdx.map(i => setOf(party[i])), oppSets = oppIdx.map(i => setOf(team.mons[i]));
   const oppSpecies = team.mons.map((m: any) => dex.species.get(m.species).name);
   const pos: Position = { sides: [
@@ -91,6 +99,8 @@ for (let g = 0; g < GAMES; g++) {
         const tp = b.sides[si].active[0], am = an.pos.sides[si].mons[an.pos.sides[si].active];
         const lt = tp.volatiles.choicelock?.move ?? '', la = am.vol?.choicelock ?? '';
         if (!tp.fainted && lt !== la) note('こだわりの固定', `${where} ${si === 0 ? 'こちら' : '相手'} 記録係 ${la} ／ 本当 ${lt}`);
+        // みがわりがあるか（残りHPは画面に出ないので、あるかどうかだけ比べる）
+        if (!tp.fainted && !!tp.volatiles.substitute !== !!am.vol?.substitute) note('みがわり', `${where} ${si === 0 ? 'こちら' : '相手'} 記録係 ${am.vol?.substitute ?? 'なし'} ／ 本当 ${tp.volatiles.substitute?.hp ?? 'なし'}`);
       }
     }
     const oa = an.oppOrder[an.pos.sides[1].active], toa = oppIdxOf(b.sides[1].active[0]);
@@ -132,6 +142,7 @@ for (let g = 0; g < GAMES; g++) {
     const lines = (b.log as string[]).slice(from);
     if (isPivot(b, 0, a0) || isPivot(b, 1, a1)) pivots++;
     if (lines.some(l => l.includes('[from] move: Revival Blessing'))) revives++;
+    if (lines.some(l => /^\|-start\|p[12]a: [^|]*\|Substitute/.test(l))) subs++;
     const input = sideTurnInput(dex, b, view, lines, a0, a1, foeBefore);
     // 画面で「今の状態」を直さない使い方：見えている状態の本当の値は渡さない。こちらの行動は画面と同じ形（mega の印つき）にする
     if (process.env.NOVIS) { delete input.visible; if (input.ours.kind === 'move') input.ours = { ...input.ours, mega: !!input.ours.mega }; }
@@ -183,7 +194,7 @@ for (let g = 0; g < GAMES; g++) {
     }
   }
 }
-console.log(`試合 ${games}、ターン ${steps}（交代技を選んだターン ${pivots}、さいきのいのりで復活したターン ${revives}）、死に出し ${replaces}、決着 ${ends}`);
+console.log(`試合 ${games}、ターン ${steps}（交代技を選んだターン ${pivots}、さいきのいのりで復活したターン ${revives}、みがわりを張ったターン ${subs}）、死に出し ${replaces}、決着 ${ends}`);
 console.log(Object.keys(bad).length ? `ずれ：${JSON.stringify(bad)}` : 'ずれ：なし');
 for (const x of samples) console.log('  ' + x);
 if (process.env.PRED) { console.log(`予想：${predTurns}ターン、HP が変わる・変わらないを外したターン ${predMiss}、予想できない ${predNull}`); for (const x of predSamples) console.log('  ' + x); }

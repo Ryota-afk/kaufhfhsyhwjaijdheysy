@@ -109,6 +109,9 @@ export function sideTurnInput(dex: any, b: any, v: SideView, lines: string[], mi
     drops[who].push(f[3]);
   }
   if (drops[0].length || drops[1].length) input.drops = drops;
+  // みがわりが壊れた（画面に出る）
+  const broken: [boolean, boolean] = [lines.some(l => l.startsWith(`|-end|${me}a: `) && l.includes('|Substitute')), lines.some(l => l.startsWith(`|-end|${them}a: `) && l.includes('|Substitute'))];
+  if (broken[0] || broken[1]) input.subBroken = broken;
   // 技が外れたか（画面に「当たらなかった」と出る）。技を出した側だけに入れる
   if (ours.kind === 'move') input.ourMissed = lines.some(l => l.startsWith(`|-miss|${me}a`));
   if (opp.kind === 'move') input.oppMissed = lines.some(l => l.startsWith(`|-miss|${them}a`));
