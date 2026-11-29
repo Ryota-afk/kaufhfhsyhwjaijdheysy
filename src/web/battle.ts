@@ -290,14 +290,16 @@ function renderBattle() {
       <label class="btn big"><input type="radio" name="t-opp" value="none"> 動けなかった</label>
       <label class="btn big"><input type="radio" name="t-opp" value="other"> ほかの技</label></div>
     <p id="row-othermove" hidden><input id="t-oppmove" class="big" list="dl-oppmoves" placeholder="技の名前"><datalist id="dl-oppmoves">${Object.values(ja.moves).map(v => `<option value="${esc(v as string)}">`).join('')}</datalist></p>
-    ${canMegaOpp ? '<p><label class="btn"><input type="checkbox" id="t-oppmega"> 相手がメガシンカした</label></p>' : ''}
+    <p><span id="row-oppmiss" hidden><label class="btn big"><input type="checkbox" id="t-oppmiss"> 相手の技が外れた</label></span>
+      ${canMegaOpp ? '<label class="btn"><input type="checkbox" id="t-oppmega"> 相手がメガシンカした</label>' : ''}</p>
     <div id="row-opprev" hidden><h3>さいきのいのりで復活した相手のポケモン</h3>
       <div class="choices">${view.opp.map((o: any, i: number) => o.fainted ? `<label class="btn big"><input type="radio" name="t-opprev" value="${i}"> ${esc(jn('species', doc!.setup.oppSpecies[i]))}</label>` : '').join('')}</div></div>
     <h3>② こちらの行動</h3>
     <div class="choices">${ua.set.moves.map((m: string, k: number) => `<label class="btn big"><input type="radio" name="t-our" value="move ${k}"> ${esc(jn('moves', m))}</label>`).join('')}
       ${us.mons.map((m: any, i: number) => i !== us.active && m.hp > 0 ? `<label class="btn big"><input type="radio" name="t-our" value="switch ${i}"> 交代→${esc(jn('species', m.set.species))}</label>` : '').join('')}
       <label class="btn big"><input type="radio" name="t-our" value="none"> 動けなかった</label></div>
-    ${canMegaUs ? '<p><label class="btn"><input type="checkbox" id="t-ourmega"> メガシンカした</label></p>' : ''}
+    <p><span id="row-ourmiss" hidden><label class="btn big"><input type="checkbox" id="t-ourmiss"> こちらの技が外れた</label></span>
+      ${canMegaUs ? '<label class="btn"><input type="checkbox" id="t-ourmega"> メガシンカした</label>' : ''}</p>
     <div id="row-ourrev" hidden><h3>さいきのいのりで復活させたポケモン</h3>
       <div class="choices">${us.mons.map((m: any, i: number) => m.hp <= 0 ? `<label class="btn big"><input type="radio" name="t-ourrev" value="${i}"> ${esc(jn('species', m.set.species))}</label>` : '').join('')}</div></div>
     <div id="row-pivot" hidden><h3>交代先（交代技で出したポケモン）</h3>
@@ -424,6 +426,12 @@ function bindBattle() {
   };
 }
 
+/** 「外れた」を押したか（欄が出ていて、押してあるときだけ true。押していなければ「分からない」として undefined）。 */
+function missed(id: string, row: string): boolean | undefined {
+  const r = document.getElementById(row) as HTMLElement | null;
+  return r && !r.hidden && (document.getElementById(id) as HTMLInputElement | null)?.checked ? true : undefined;
+}
+
 /** さいきのいのりで復活したポケモン（ボタンの欄が出ていて、選んであるときだけ）。 */
 function revived(name: string, row: string): number | undefined {
   const r = document.getElementById(row) as HTMLElement | null;
@@ -449,7 +457,7 @@ function bindTurn(radio: (n: string) => string) {
     const ids: number[] = [];
     if (startOpp !== after) ids.push(startOpp);
     if (opp.startsWith('switch')) { const to = Number(opp.split(' ')[1]); if (to !== after && !ids.includes(to)) ids.push(to); }
-    wrap.innerHTML = ids.map(i => { const o = otherVals.get(i); const v = o?.v ?? String(pred?.oppHps?.[i] ?? view.opp[i].hpPct); return `<span>${esc(jn('species', doc!.setup.oppSpecies[i]))}（場から下がった。倒れたら0）</span><span><input class="t-oppother big num" data-i="${i}" type="number" inputmode="numeric" min="0" max="100" value="${esc(v)}"${o?.touched ? ' data-touched="1"' : ''}> %</span>`; }).join('');
+    wrap.innerHTML = ids.map(i => { const o = otherVals.get(i); const v = o?.v ?? String(pred?.oppHps?.[i] ?? view.opp[i].hpPct); return `<span>${esc(jn('species', doc!.setup.oppSpecies[i]))}（場から下がった。下がる前に見えた%。倒れたら0）</span><span><input class="t-oppother big num" data-i="${i}" type="number" inputmode="numeric" min="0" max="100" value="${esc(v)}"${o?.touched ? ' data-touched="1"' : ''}> %</span>`; }).join('');
     wrap.querySelectorAll<HTMLInputElement>('input.t-oppother').forEach(x => x.addEventListener('input', () => { x.dataset.touched = '1'; }));
   };
   // こちらの HP の名札：（場）（控え）（倒れた）
@@ -465,6 +473,9 @@ function bindTurn(radio: (n: string) => string) {
   const update = () => {
     const our = radio('t-our'), opp = radio('t-opp');
     if (pivotRow) pivotRow.hidden = !(isPivot(our) && pivotRow.querySelector('input'));
+    // 「外れた」：技を選んだときだけ出す（交代・動けなかったでは出さない）
+    (document.getElementById('row-ourmiss') as HTMLElement).hidden = !our.startsWith('move ');
+    (document.getElementById('row-oppmiss') as HTMLElement).hidden = !(opp.startsWith('move ') || opp === 'other');
     // さいきのいのり：倒れたポケモンがいるときだけ、復活したポケモンのボタンを出す
     const ourRevRow = document.getElementById('row-ourrev') as HTMLElement | null, oppRevRow = document.getElementById('row-opprev') as HTMLElement | null;
     if (ourRevRow) ourRevRow.hidden = !(isRevive(our) && ourRevRow.querySelector('input'));
@@ -560,6 +571,7 @@ function bindTurn(radio: (n: string) => string) {
       oppTo: selOpp.dataset.touched ? Number(selOpp.value) : undefined,
       first: firstEl?.dataset.touched && !(document.getElementById('row-first') as HTMLElement).hidden ? firstEl.value as 'us' | 'them' : undefined,
       ourRevive: revived('t-ourrev', 'row-ourrev'), oppRevive: revived('t-opprev', 'row-opprev'),
+      ourMissed: missed('t-ourmiss', 'row-ourmiss'), oppMissed: missed('t-oppmiss', 'row-oppmiss'),
     };
     try { p = (await ask({ type: 'predict', input: acts, how })).pred; } catch { p = null; }
     if (gen !== predGen || !document.getElementById('t-result')) return;
@@ -593,7 +605,7 @@ function bindTurn(radio: (n: string) => string) {
     selOpp.querySelectorAll('option[data-rev]').forEach(o => o.remove());
     if (![...selOpp.options].some(o => o.value === x.value)) { const o = document.createElement('option'); o.value = x.value; o.dataset.rev = '1'; o.textContent = jn('species', doc!.setup.oppSpecies[Number(x.value)]); selOpp.appendChild(o); }
   }));
-  document.querySelectorAll<HTMLInputElement>('input[name="t-our"], input[name="t-opp"], input[name="t-ourrev"], input[name="t-opprev"], #t-ourmega, #t-oppmega').forEach(x => x.addEventListener('change', predictNow));
+  document.querySelectorAll<HTMLInputElement>('input[name="t-our"], input[name="t-opp"], input[name="t-ourrev"], input[name="t-opprev"], #t-ourmega, #t-oppmega, #t-ourmiss, #t-oppmiss').forEach(x => x.addEventListener('change', predictNow));
   (document.getElementById('t-oppmove') as HTMLInputElement).addEventListener('change', predictNow);
   document.getElementById('t-record')!.onclick = recordTurn;
   update();
@@ -687,6 +699,7 @@ async function recordTurn() {
     ourMega: !!(document.getElementById('t-ourmega') as HTMLInputElement | null)?.checked, oppMega: !!(document.getElementById('t-oppmega') as HTMLInputElement | null)?.checked,
     after: { ourActive, ourHp: ourHps[ourActive], ourStatus, oppActive, oppHpPct, oppStatus, ourHps, oppHps: Object.keys(oppHps).length ? oppHps : undefined },
     ...(ourRev !== undefined ? { ourRevived: ourRev } : {}), ...(oppRev !== undefined ? { oppRevived: oppRev } : {}),
+    ...(missed('t-ourmiss', 'row-ourmiss') ? { ourMissed: true } : {}), ...(missed('t-oppmiss', 'row-oppmiss') ? { oppMissed: true } : {}),
   };
   doc!.turns.push({ input });
   store(KEY_BATTLE, doc);

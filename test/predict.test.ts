@@ -43,3 +43,15 @@ test('交代技：後からボルトチェンジを打ったら、相手の攻�
   assert.equal(p.ourHps[2], full(an, 2), '出てきたガブリアスは無傷');
   assert.equal(p.ourHps[1], full(an, 1));
 });
+
+test('外れた：2026-11-29 の対戦のターン3（ミミッキュのじゃれつくが外れた）。外れたと入れると、ばけのかわの分だけの87%、ボーマンダは無傷', () => {
+  const doc = JSON.parse(readFileSync('data/logs/b20261129060933.json', 'utf8'));
+  const an = new Analyzer(doc.setup); an.start(doc.start);
+  for (const st of doc.turns.slice(0, 3)) an.record(st.input);
+  const t = doc.turns[3].input;
+  const hit = an.predict({ ours: t.ours, opp: t.opp }, 24, { first: 'us' })!;
+  const miss = an.predict({ ours: t.ours, opp: t.opp }, 24, { first: 'us', oppMissed: true })!;
+  assert.equal(miss.oppHpPct, 87, 'ばけのかわが剥がれた分（1/8）だけ');
+  assert.equal(miss.ourHps[0], an.pos.sides[0].mons[0].hp, 'ボーマンダは無傷');
+  assert.ok(hit.oppHpPct < 87, `当たったときは、いのちのたまの反動で87%より下（${hit.oppHpPct}）`);
+});

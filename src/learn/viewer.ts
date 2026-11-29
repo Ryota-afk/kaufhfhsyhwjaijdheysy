@@ -5,6 +5,9 @@ import type { TurnInput } from '../battle/analyze.ts';
 import type { Action, StatusID } from '../engine/position.ts';
 import { shownPercent } from '../infer/calc.ts';
 
+/** 記録の行で、HP の欄がどこにあるか（|switch|主語|姿|HP、|-damage|主語|HP、|-heal|主語|HP）。 */
+const kindHpField = (kind: string) => kind === 'switch' || kind === 'drag' || kind === 'replace' ? 4 : 3;
+
 export interface SideView {
   side: 0 | 1;
   mySets: { species: string }[];        // 自分の3匹（盤面の並び）
@@ -73,13 +76,30 @@ export function sideTurnInput(dex: any, b: any, v: SideView, lines: string[], mi
   // そのターンに場にいた相手のポケモンのうち、ターンの後の場のポケモン以外（交代・とんぼがえり・ドラゴンテール・にげごし・倒れた等）の HP%：画面で見えていた値
   const onField = new Set<any>([foeActiveBefore]);
   for (const l of lines) { const m = new RegExp(`^\\|(?:switch|drag|replace)\\|${them}a: `).exec(l); if (m) { const p = foeSide.active[0] && foeSide.pokemon.find((q: any) => l.includes(`|${q.species.name},`) || l.includes(`|${q.baseSpecies.name},`) || l.split('|')[3]?.startsWith(q.species.name)); if (p) onField.add(p); } }
+  // 画面で見えるのは、下がる前の HP%（さいせいりょくの回復は画面に出ない）。対戦の記録で、そのポケモンの最後に見えた HP% を使う
+  const lastShown = (p: any) => {
+    const log: string[] = b.log; let pct: number | null = null;
+    for (const l of log) {
+      const f = l.split('|');
+      // さいせいりょくの回復（下がるときに起きる）は、画面に見えないので使わない
+      if (!f[2]?.startsWith(`${them}a: `) || f[2].slice(5) !== p.name || l.includes('[from] ability: Regenerator')) continue;
+      // 「50/100」の後ろに状態異常（ brn）や印（g）が付くことがある
+      const m = /^(\d+)\/100(?!\d)/.exec(f[kindHpField(f[1])] ?? '');
+      if (m) pct = Number(m[1]);
+      else if (/^0 fnt/.test(f[kindHpField(f[1])] ?? '')) pct = 0;
+    }
+    return pct;
+  };
   const others: Record<number, number> = {};
   for (const p of onField) {
     if (!p || p === fa) continue;
     const bi = v.foeSpecies.findIndex(n => dex.species.get(n).baseSpecies === p.baseSpecies.baseSpecies);
-    if (bi >= 0 && bi !== oppActive) others[bi] = shownPercent(p.hp, p.maxhp);
+    if (bi >= 0 && bi !== oppActive) others[bi] = p.hp <= 0 ? 0 : (lastShown(p) ?? shownPercent(p.hp, p.maxhp));
   }
   if (Object.keys(others).length) input.after.oppHps = others;
+  // 技が外れたか（画面に「当たらなかった」と出る）。技を出した側だけに入れる
+  if (ours.kind === 'move') input.ourMissed = lines.some(l => l.startsWith(`|-miss|${me}a`));
+  if (opp.kind === 'move') input.oppMissed = lines.some(l => l.startsWith(`|-miss|${them}a`));
   // さいきのいのりで復活したポケモン（Showdown の記録：|-heal|p2: 名前|HP|[from] move: Revival Blessing）
   for (const l of lines) {
     const m = /^\|-heal\|(p[12])[a-z]?: ([^|]*)\|[^|]*\|\[from\] move: Revival Blessing/.exec(l);

@@ -19,7 +19,9 @@ const PS = loadShowdown(); const dex = PS.Dex.forFormat(FORMAT); const Runner = 
 const priors = JSON.parse(readFileSync('data/priors/sets.json', 'utf8'));
 const teams = JSON.parse(readFileSync('data/seed/teams_m7.json', 'utf8'));
 const selections = JSON.parse(readFileSync('data/seed/selections_m7.json', 'utf8'));
-const party = JSON.parse(readFileSync('test/fixtures/party-team2-screen.json', 'utf8'));
+// PARTY=ファイル：こちらのパーティ（data/parties/*.json の形でも、mons の配列でもよい）。REGEN=1：相手の選出に、さいせいりょくのポケモンを入れる
+const partyRaw = JSON.parse(readFileSync(process.env.PARTY ?? 'test/fixtures/party-team2-screen.json', 'utf8'));
+const party = (partyRaw.mons ?? partyRaw).map((m: any) => ({ ...m, jp: m.jp ?? m.species }));
 const Analyzer = makeAnalyzer(PS, FORMAT, priors, teams, selections);
 const validator = PS.TeamValidator.get(FORMAT);
 const okTeams = teams.filter((t: any) => !validator.validateTeam(t.mons.map((m: any) => ({ ...m, name: '', level: 50, ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 } }))));
@@ -43,14 +45,16 @@ const setOf = (m: any) => ({ species: m.species, item: toID(m.item), ability: to
 const base = (sp: string) => dex.species.get(sp).baseSpecies;
 
 const bad: Record<string, number> = {}; const samples: string[] = [];
-const note = (kind: string, msg: string) => { if (process.env.ONLY && kind !== process.env.ONLY) return; bad[kind] = (bad[kind] ?? 0) + 1; if (samples.length < 40) samples.push(`${kind}：${msg}`); };
+const note = (kind: string, msg: string) => { if (process.env.ONLY && kind !== process.env.ONLY) return; bad[kind] = (bad[kind] ?? 0) + 1; if (samples.length < (Number(process.env.SAMPLES) || 40)) samples.push(`${kind}：${msg}`); };
 let steps = 0, replaces = 0, ends = 0, games = 0, predTurns = 0, predMiss = 0, predNull = 0; const predSamples: string[] = [];
 for (let g = 0; g < GAMES; g++) {
   const reviveTeams = okTeams.filter((t: any) => t.mons.some((m: any) => m.moves.map(toID).includes('revivalblessing')));
-  const team: any = REVIVE ? pick(reviveTeams) : pick(okTeams);
+  const regenTeams = okTeams.filter((t: any) => t.mons.some((m: any) => toID(m.ability) === 'regenerator'));
+  const team: any = REVIVE ? pick(reviveTeams) : process.env.REGEN ? pick(regenTeams) : pick(okTeams);
   const ourIdx = pick3();
   let oppIdx = pick3();
   if (REVIVE) { const ri = team.mons.findIndex((m: any) => m.moves.map(toID).includes('revivalblessing')); if (!oppIdx.includes(ri)) oppIdx = [oppIdx[0], oppIdx[1], ri]; }
+  if (process.env.REGEN) { const ri = team.mons.findIndex((m: any) => toID(m.ability) === 'regenerator'); if (!oppIdx.includes(ri)) oppIdx = [ri, oppIdx[0], oppIdx[1]]; }
   const ours = ourIdx.map(i => setOf(party[i])), oppSets = oppIdx.map(i => setOf(team.mons[i]));
   const oppSpecies = team.mons.map((m: any) => dex.species.get(m.species).name);
   const pos: Position = { sides: [
@@ -140,6 +144,7 @@ for (let g = 0; g < GAMES; g++) {
       if (!pr) predNull++;
       else { predTurns++; const miss = [0, 1, 2].filter(k => (pr.ourHps[k] === before[k]) !== (th[k] === before[k])); if (miss.length) { predMiss++; if (predSamples.length < 12) predSamples.push(`試合${g} ターン${t} ${JSON.stringify(input.ours)} ${JSON.stringify(input.opp)} 前 ${JSON.stringify(before)} 予想 ${JSON.stringify(pr.ourHps)} 本当 ${JSON.stringify(th)}`); } }
     }
+    if (process.env.DUMP === `${g}:${t}` && process.env.DUMPNAME) console.log((b.log as string[]).filter(l => l.includes(process.env.DUMPNAME!)).slice(-8).join('\n'));
     if (process.env.DUMP === `${g}:${t}`) console.log('前の相手', JSON.stringify(an.oppOrder), JSON.stringify(an.pos.sides[1].mons.map(m => [m.set.species, m.hp])), JSON.stringify(an.opp.map((o: any) => [o.seen, o.hpPct, o.fainted])));
     an.record(input);
     if (process.env.DUMP === `${g}:${t}`) console.log('後の相手', JSON.stringify(an.oppOrder), JSON.stringify(an.pos.sides[1].mons.map(m => [m.set.species, m.hp])), JSON.stringify(an.opp.map((o: any) => [o.seen, o.hpPct, o.fainted])), an.notes.slice(-2));

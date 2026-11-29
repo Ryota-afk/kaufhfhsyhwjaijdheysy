@@ -162,24 +162,39 @@ export function makeCalc(PS: any, FORMAT: string) {
     };
   }
 
-  /** 手がかり：相手の技で、こちらのHPが before から after（実数）になった。crit は急所の表示があったか。 */
-  function clueDamageFromOpp(pos: Position, ourSide: 0 | 1, species: string, oppMove: string, before: number, after: number, crit: boolean): Clue {
+  /**
+   * 手がかり：相手の技で、こちらのHPが before から after（実数）になった。crit は急所の表示があったか。
+   * crit が undefined（入れていない＝分からない）なら、急所でない場合と急所の場合を、急所の確率で混ぜる（候補の持ち物・特性で確率が変わる）。
+   */
+  function clueDamageFromOpp(pos: Position, ourSide: 0 | 1, species: string, oppMove: string, before: number, after: number, crit: boolean | undefined): Clue {
     const cache = new Map<string, number>();
     const oppSide = (1 - ourSide) as 0 | 1;
+    const mv = dex.moves.get(oppMove);
     return {
-      label: `相手の ${oppMove} でこちらのHPが ${before} → ${after}${crit ? '（急所）' : ''}`,
+      label: `相手の ${oppMove} でこちらのHPが ${before} → ${after}${crit ? '（急所）' : crit === false ? '（急所でない）' : ''}`,
       like: (c: SetCand) => {
         const key = JSON.stringify([c.item, c.ability, c.nature, c.evs]);
         let p = cache.get(key);
         if (p !== undefined) return p;
         const p2 = withCandidate(pos, oppSide, species, { ...c, moves: [oppMove] });
         const s = p2.sides[ourSide]; s.mons[s.active].hp = before;
-        let rolls: number[] | null;
-        try { rolls = damageRolls(p2, oppSide, oppMove, crit); } catch { rolls = null; }
         const ours = p2.sides[ourSide].mons[p2.sides[ourSide].active];
         const ourMax = dex.species.get(ours.set.species).baseStats.hp + ours.set.evs.hp + 75;
         const endure = before === ourMax && (ours.set.ability === 'sturdy' || (ours.set.item === 'focussash' && !ours.itemGone));
-        p = rolls ? rolls.filter(d => Math.max(0, before - (endure ? Math.min(d, before - 1) : d)) === after).length / 16 : 0;
+        const chance = (cr: boolean) => {
+          let rolls: number[] | null;
+          try { rolls = damageRolls(p2, oppSide, oppMove, cr); } catch { rolls = null; }
+          return rolls ? rolls.filter(d => Math.max(0, before - (endure ? Math.min(d, before - 1) : d)) === after).length / 16 : 0;
+        };
+        const armor = ['battlearmor', 'shellarmor'].includes(toID(ours.set.ability));
+        if (crit !== undefined || armor) p = chance(!!crit && !armor);
+        else {
+          let stage = (mv.critRatio ?? 1) - 1;
+          if (['scopelens', 'razorclaw'].includes(toID(c.item))) stage++;
+          if (toID(c.ability) === 'superluck') stage++;
+          const pc = mv.willCrit ? 1 : [1 / 24, 1 / 8, 1 / 2][stage] ?? 1;
+          p = pc >= 1 ? chance(true) : (1 - pc) * chance(false) + pc * chance(true);
+        }
         cache.set(key, p);
         return p;
       },

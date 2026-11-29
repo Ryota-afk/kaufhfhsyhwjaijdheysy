@@ -41,6 +41,8 @@ export interface TurnInput {
   ourMega?: boolean;               // こちらがこのターンにメガシンカした（技を出せなくてもメガシンカは起きる）
   oppMega?: boolean;               // 相手がこのターンにメガシンカした
   oppRevived?: number;             // 相手のさいきのいのりで復活したポケモン（6匹の番号）。HP は半分
+  ourMissed?: boolean;             // こちらの技が外れた（画面の「外れた」）
+  oppMissed?: boolean;             // 相手の技が外れた
   ourRevived?: number;             // こちらのさいきのいのりで復活したポケモン（盤面の並び）
   // ourActive の HP が0なら、そのポケモンは倒れて交代先がまだ（死に出しの場面）。oppActive も同じ（相手の HP% が0で、両方倒れたとき）
   // oppHps：ターンの後の場のポケモン以外の相手のポケモンの HP%（6匹の番号 → %）。場から下がったポケモン（とんぼがえり・ドラゴンテール・倒れた等）の値
@@ -290,8 +292,12 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         if (m && m.hp <= 0) m.hp = Math.floor(maxhpOf(m.set) / 2);
         o.hpPct = m ? shownPercent(m.hp, maxhpOf(m.set)) : 50;
       }
-      // 画面で見えた相手のポケモンごとの HP%（場から下がったポケモンの値）
-      for (const [is, pct] of Object.entries(t.after.oppHps ?? {})) { const i = Number(is); if (i === t.after.oppActive) continue; this.opp[i].seen = true; this.opp[i].hpPct = pct; this.opp[i].fainted = pct <= 0; const k = order.indexOf(i); if (k >= 0) { const m = pos.sides[1].mons[k]; m.hp = pct <= 0 ? 0 : Math.max(1, Math.round(maxhpOf(m.set) * pct / 100)); if (pct <= 0) m.status = ''; } }
+      // 画面で見えた相手のポケモンごとの HP%（場から下がったポケモンの、下がる前に見えた値）。
+      // 推定の特性がさいせいりょくなら、下がったときの回復（最大HPの1/3）を足す（画面には出ないため）
+      for (const [is, seenPct] of Object.entries(t.after.oppHps ?? {})) { const i = Number(is); if (i === t.after.oppActive) continue;
+        let pct = seenPct;
+        if (pct > 0) { const ms = this.mapSet(i); if (toID(ms.ability) === 'regenerator') { const mx = maxhpOf(ms); pct = shownPercent(Math.min(mx, Math.max(1, Math.round(mx * pct / 100)) + Math.floor(mx / 3)), mx); } }
+        this.opp[i].seen = true; this.opp[i].hpPct = pct; this.opp[i].fainted = pct <= 0; const k = order.indexOf(i); if (k >= 0) { const m = pos.sides[1].mons[k]; m.hp = pct <= 0 ? 0 : Math.max(1, Math.round(maxhpOf(m.set) * pct / 100)); if (pct <= 0) m.status = ''; } }
       pos.sides[1].active = Math.max(0, order.indexOf(t.after.oppActive));
       pos.sides[1].mons[pos.sides[1].active].status = t.after.oppStatus;
       // メガシンカは画面に出るので、入力どおりにする
@@ -319,6 +325,23 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
           os.add(calc.clueDamageToOpp(clueStart, 0, this.setup.oppSpecies[oppActiveIdx], mv.name, before, t.after.oppHpPct, t.critOnOpp));
         }
       }
+      // ダメージの手がかり（こちらの実数）：相手の技でこちらの HP が減った。こちらの HP を相手の技のダメージ以外で動かすものがないときだけ。
+      // こちらが先に動くと、こちらの技で相手の状態が変わってから当たることがあるので、相手が先か、こちらが動かなかったときだけ使う
+      if (t.opp.kind === 'move' && !t.oppMissed && t.ours.kind !== 'switch' && t.after.ourActive === start.sides[0].active && (t.first === 'them' || t.ours.kind === 'none')) {
+        const om = dex.moves.get(t.opp.move);
+        const us0 = start.sides[0].mons[start.sides[0].active];
+        const ourBefore = us0.hp, ourAfter = t.after.ourHp;
+        const ourItem = us0.itemGone ? '' : toID(us0.heldItem ?? us0.set.item);
+        const HP_ITEMS = ['leftovers', 'blacksludge', 'shellbell', 'lifeorb', 'sitrusberry', 'oranberry', 'figyberry', 'wikiberry', 'magoberry', 'aguavberry', 'iapapaberry', 'enigmaberry', 'berryjuice'];
+        const ourMoveName = t.ours.kind === 'move' ? us0.set.moves[t.ours.slot] : undefined;
+        const ourMv = ourMoveName ? dex.moves.get(ourMoveName) : null;
+        const quietUs = !oppMega && !ourMega && !start.field?.weather && !start.field?.terrain && !us0.status && !t.after.ourStatus &&
+          !us0.vol?.leechseed && !us0.vol?.substitute && !HP_ITEMS.includes(ourItem) &&
+          !(ourMv && (selfHpMove(ourMv.id) || ourMv.flags?.contact)) && !t.oppItem;
+        if (quietUs && !transformer && !typeShifter && !itemFrozen && om.category !== 'Status' && !om.multihit && ourAfter < ourBefore) {
+          os.add(calc.clueDamageFromOpp(clueStart, 0, this.setup.oppSpecies[oppActiveIdx], om.name, ourBefore, ourAfter, t.critOnUs));
+        }
+      }
       if (this.knockedPending !== null) { this.itemGone[this.knockedPending] = true; this.knockedPending = null; }
       return { notes: this.notes, score: best.score };
     }
@@ -335,7 +358,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
      *    ドラゴンテール等でターンの途中に入れ替わるとき、そのポケモンを出す（決めなければ番号の若いポケモン）
      *  - first：先に動いた側。決めたときは、その順になった乱数だけを使う（交代技を先に打てば、相手の攻撃は出てきたポケモンが受ける）
      */
-    predict(t: { ours: TurnInput['ours']; opp: TurnInput['opp'] }, seeds = 24, how: { ourTo?: number; oppTo?: number; first?: 'us' | 'them'; anyMove?: boolean; ourRevive?: number; oppRevive?: number } = {}): Prediction | null {
+    predict(t: { ours: TurnInput['ours']; opp: TurnInput['opp'] }, seeds = 24, how: { ourTo?: number; oppTo?: number; first?: 'us' | 'them'; anyMove?: boolean; ourRevive?: number; oppRevive?: number; ourMissed?: boolean; oppMissed?: boolean } = {}): Prediction | null {
       const start = this.pos;
       const oppActiveIdx = this.oppOrder[start.sides[1].active];
       const oppMove = t.opp.kind === 'move' ? t.opp.move : undefined;
@@ -363,7 +386,9 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         const firsts: string[] = [], ourActs: number[] = [], oppActs: number[] = [], ourSt: string[] = [], oppSt: string[] = [];
         const ourHps: number[][] = start.sides[0].mons.map(() => []), oppPcts: number[] = [];
         const oppPctsBy = new Map<number, number[]>();   // 相手の6匹の番号 → 各乱数での HP%
-        for (let seed = 1; seed <= seeds; seed++) {
+        // 条件（外れた・先に動いた側）をつけたときは、条件に合う乱数が seeds 通り集まるまで、最大8倍まで試す
+        const maxSeeds = how.ourMissed || how.oppMissed || how.first ? seeds * 8 : seeds;
+        for (let seed = 1; seed <= maxSeeds && oppPcts.length < seeds; seed++) {
           let r;
           try { r = new Runner(pos, seed); } catch { break; }
           // 「動けなかった」側は、本当に動けないようにする（代わりの技を渡すと、本当は起きないダメージや反動が入る）
@@ -413,16 +438,29 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
           if (how.first && fs && log.filter(l => /^\|move\|p[12]a:/.test(l) && !l.includes('[from]')).length >= 2 && fs !== how.first) continue;
           // 「動けなかった」側が技を出した乱数は使わない（代わりに渡した技が出ると、本当は起きないダメージや反動が入る）
           if (!how.anyMove && ((t.ours.kind === 'none' && log.some(l => l.startsWith('|move|p1a') && !l.includes('[from]'))) || (t.opp.kind === 'none' && log.some(l => l.startsWith('|move|p2a') && !l.includes('[from]'))))) continue;
+          // 「外れた」を押したときは、その側の技が外れた乱数だけを使う（Showdown の記録：|-miss|技を出した側|受けた側）
+          if (how.ourMissed && !log.some(l => l.startsWith('|-miss|p1a'))) continue;
+          if (how.oppMissed && !log.some(l => l.startsWith('|-miss|p2a'))) continue;
           const p = r.toPosition();
           ourActs.push(p.sides[0].active); oppActs.push(order[p.sides[1].active]);
           p.sides[0].mons.forEach((m, k) => ourHps[k].push(m.hp));
           ourSt.push(p.sides[0].mons[p.sides[0].active].status || '');
           const om = p.sides[1].mons[p.sides[1].active];
           oppPcts.push(shownPercent(om.hp, maxhpOf(om.set))); oppSt.push(om.status || '');
-          p.sides[1].mons.forEach((m, k) => { const i = order[k]; if (!oppPctsBy.has(i)) oppPctsBy.set(i, []); oppPctsBy.get(i)!.push(shownPercent(m.hp, maxhpOf(m.set))); });
+          // 場から下がった相手のポケモンは、画面で見える「下がる前の HP%」にする（さいせいりょくの回復の前。回復は記録のときに足す）
+          const finalOpp = order[p.sides[1].active];
+          p.sides[1].mons.forEach((m, k) => {
+            const i = order[k]; if (!oppPctsBy.has(i)) oppPctsBy.set(i, []);
+            let hp = m.hp;
+            const left = i !== finalOpp && hp > 0 && (i === oppActiveIdx || i === sw || i === to);
+            if (left && toID(m.set.ability) === 'regenerator') hp = Math.max(1, hp - Math.floor(maxhpOf(m.set) / 3));
+            oppPctsBy.get(i)!.push(shownPercent(hp, maxhpOf(m.set)));
+          });
         }
         // 決めた順になる乱数がひとつもなかった（仮に決めた相手の型では、その順にならない）ときは、順を決めずに予想する
         if (!oppPcts.length && how.first) return this.predict(t, seeds, { ...how, first: undefined });
+        // 外れる乱数がひとつもなかった（必中の技等）ときは、外れの条件を外して予想する
+        if (!oppPcts.length && (how.ourMissed || how.oppMissed)) return this.predict(t, seeds, { ...how, ourMissed: undefined, oppMissed: undefined });
         // 動けなかった側が、どの乱数でも技を出した（ねむりが覚める等）ときは、その条件を外して予想する
         if (!oppPcts.length && !how.anyMove && (t.ours.kind === 'none' || t.opp.kind === 'none')) return this.predict(t, seeds, { ...how, anyMove: true });
         if (!oppPcts.length) return null;
@@ -544,6 +582,9 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         const f = log.find(l => /^\|move\|p[12]a:/.test(l) && !l.includes('[from]'));
         if (f && (f.startsWith('|move|p2a') ? 'them' : 'us') !== t.first) s += 2;
       }
+      // 「外れた」と入れた側の技が外れていない再現、外れていないと分かる側の技が外れた再現は、本当と違う
+      if (t.ourMissed !== undefined && t.ourMissed !== log.some(l => l.startsWith('|-miss|p1a'))) s += 2;
+      if (t.oppMissed !== undefined && t.oppMissed !== log.some(l => l.startsWith('|-miss|p2a'))) s += 2;
       // 「動けなかった」側が技を出した再現（ねむりが覚めた等）は、本当と違う
       const moved = (pre: string) => log.some(l => l.startsWith(`|move|${pre}`) && !l.includes('[from]'));
       if (t.ours.kind === 'none' && moved('p1a')) s += 2;
