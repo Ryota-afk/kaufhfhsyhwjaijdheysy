@@ -1,4 +1,7 @@
-# 裏の計算。6時間ごとに1日4回動く（時刻は数時間ずれることがある。前の回が終わっていなければ、終わるまで待つ）。全部で18並べる
+# 裏の計算。1回が終わったら、次の回を自分で予約して続けて動く（下の next）。決まった時刻（6時間ごと）の実行は、予約が途切れたときの立て直し。
+# 決まった時刻の実行は、GitHub が混んでいると遅れたり捨てられたりする（2026-11-28〜29 は1日4回の予定に対して約1回しか動かなかった）。
+# 予約を止めるには、リポジトリの変数 BACKGROUND_CHAIN を off にする（Settings → Secrets and variables → Actions → Variables）。
+# 前の回が終わっていなければ、終わるまで待つ（同じ名前の実行は同時に1つ）。全部で18並べる
 # （無料のアカウントで同時に動かせるのは20まで。残りの2はサイトの公開とシーズンの取り込み用）。
 # 先回りの計算：「よく使う」の印をつけたパーティ × 上位構築の選出の表を、12に分けて並べて埋める。
 # 設定の比べ：探索の設定の候補を、今の設定と AIどうしで対戦させる（6つに分けて並べ、後でまとめる）。
@@ -11,8 +14,11 @@ on:
   workflow_dispatch:
     inputs:
       minutes:
-        description: '計算する分数（確かめ用に短くできる）'
-        default: '300'
+        description: '計算する分数（確かめ用に短くできる。空なら選出の表300分・比べ280分）'
+        default: ''
+      chain:
+        description: '終わったら次の回を予約するか（true / false）'
+        default: 'true'
 permissions:
   contents: write
 concurrency:
@@ -166,3 +172,19 @@ jobs:
             sleep $((i * 10))
           done
           exit 1
+  next:
+    # 次の回を予約する。Actions の合い鍵（GITHUB_TOKEN）で起こす出来事は、ふつう次の実行を始めないが、
+    # 手で動かす（workflow_dispatch）は例外で始められる（GitHub の説明：GITHUB_TOKEN）。
+    # 今の回が手で止められたとき（cancelled）は予約しない。途中の作業が失敗しても、次の回で続きから計算するので予約する。
+    needs: [finish, compare-finish]
+    if: ${{ !cancelled() && vars.BACKGROUND_CHAIN != 'off' && (github.event_name == 'schedule' || github.event.inputs.chain == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: 次の回を予約
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run background.yml --ref ${{ github.ref_name }} -f chain=true
