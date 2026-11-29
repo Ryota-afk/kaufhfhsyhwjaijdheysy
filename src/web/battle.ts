@@ -6,8 +6,9 @@ import type { Position, StatusID, MonSet } from '../engine/position.ts';
 import { SearchPool } from '../search/coordinator.ts';
 import { putFile } from '../party/github.ts';
 import { spotSolve } from '../select/spot.ts';
-import { emptyStats, solveTable, allowedRows, type TableStats } from '../select/table.ts';
-import { pickOf } from '../select/cell.ts';
+import { emptyStats, solveTable, allowedRows, estimate, SIZE, type TableStats } from '../select/table.ts';
+import { BenchModel } from '../infer/bench.ts';
+import { pickOf, indexOf as cellIndex } from '../select/cell.ts';
 import { partyKey, plainSet } from '../select/key.ts';
 import { predictCell } from '../select/model.ts';
 import { likelySet } from '../select/likely.ts';
@@ -143,6 +144,23 @@ function selectBudget(): number { const v = load<number>(KEY_SELECT_TIME, 0); re
 let selectGen = 0;
 let selectWorkers: Worker[] | null = null;
 let selectReady: Promise<void> | null = null;
+/**
+ * 相手の選出の傾向（上位構築の記事から。対戦中の記録係と同じ src/infer/bench.ts）を、選出の表の列（相手の3匹＋先発）の重みにする。
+ * 記事には先発が書かれていないことが多いので、先発は3匹から同じ割合と仮定する（推定）。species は表の列の並びの相手の6匹。
+ */
+let benchModel: Promise<BenchModel | null> | null = null;
+async function tendencyWeights(species: string[], ourJa: string[]): Promise<number[] | null> {
+  benchModel ??= (async () => {
+    const [teams, sels, learned] = await Promise.all([fetchJson(`${base}data/seed/teams_m7.json`), fetchJson(`${base}data/seed/selections_m7.json`), fetchJson(`${base}data/priors/learned.json`)]);
+    return teams && sels ? new BenchModel(teams, sels, learned?.bench) : null;
+  })();
+  const bm = await benchModel;
+  if (!bm) return null;
+  const w = new Array(SIZE).fill(0);
+  for (const [k, v] of bm.prior(species, ourJa)) { const t = k.split(',').map(Number); for (const lead of t) w[cellIndex(t, lead)] += v / 3; }
+  return w;
+}
+
 async function fetchJson(url: string): Promise<any> { try { const r = await fetch(url, { cache: 'no-cache' }); return r.ok ? await r.json() : null; } catch { return null; } }
 function getSelectWorkers() {
   if (!selectWorkers) {
@@ -216,6 +234,11 @@ async function computeSelection(p: any, ids: string[]) {
   }
   if (gen !== selectGen || !document.getElementById('s-select')) return;
   if (allowed) basis.push('こちらは、メガストーンを持つポケモンがちょうど1匹の組だけから選ぶ');
+  // 相手のよくある選出（記事の傾向）に対する、各組の勝率
+  const tw = await tendencyWeights(species, p.mons.map((m: any) => jn('species', m.species)));
+  if (gen !== selectGen || !document.getElementById('s-select')) return;
+  const A = tw ? estimate(stats, prior) : null;
+  const vsTend = (k: number) => A && tw ? tw.reduce((acc, w, c) => acc + w * A[k][c], 0) : null;
   // こちらの確率の高い順。くじは確率どおりに引く
   const rows = sol.row.map((x: number, i: number) => ({ i, x })).filter((r: any) => r.x >= 0.005).sort((a: any, b: any) => b.x - a.x);
   const name = (k: number) => { const pk = pickOf(k); return pk.order.map((i, n) => esc(jn('species', p.mons[i].species)) + (n === 0 ? '（先発）' : '')).join('・'); };
@@ -225,7 +248,8 @@ async function computeSelection(p: any, ids: string[]) {
   document.querySelectorAll<HTMLInputElement>('.s-pick').forEach(x => { x.checked = pk.trio.includes(Number(x.dataset.i)); });
   document.querySelectorAll<HTMLInputElement>('input[name="s-lead"]').forEach(x => { x.checked = Number(x.value) === pk.lead; });
   el.innerHTML = `<p><strong>くじの結果：${name(pick)}</strong>（準備欄に入れました。選び直してもかまいません）</p>
-    <table><tr><th>選出（3匹）</th><th>確率</th></tr>${rows.map((r: any) => `<tr${r.i === pick ? ' class="hl"' : ''}><td>${name(r.i)}</td><td>${Math.round(r.x * 100)}%</td></tr>`).join('')}</table>
+    <table><tr><th>選出（3匹）</th><th>確率</th><th>記事の傾向に対する勝率</th></tr>${rows.map((r: any) => { const v = vsTend(r.i); return `<tr${r.i === pick ? ' class="hl"' : ''}><td>${name(r.i)}</td><td>${Math.round(r.x * 100)}%</td><td>${v === null ? '－' : `${Math.round(v * 100)}%`}</td></tr>`; }).join('')}</table>
+    <p class="muted">記事の傾向に対する勝率：相手が上位構築の記事に多い選び方で選出してきたときの勝率（先発は3匹から同じ割合と仮定）。確率の列は、相手がこちらの確率を読んで最善に選ぶ前提の釣り合いの選び方。</p>
     <p class="muted">釣り合いの勝率 ${Math.round(sol.value * 100)}%（相手がこちらの確率を読んで一番よい選出をしても、この勝率が見込める）。もとにしたもの：${basis.map(esc).join('、')}。</p>`;
 }
 

@@ -65,6 +65,10 @@ check(valueOk(r.text), '釣り合いの勝率が0〜100%');
 check(r.picks.length === 3 && r.picks.includes(r.lead), `くじの結果が準備欄に入った（3匹 ${r.picks}、先発 ${r.lead}）`);
 check(megaOk(r.picks), `くじの3匹に、メガストーンを持つポケモン（${megaIdx}）がちょうど1匹`);
 check(Date.now() - t0 < 10000, '表のある構築は10秒以内に出た');
+// 記事の傾向に対する勝率の列：全部の行に 0〜100% の値が出る
+const tend = async () => page.$$eval('#s-select table tr', (trs: any[]) => trs.slice(1).map(tr => tr.children[2]?.textContent ?? ''));
+const tv = await tend();
+check(tv.length > 0 && tv.every((x: string) => /^\d{1,3}%$/.test(x) && Number(x.slice(0, -1)) <= 100), `記事の傾向に対する勝率の列（${tv.join(' ')}）`);
 
 // 2. 表のない構築（5位）
 const t5 = teams.find((t: any) => t.rank === 5) ?? teams[4];
@@ -82,6 +86,8 @@ if (SECS > 0) {
   check(sec < 5, `すぐに出た（${sec.toFixed(1)}秒）`);
 }
 check(r.picks.length === 3 && r.picks.includes(r.lead), 'くじの結果が準備欄に入った');
+const tv2 = await tend();
+check(tv2.length > 0 && tv2.every((x: string) => /^\d{1,3}%$/.test(x)), `表のない構築でも、記事の傾向に対する勝率の列（${tv2.join(' ')}）`);
 check(megaOk(r.picks), 'くじの3匹に、メガストーンを持つポケモンがちょうど1匹');
 check(valueOk(r.text), '釣り合いの勝率が0〜100%');
 
