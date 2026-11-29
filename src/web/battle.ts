@@ -282,6 +282,25 @@ function volText(v?: any) {
   if (v.focusenergy) out.push('きあいだめ');
   return out.join(' ');
 }
+/** 状態異常。ねむりは、残りの数えから「あと何ターン眠る見込みか」も出す（Showdown の数え。眠りの長さは乱数なので見込み）。 */
+function statusText(m: any) {
+  if (!m.status) return '';
+  if (m.status === 'slp' && m.statusTime !== undefined) return `ねむり（あと${Math.max(0, m.statusTime - 1)}ターン眠る見込み）`;
+  return STATUS_JA[m.status] ?? m.status;
+}
+const TURN_CONDS = ['reflect', 'lightscreen', 'auroraveil', 'tailwind'];
+/** 場の状態（天気・フィールド・トリックルーム、両方の側のまきびし類・壁）と残りターン。 */
+function fieldText() {
+  const f = view.pos.field ?? {}, out: string[] = [];
+  if (f.weather?.id) out.push(`${WEATHER_JA[f.weather.id] ?? f.weather.id}（残り${f.weather.turns}）`);
+  if (f.terrain?.id) out.push(`${TERRAIN_JA[f.terrain.id] ?? f.terrain.id}フィールド（残り${f.terrain.turns}）`);
+  if (f.trickroom) out.push(`トリックルーム（残り${f.trickroom}）`);
+  const side = (c: any = {}) => Object.keys(COND_JA).filter(k => c[k]).map(k => TURN_CONDS.includes(k) ? `${COND_JA[k]}（残り${c[k]}）` : ['spikes', 'toxicspikes'].includes(k) ? `${COND_JA[k]}${c[k]}` : COND_JA[k]).join('・');
+  const u = side(view.pos.sides[0].cond), t = side(view.pos.sides[1].cond);
+  if (u) out.push(`こちらの場：${u}`);
+  if (t) out.push(`相手の場：${t}`);
+  return out.join(' ／ ');
+}
 function boostsText(b?: Record<string, number>) { return b ? Object.entries(b).filter(([, v]) => v).map(([k, v]) => `${BOOST_JA[k] ?? k}${v > 0 ? '+' : ''}${v}`).join(' ') : ''; }
 
 function renderBattle() {
@@ -302,10 +321,11 @@ function renderBattle() {
   const revealedSet = new Set((sum?.revealed ?? []).map(toID));
   app.innerHTML = `
   <section class="box"><h2>ターン ${view.turn + 1}</h2>
-    <p><strong>こちら</strong>：${esc(jn('species', ua.set.species))} HP ${ua.hp}/${maxhp(ua.set)} ${STATUS_JA[ua.status] !== 'なし' ? STATUS_JA[ua.status] : ''} ${esc(boostsText(ua.boosts))} ${esc(volText(ua.vol))}
+    <p><strong>こちら</strong>：${esc(jn('species', ua.set.species))} HP ${ua.hp}/${maxhp(ua.set)} ${esc(statusText(ua))} ${esc(boostsText(ua.boosts))} ${esc(volText(ua.vol))}
       ／ 控え：${us.mons.map((m: MonSet & any, i: number) => i === us.active ? '' : `${esc(jn('species', m.set.species))} ${m.hp}/${maxhp(m.set)}`).filter(Boolean).join('、')}</p>
-    <p><strong>相手</strong>：${esc(jn('species', view.pos.sides[1].mons[them.active].set.species))} HP ${oa.hpPct}% ${STATUS_JA[oa.status] !== 'なし' ? STATUS_JA[oa.status] : ''} ${esc(boostsText(oaMon.boosts))} ${esc(volText(oaMon.vol))}
+    <p><strong>相手</strong>：${esc(jn('species', view.pos.sides[1].mons[them.active].set.species))} HP ${oa.hpPct}% ${esc(statusText({ ...oaMon, status: oa.status }))} ${esc(boostsText(oaMon.boosts))} ${esc(volText(oaMon.vol))}
       ／ 見えたポケモン：${view.opp.map((o: any, i: number) => o.seen ? `${esc(jn('species', doc!.setup.oppSpecies[i]))}${o.fainted ? '（ひんし）' : ` ${o.hpPct}%`}` : '').filter(Boolean).join('、')}</p>
+    ${fieldText() ? `<p><strong>場</strong>：${esc(fieldText())}<span class="muted">（壁の残りは推定の持ち物（ひかりのねんど等）で決まる。違うときは「今の状態」で直す）</span></p>` : ''}
     ${view.notes.length ? `<p class="warn">${view.notes.map(esc).join('<br>')}</p>` : ''}
   </section>
   <section class="box"><h2>おすすめ（上位3手）</h2>
@@ -367,6 +387,9 @@ function renderBattle() {
     </div>
     <p>状態異常：こちらの場のポケモン <select id="t-ourstatus" class="big">${Object.entries(STATUS_JA).map(([k, v]) => `<option value="${k}" ${k === (ua.status || '') ? 'selected' : ''}>${v}</option>`).join('')}</select>
       相手の場のポケモン <select id="t-oppstatus" class="big">${Object.entries(STATUS_JA).map(([k, v]) => `<option value="${k}" ${k === (oa.status || '') ? 'selected' : ''}>${v}</option>`).join('')}</select></p>
+    <p><strong>追加効果で下がった能力</strong>（ムーンフォースのとくこう等。あったときだけ）：<br>
+      相手 ${Object.entries(BOOST_JA).map(([k, v]) => `<button type="button" class="chip drop" data-side="1" data-k="${k}">${v}↓</button>`).join('')}
+      ／ こちら ${Object.entries(BOOST_JA).map(([k, v]) => `<button type="button" class="chip drop" data-side="0" data-k="${k}">${v}↓</button>`).join('')}</p>
     <p><strong>相手の持ち物が出た</strong>（あったときだけ）：${(sum?.items ?? []).filter((x: any) => x.name && x.p >= 0.02).slice(0, 6).map((x: any) => `<button type="button" class="chip" data-fill="t-oppitem" data-v="${esc(jn('items', x.name))}">${esc(jn('items', x.name))}</button>`).join('')}
       <br><strong>相手の特性が出た</strong>（あったときだけ）：${(sum?.abilities ?? []).filter((x: any) => x.name && x.p >= 0.02).slice(0, 4).map((x: any) => `<button type="button" class="chip" data-fill="t-oppab" data-v="${esc(jn('abilities', x.name))}">${esc(jn('abilities', x.name))}</button>`).join('')}</p>
     <details><summary>ほかに起きたこと（急所・ほかの持ち物や特性。あったときだけ）</summary>
@@ -399,7 +422,10 @@ function stateForm() {
   const us = ourSide(), them = oppSide();
   const boostRow = (si: number, mon: any) => Object.keys(BOOST_JA).map(k => `${BOOST_JA[k]} <select class="v-boost" data-s="${si}" data-k="${k}">${[-6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6].map(v => `<option value="${v}" ${(mon.boosts?.[k] ?? 0) === v ? 'selected' : ''}>${v > 0 ? '+' : ''}${v}</option>`).join('')}</select>`).join(' ');
   const f = view.pos.field ?? {};
-  const condRow = (si: number, c: any = {}) => Object.keys(COND_JA).map(k => ['spikes', 'toxicspikes'].includes(k)
+  const turnSel = (cls: string, attrs: string, cur: number) => `<select class="${cls}" ${attrs}>${[0, 1, 2, 3, 4, 5, 6, 7, 8].map(v => `<option value="${v}" ${cur === v ? 'selected' : ''}>${v === 0 ? 'なし' : `残り${v}`}</option>`).join('')}</select>`;
+  const condRow = (si: number, c: any = {}) => Object.keys(COND_JA).map(k => TURN_CONDS.includes(k)
+    ? `${COND_JA[k]} ${turnSel('v-condturns', `data-s="${si}" data-k="${k}"`, c[k] ?? 0)}`
+    : ['spikes', 'toxicspikes'].includes(k)
     ? `${COND_JA[k]} <select class="v-cond" data-s="${si}" data-k="${k}">${[0, 1, 2, 3].slice(0, k === 'spikes' ? 4 : 3).map(v => `<option value="${v}" ${(c[k] ?? 0) === v ? 'selected' : ''}>${v}</option>`).join('')}</select>`
     : `<label><input type="checkbox" class="v-cond" data-s="${si}" data-k="${k}" ${c[k] ? 'checked' : ''}> ${COND_JA[k]}</label>`).join(' ');
   const volRow = (si: number, mon: any) => `<label><input type="checkbox" class="v-vol" data-s="${si}" data-k="leechseed" ${mon.vol?.leechseed ? 'checked' : ''}> やどりぎのタネ</label> <label><input type="checkbox" class="v-vol" data-s="${si}" data-k="substitute" ${mon.vol?.substitute ? 'checked' : ''}> みがわり</label>`;
@@ -410,7 +436,8 @@ function stateForm() {
     <p>相手の能力ランク：${boostRow(1, them.mons[them.active])} ${volRow(1, them.mons[them.active])}</p>
     <p>天気 <select id="v-weather">${Object.entries(WEATHER_JA).map(([k, v]) => `<option value="${k}" ${(f.weather?.id ?? '') === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
        フィールド <select id="v-terrain">${Object.entries(TERRAIN_JA).map(([k, v]) => `<option value="${k}" ${(f.terrain?.id ?? '') === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
-       <label><input type="checkbox" id="v-tr" ${f.trickroom ? 'checked' : ''}> トリックルーム</label></p>
+       <label><input type="checkbox" id="v-tr" ${f.trickroom ? 'checked' : ''}> トリックルーム</label>
+       ／ 残りターン：天気 ${turnSel('v-fturns', 'data-k="weather"', f.weather?.turns ?? 0)} フィールド ${turnSel('v-fturns', 'data-k="terrain"', f.terrain?.turns ?? 0)} トリックルーム ${turnSel('v-fturns', 'data-k="trickroom"', f.trickroom ?? 0)}</p>
     <p>こちらの場：${condRow(0, us.cond)}</p><p>相手の場：${condRow(1, them.cond)}</p>`;
 }
 function readVisible(): VisibleState {
@@ -421,11 +448,16 @@ function readVisible(): VisibleState {
     const v = x instanceof HTMLInputElement ? (x.checked ? 1 : 0) : Number(x.value);
     if (v) cond[Number(x.dataset.s)][x.dataset.k!] = v;
   });
+  // 壁・おいかぜの残りターン（0 はなし）
+  const condTurns: [any, any] = [{}, {}];
+  document.querySelectorAll<HTMLSelectElement>('.v-condturns').forEach(x => { const v = Number(x.value); condTurns[Number(x.dataset.s)][x.dataset.k!] = v; if (v) cond[Number(x.dataset.s)][x.dataset.k!] = 1; });
+  const fieldTurns: any = {};
+  document.querySelectorAll<HTMLSelectElement>('.v-fturns').forEach(x => { const v = Number(x.value); if (v) fieldTurns[x.dataset.k!] = v; });
   const vol: [any, any] = [{}, {}];
   document.querySelectorAll<HTMLInputElement>('.v-vol').forEach(x => { vol[Number(x.dataset.s)][x.dataset.k!] = x.checked; });
   const itemText = (document.getElementById('v-ouritem') as HTMLInputElement).value;
   const ourItem = itemText ? resolve('items', itemText) : '';
-  return { boosts, cond, vol, ourItem: itemText && !ourItem ? undefined : ourItem, weather: (document.getElementById('v-weather') as HTMLSelectElement).value, terrain: (document.getElementById('v-terrain') as HTMLSelectElement).value, trickroom: (document.getElementById('v-tr') as HTMLInputElement).checked };
+  return { boosts, cond, condTurns, fieldTurns, vol, ourItem: itemText && !ourItem ? undefined : ourItem, weather: (document.getElementById('v-weather') as HTMLSelectElement).value, terrain: (document.getElementById('v-terrain') as HTMLSelectElement).value, trickroom: (document.getElementById('v-tr') as HTMLInputElement).checked };
 }
 
 function bindBattle() {
@@ -583,6 +615,8 @@ function bindTurn(radio: (n: string) => string) {
   oppHp.addEventListener('input', syncDown);
   document.querySelectorAll<HTMLInputElement>('.t-ourhp').forEach(x => x.addEventListener('input', syncDown));
   selOur.addEventListener('change', syncDown); selOpp.addEventListener('change', syncDown);
+  // 追加効果で下がった能力のボタン：押すと入る（もう一度押すと外す）
+  document.querySelectorAll<HTMLButtonElement>('button.chip.drop').forEach(btn => btn.addEventListener('click', () => btn.classList.toggle('on')));
   // 持ち物・特性のボタン：押すと欄に入れる（もう一度押すと外す）
   document.querySelectorAll<HTMLButtonElement>('button.chip[data-fill]').forEach(btn => btn.addEventListener('click', () => {
     const el = document.getElementById(btn.dataset.fill!) as HTMLInputElement;
@@ -756,6 +790,7 @@ async function recordTurn() {
     after: { ourActive, ourHp: ourHps[ourActive], ourStatus, oppActive, oppHpPct, oppStatus, ourHps, oppHps: Object.keys(oppHps).length ? oppHps : undefined },
     ...(ourRev !== undefined ? { ourRevived: ourRev } : {}), ...(oppRev !== undefined ? { oppRevived: oppRev } : {}),
     ...(missed('t-ourmiss', 'row-ourmiss') ? { ourMissed: true } : {}), ...(missed('t-oppmiss', 'row-oppmiss') ? { oppMissed: true } : {}),
+    ...(document.querySelector('button.chip.drop.on') ? { drops: [0, 1].map(si => [...document.querySelectorAll<HTMLButtonElement>(`button.chip.drop.on[data-side="${si}"]`)].map(b => b.dataset.k!)) as [string[], string[]] } : {}),
   };
   doc!.turns.push({ input, ...(shownLog.length ? { shown: shownLog } : {}) });
   store(KEY_BATTLE, doc);
@@ -770,8 +805,11 @@ async function recordTurn() {
 }
 
 /** t0 から数えて、計算時間（既定10秒）の中に収める。探索の後のまとめと表示の分として、少し残して打ち切る。 */
+// おすすめの計算の番号。新しい計算を始めたら、前の計算の答えは表示しない（場のポケモンが変わった後に、前の盤面の答えを出さない）
+let searchGen = 0;
 async function runSearch(t0 = performance.now()) {
   if (!view) return;
+  const gen = ++searchGen;
   // 決着していれば探索しない
   if (!view.pos.sides[0].mons.some((m: any) => m.hp > 0) || view.opp.filter((o: any) => o.fainted).length >= 3) { result = null; searching = false; renderBattle(); return; }
   // 相手だけが死に出しの場面（相手が出したポケモンを入れるのを待つ）では、こちらの手はないので探索しない
@@ -783,9 +821,11 @@ async function runSearch(t0 = performance.now()) {
     const { positions } = await ask({ type: 'dets', k: searchSettings.dets, seed: Date.now() & 0xffffffff });
     const prepMs = performance.now() - t0;
     // 再現が長すぎて残りがないときも、手を出すために最低1秒は探索する
+    if (gen !== searchGen) return;
     const r = await pool.run(positions as Position[], Math.max(1000, budget - prepMs - 300), { c: searchSettings.c, depth: searchSettings.depth });
+    if (gen !== searchGen) return;
     result = { ...r, prepMs, totalMs: performance.now() - t0, budget };
-  } catch (e: any) { message = `計算のエラー：${e.message}`; }
+  } catch (e: any) { if (gen !== searchGen) return; message = `計算のエラー：${e.message}`; }
   searching = false; renderBattle();
 }
 

@@ -97,6 +97,18 @@ export function sideTurnInput(dex: any, b: any, v: SideView, lines: string[], mi
     if (bi >= 0 && bi !== oppActive) others[bi] = p.hp <= 0 ? 0 : (lastShown(p) ?? shownPercent(p.hp, p.maxhp));
   }
   if (Object.keys(others).length) input.after.oppHps = others;
+  // 追加効果で下がった能力（画面に「○○が下がった」と出る）：確率で起きる追加効果の能力ダウンだけ（技そのものの効果は除く）
+  const drops: [string[], string[]] = [[], []];
+  let lastMv: any = null;
+  for (const l of lines) {
+    if (l.startsWith('|move|')) { lastMv = dex.moves.get(l.split('|')[3]); continue; }
+    if (!lastMv || !l.startsWith('|-unboost|')) continue;
+    const chance = [lastMv.secondary, ...(lastMv.secondaries ?? [])].some((sec: any) => sec && (sec.chance ?? 100) < 100 && sec.boosts);
+    if (!chance || lastMv.boosts || lastMv.self?.boosts) continue;
+    const f = l.split('|'); const who = f[2].startsWith(me) ? 0 : 1;
+    drops[who].push(f[3]);
+  }
+  if (drops[0].length || drops[1].length) input.drops = drops;
   // 技が外れたか（画面に「当たらなかった」と出る）。技を出した側だけに入れる
   if (ours.kind === 'move') input.ourMissed = lines.some(l => l.startsWith(`|-miss|${me}a`));
   if (opp.kind === 'move') input.oppMissed = lines.some(l => l.startsWith(`|-miss|${them}a`));

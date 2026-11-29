@@ -18,10 +18,11 @@ self.onmessage = (ev: MessageEvent) => {
       const rand = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
       const roots = msg.positions.map((p: any, i: number) => new Runner(p, (msg.seed + i) >>> 0).battle);
       const r = search(roots, clone, { timeMs: msg.timeMs, c: msg.c, depth: msg.depth, rand });
-      (self as any).postMessage({ type: 'search', ...r });
+      // 頼みごとの番号（id）を返す。前の頼みごとの答えを、新しい頼みごとの答えと取り違えないため
+      (self as any).postMessage({ type: 'search', id: msg.id, ...r });
     }
   } catch (e: any) {
-    (self as any).postMessage({ type: 'error', message: String(e?.stack ?? e) });
+    (self as any).postMessage({ type: 'error', id: msg?.id, message: String(e?.stack ?? e) });
   }
 };
 (self as any).postMessage({ type: 'ready' });

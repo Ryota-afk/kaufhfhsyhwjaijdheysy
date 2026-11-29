@@ -16,16 +16,19 @@ export class SearchPool {
     }
   }
   get size() { return this.workers.length; }
+  // 頼みごとの番号。前の計算が終わる前に新しい計算を頼むと、前の計算の答えは捨てる（新しい計算の答えと取り違えない）
+  private reqId = 0;
   async run(positions: Position[], timeMs: number, opt: { c?: number; depth?: number; seed?: number } = {}) {
     await Promise.all(this.ready);
+    const id = ++this.reqId;
     const n = Math.min(this.workers.length, positions.length);
     const parts: Position[][] = Array.from({ length: n }, () => []);
     positions.forEach((p, i) => parts[i % n].push(p));
     const t0 = performance.now();
     const results = await Promise.all(parts.map((ps, i) => new Promise<any>((res, rej) => {
       const w = this.workers[i];
-      w.onmessage = ev => ev.data.type === 'error' ? rej(new Error(ev.data.message)) : res(ev.data);
-      w.postMessage({ type: 'search', positions: ps, timeMs, c: opt.c ?? 0.7, depth: opt.depth ?? 4, seed: (opt.seed ?? Date.now()) + i * 7919 });
+      w.onmessage = ev => { if (ev.data.id !== id) return; if (ev.data.type === 'error') rej(new Error(ev.data.message)); else res(ev.data); };
+      w.postMessage({ type: 'search', id, positions: ps, timeMs, c: opt.c ?? 0.7, depth: opt.depth ?? 4, seed: (opt.seed ?? Date.now()) + i * 7919 });
     })));
     const merge = (key: 'ours' | 'theirs') => {
       const m = new Map<string, ActionStat>();
@@ -33,7 +36,7 @@ export class SearchPool {
       return [...m.values()].sort((a, b) => b.n - a.n);
     };
     const ours = merge('ours'), theirs = merge('theirs');
-    return { iters: results.reduce((a, r) => a + r.iters, 0), ms: performance.now() - t0, ours, theirs, top: top3(ours) };
+    return { iters: results.reduce((a, r) => a + r.iters, 0), ms: performance.now() - t0, ours, theirs, top: top3(ours), stale: id !== this.reqId };
   }
   terminate() { this.workers.forEach(w => w.terminate()); }
 }
