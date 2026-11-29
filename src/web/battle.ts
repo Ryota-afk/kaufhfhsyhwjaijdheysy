@@ -37,7 +37,13 @@ const COND_JA: Record<string, string> = { stealthrock: 'ステルスロック', 
 const maxhp = (set: MonSet) => dex.species[toID(set.species)].baseStats.hp + set.evs.hp + 75;
 
 // ---- 対戦の記録 ----
-interface BattleDoc { id: string; partyName: string; setup: BattleSetup; start: StartInput; turns: { input: TurnInput; visible?: VisibleState }[]; startedAt: string }
+// shown：そのターンに画面が予想で入れた値の移り変わり（あとで「勝手に変わった」等を調べるため。当て直しには使わない）
+interface BattleDoc { id: string; partyName: string; setup: BattleSetup; start: StartInput; turns: { input: TurnInput; visible?: VisibleState; shown?: ShownLog[] }[]; startedAt: string }
+interface ShownLog { ms: number; acts?: any; how?: any; pred: { ourHps: number[]; ourActive: number; oppActive: number; oppHpPct: number; oppHps?: Record<number, number>; first?: string } | null; fields?: { ourHps: Record<number, string>; ourActive: string; oppActive: string; oppHp: string } }
+// 今のターン（または死に出し）で、画面が予想で入れた値の移り変わり。記録するときに一緒に残す（最大20件）
+let shownLog: ShownLog[] = [];
+let shownT0 = 0;
+const noteShown = (e: Omit<ShownLog, 'ms'>) => { if (shownLog.length < 20) shownLog.push({ ms: Math.round(performance.now() - shownT0), ...e }); };
 let doc: BattleDoc | null = load<BattleDoc | null>(KEY_BATTLE, null);
 let view: any = null;
 let result: any = null;
@@ -260,8 +266,9 @@ function renderBattle() {
     ${view.notes.length ? `<p class="warn">${view.notes.map(esc).join('<br>')}</p>` : ''}
   </section>
   <section class="box"><h2>おすすめ（上位3手）</h2>
-    <div id="result">${searching ? '<p>計算中…</p>' : top.length ? `<table class="big-table"><tr><th></th><th>行動</th><th>勝率</th><th>誤差</th></tr>${top.map((t: any, i: number) =>
-      `<tr><td>${i + 1}</td><td><strong>${esc(choiceLabel(t.choice))}</strong></td><td>${Math.round(t.winRate * 100)}%</td><td>±${Math.round(2 * t.se * 100)}</td></tr>`).join('')}</table>
+    <div id="result">${searching ? '<p>計算中…</p>' : top.length ? `<table class="big-table"><tr><th></th><th>行動</th><th>勝率</th><th>誤差</th><th>試した回数</th></tr>${top.map((t: any, i: number) =>
+      `<tr><td>${i + 1}</td><td><strong>${esc(choiceLabel(t.choice))}</strong></td><td>${Math.round(t.winRate * 100)}%</td><td>±${Math.round(2 * t.se * 100)}</td><td>${t.n}</td></tr>`).join('')}</table>
+      <p class="muted">並びは、探索で試した回数の多い順です（良さそうな手ほど何度も試すので、回数の多い手の勝率ほど確か）。勝率が下の手より低く見えることがあります。</p>
       ${top.some((t: any) => t.closeToNext) ? '<p class="warn">勝率の差が誤差より小さい手があります（どちらを選んでも大きくは変わらない見込み）。</p>' : ''}
       <p class="muted" id="r-time">再現 ${(result.prepMs / 1000).toFixed(1)}秒＋探索 ${(result.ms / 1000).toFixed(1)}秒（${result.iters}回）＝合計 ${(result.totalMs / 1000).toFixed(1)}秒</p>
       ${result.totalMs > result.budget + 50 ? `<p class="warn">合計が計算時間（${(result.budget / 1000).toFixed(0)}秒）を超えました。</p>` : ''}` : '<p class="muted">まだ計算していません。</p>'}
@@ -442,6 +449,7 @@ function revived(name: string, row: string): number | undefined {
 
 /** ターンの入力の動き：行動に合わせて場のポケモンをそろえ、結果を予想して入れる。手で直した欄は上書きしない。 */
 function bindTurn(radio: (n: string) => string) {
+  shownLog = []; shownT0 = performance.now();
   const us = ourSide();
   const startOpp = oppActiveIdx();
   const selOur = document.getElementById('t-ouractive') as HTMLSelectElement, selOpp = document.getElementById('t-oppactive') as HTMLSelectElement;
@@ -598,6 +606,9 @@ function bindTurn(radio: (n: string) => string) {
     setIf(document.getElementById('t-oppstatus') as HTMLSelectElement, p.oppStatus || '');
     if (p.first) { const r = document.querySelector(`input[name="t-first"][value="${p.first}"]`) as HTMLInputElement | null; if (r && !r.dataset.touched) r.checked = true; }
     update(); syncDown();
+    const ourF: Record<number, string> = {};
+    document.querySelectorAll<HTMLInputElement>('.t-ourhp').forEach(x => { ourF[Number(x.dataset.i)] = x.value + (x.dataset.touched ? '（手）' : ''); });
+    noteShown({ acts, how, pred: { ourHps: p.ourHps, ourActive: p.ourActive, oppActive: p.oppActive, oppHpPct: p.oppHpPct, oppHps: p.oppHps, first: p.first }, fields: { ourHps: ourF, ourActive: selOur.value, oppActive: selOpp.value, oppHp: oppHp.value } });
     msg.textContent = `（予想を入れました。相手のHPの予想の幅 ${p.oppHpRange[0]}〜${p.oppHpRange[1]}%）`;
   };
   // 復活した相手のポケモンは、同じターンに場に出てくることがある（場のポケモンが倒れた後）ので、場のポケモンの欄に足す
@@ -613,6 +624,7 @@ function bindTurn(radio: (n: string) => string) {
 
 /** 死に出しの動き：出したポケモンを押すと、出てきた後の HP を予想して入れる。「出して計算」で記録する。 */
 function bindReplace(radio: (n: string) => string) {
+  shownLog = []; shownT0 = performance.now();
   const us = ourSide();
   const pend: number[] = view.pending ?? [];
   let gen = 0;
@@ -632,6 +644,7 @@ function bindReplace(radio: (n: string) => string) {
     if (!p) { msg.textContent = '（予想できませんでした。画面の数字を入れてください）'; return; }
     document.querySelectorAll<HTMLInputElement>('.r-ourhp').forEach(x => { if (!x.dataset.touched) x.value = String(p.ourHps[Number(x.dataset.i)]); });
     const oh = document.getElementById('r-opphp') as HTMLInputElement | null; if (oh && !oh.dataset.touched) oh.value = String(p.oppHpPct);
+    noteShown({ acts: c, pred: { ourHps: p.ourHps, ourActive: c.ourTo ?? -1, oppActive: c.oppTo ?? -1, oppHpPct: p.oppHpPct } });
     msg.textContent = '（ステルスロック等を含めた予想を入れました。画面と違う所だけ直す）';
   };
   document.querySelectorAll<HTMLInputElement>('input[name="r-our"], input[name="r-opp"]').forEach(x => x.addEventListener('change', preview));
@@ -642,7 +655,7 @@ function bindReplace(radio: (n: string) => string) {
     const ourHps = us.mons.map((m: any, i: number) => { const el = document.querySelector(`.r-ourhp[data-i="${i}"]`) as HTMLInputElement | null; return el ? Number(el.value) : m.hp; });
     const abText = (document.getElementById('r-oppab') as HTMLInputElement | null)?.value ?? '', itemText = (document.getElementById('r-oppitem') as HTMLInputElement | null)?.value ?? '';
     const input: ReplaceInput = { ...c, ourHps, oppHpPct: c.oppTo !== undefined ? Number((document.getElementById('r-opphp') as HTMLInputElement).value) : undefined, oppAbility: abText ? resolve('abilities', abText) || undefined : undefined, oppItem: itemText ? resolve('items', itemText) || undefined : undefined };
-    doc!.turns.push({ replace: input } as any);
+    doc!.turns.push({ replace: input, ...(shownLog.length ? { shown: shownLog } : {}) } as any);
     store(KEY_BATTLE, doc);
     const t0 = performance.now();
     result = null; searching = true;
@@ -701,7 +714,7 @@ async function recordTurn() {
     ...(ourRev !== undefined ? { ourRevived: ourRev } : {}), ...(oppRev !== undefined ? { oppRevived: oppRev } : {}),
     ...(missed('t-ourmiss', 'row-ourmiss') ? { ourMissed: true } : {}), ...(missed('t-oppmiss', 'row-oppmiss') ? { oppMissed: true } : {}),
   };
-  doc!.turns.push({ input });
+  doc!.turns.push({ input, ...(shownLog.length ? { shown: shownLog } : {}) });
   store(KEY_BATTLE, doc);
   // 前のターンのおすすめを、押した時点で消す（記録の途中で古いおすすめを見せない）
   // 計算時間は「記録して計算」を押した時点から数える（ターンの再現にかかった時間を、探索の時間から引く）
