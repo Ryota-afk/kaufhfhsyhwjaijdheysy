@@ -418,8 +418,9 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
               for (const si of [0, 1] as const) {
                 const side = b.sides[si];
                 if (!side.activeRequest || side.activeRequest.wait || !side.activeRequest.forceSwitch) continue;
-                // 倒れた後の交代は、両方とも死に出しの画面で選ぶので、予想では出さない
-                if (side.active[0]?.fainted) continue;
+                // 倒れた後の交代は、ふつうは死に出しの画面で選ぶので、予想では出さない。
+                // ただし相手の交代先を③の「相手の場のポケモン」で選んだとき（how.oppTo）は、その交代先を出す（ステルスロック等が入る）
+                if (side.active[0]?.fainted && !(si === 1 && how.oppTo !== undefined && order.includes(how.oppTo))) continue;
                 const opts = r.legalActions(si).filter((x: Action) => x.kind === 'switch') as { kind: 'switch'; to: number }[];
                 // さいきのいのりの要求なら、決めた復活先を選ぶ
                 const reviving = !!side.slotConditions[side.active[0]?.position]?.revivalblessing;
