@@ -55,3 +55,18 @@ test('外れた：2026-11-29 の対戦のターン3（ミミッキュのじゃ�
   assert.equal(miss.ourHps[0], an.pos.sides[0].mons[0].hp, 'ボーマンダは無傷');
   assert.ok(hit.oppHpPct < 87, `当たったときは、いのちのたまの反動で87%より下（${hit.oppHpPct}）`);
 });
+
+test('2026-11-29 の対戦（b20261129111425）：相手がメガシンカしてからをやぶる → 能力ランクが付く。ミミッキュのいのちのたまが見えたら、ほかの相手はいのちのたまを持てない', () => {
+  const doc = JSON.parse(readFileSync('data/logs/b20261129111425.json', 'utf8'));
+  const an: any = new Analyzer(doc.setup); an.start(doc.start);
+  const before = (i: number) => an.summary(i).items.find((x: any) => x.name === 'Life Orb')?.p ?? 0;
+  const others = [0, 1, 2, 3, 4].filter(i => before(i) > 0);
+  assert.ok(others.length > 0, 'いのちのたまを持ちうる、ミミッキュ以外の相手がいる');
+  doc.turns.slice(0, 3).forEach((st: any) => an.record(st.input));   // ターン2でミミッキュのいのちのたまが見える
+  for (const i of others) assert.equal(before(i), 0, `${doc.setup.oppSpecies[i]} はいのちのたまを持てない`);
+  doc.turns.slice(3, 7).forEach((st: any) => { if (st.replace) an.replace(st.replace); else an.record(st.input); });
+  const s1 = an.pos.sides[1], m = s1.mons[s1.active];
+  assert.equal(m.set.species, 'blastoise');
+  assert.ok(m.mega, 'メガシンカした');
+  assert.deepEqual(m.boosts, { atk: 2, def: -1, spa: 2, spd: -1, spe: 2 });
+});

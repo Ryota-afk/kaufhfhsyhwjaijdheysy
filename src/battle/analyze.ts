@@ -5,7 +5,7 @@
 // - 相手のHPは割合（%）で持ち、仮の盤面を作るときに、その型の最大HPで実数に直す。
 import { makeRunner } from '../engine/runner.ts';
 import type { Position, PosMon, PosSide, MonSet, StatusID, Action } from '../engine/position.ts';
-import { expandPrior, OpponentSet, clueItem, clueAbility, type PriorEntry, type SetCand } from '../infer/sets.ts';
+import { expandPrior, OpponentSet, clueItem, clueNotItem, clueAbility, type PriorEntry, type SetCand } from '../infer/sets.ts';
 void clueAbility;
 import { makeCalc, shownPercent } from '../infer/calc.ts';
 import { BenchModel } from '../infer/bench.ts';
@@ -96,6 +96,14 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       this.benchDist = bench.prior(setup.oppSpecies, setup.ourTeamJa);
     }
 
+    /**
+     * 相手のポケモン i の持ち物が見えた。同じ持ち物は1チーム1つまで（Item Clause）なので、ほかの相手のポケモンはその持ち物を持てない。
+     */
+    revealItem(i: number, item: string) {
+      this.sets[i].add(clueItem(item));
+      this.sets.forEach((s, j) => { if (j !== i) s.add(clueNotItem(item)); });
+    }
+
     /** 相手のポケモン i の、今いちばんありそうな型（見えた技を必ず含める）。 */
     mapSet(i: number, mustMove?: string, extra?: (c: SetCand) => number): MonSet {
       const s = this.sets[i];
@@ -131,7 +139,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       this.opp[s.oppLead].seen = true;
       // その種族（とメガシンカ）が持てない特性は、トレース等で写したものなので、手がかりにしない（record と同じ）
       if (s.oppAbility && this.possibleAbilities(s.oppLead).has(toID(s.oppAbility))) this.sets[s.oppLead].add(clueAbility(s.oppAbility));
-      if (s.oppItem) this.sets[s.oppLead].add(clueItem(s.oppItem));
+      if (s.oppItem) this.revealItem(s.oppLead, s.oppItem);
       const trio = this.oppTrio().filter(i => i !== s.oppLead);
       this.oppOrder = [s.oppLead, ...trio].slice(0, 3);
       const pos: Position = {
@@ -191,7 +199,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       const swapNow = (oppMove && SWAP.includes(toID(oppMove))) || SWAP.includes(toID(ourMoveId ?? ''));
       const itemFrozen = this.itemChanged[oppActiveIdx] || swapNow;
       if (swapNow) this.itemChanged[oppActiveIdx] = true;
-      if (t.oppItem && !this.itemChanged[t.after.oppActive] && !(t.after.oppActive === oppActiveIdx && itemFrozen)) this.sets[t.after.oppActive].add(clueItem(t.oppItem));
+      if (t.oppItem && !this.itemChanged[t.after.oppActive] && !(t.after.oppActive === oppActiveIdx && itemFrozen)) this.revealItem(t.after.oppActive, t.oppItem);
       // 使い切りの持ち物の発動が見えたら、そのポケモンの持ち物はなくなった
       if (t.oppItem) {
         const it = dex.items.get(t.oppItem);
@@ -213,7 +221,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       if (oppMega) {
         const stones = dex.items.all().filter((it: any) => it.megaStone && Object.keys(it.megaStone).some((k: string) => toID(k) === toID(this.setup.oppSpecies[oppActiveIdx])));
         // メガストーンが2つある種族（リザードン等）も、どちらかを持つことは分かる
-        if (stones.length === 1) os.add(clueItem(stones[0].name));
+        if (stones.length === 1) this.revealItem(oppActiveIdx, stones[0].name);
         else if (stones.length > 1) { const ids = stones.map((it: any) => it.id); os.add({ label: `持ち物が ${stones.map((it: any) => it.name).join('・')} のどれか`, like: c => ids.includes(toID(c.item)) ? 1 : 0 }); }
       }
       if (toID(ourMoveId ?? '') === 'knockoff' && t.after.oppActive === oppActiveIdx && t.after.oppHpPct < beforePct) this.knockedPending = oppActiveIdx;
@@ -235,7 +243,8 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         if (t.opp.kind === 'switch') return { kind: 'switch', to: order.indexOf(t.opp.to) };
         const set = replayPos.sides[1].mons[replayPos.sides[1].active].set;
         const k = set.moves.findIndex(m => toID(m) === toID((t.opp as any).move));
-        return { kind: 'move', slot: Math.max(0, k), mega: !!t.opp.mega };
+        // メガシンカは、行動の印（opp.mega）か画面の「相手がメガシンカした」（oppMega）のどちらか
+        return { kind: 'move', slot: Math.max(0, k), mega: !!(t.opp.mega || t.oppMega) };
       };
       let best: { score: number; pos: Position; log: string[] } | null = null;
       for (let seed = 1; seed <= 48; seed++) {
@@ -303,6 +312,22 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       // メガシンカは画面に出るので、入力どおりにする
       if (ourMega) { const m = pos.sides[0].mons[start.sides[0].active]; m.mega = true; pos.sides[0].megaUsed = true; }
       if (oppMega) { const k = order.indexOf(oppActiveIdx); if (k >= 0) { pos.sides[1].mons[k].mega = true; pos.sides[1].megaUsed = true; } }
+      // 作り直しが本当と合わず、入力の技が出なかった（相手が先に倒れた等）のに、入力では生きているとき：
+      // 自分の能力を変える変化技（からをやぶる・つるぎのまい等）なら、その能力変化を足す（画面には能力ランクが出ているため）
+      const selfBoost = (si: 0 | 1, moveName: string | undefined, alive: boolean) => {
+        if (!moveName || !alive) return;
+        const mv = dex.moves.get(moveName);
+        if (!mv.exists || mv.category !== 'Status' || mv.target !== 'self' || !mv.boosts) return;
+        const who = si === 0 ? 'p1a' : 'p2a';
+        if (best!.log.some(l => l.startsWith(`|move|${who}`) && l.split('|')[3] === mv.name)) return;
+        const m = pos.sides[si].mons[pos.sides[si].active];
+        const b2: Record<string, number> = { ...(m.boosts ?? {}) };
+        for (const [k2, v2] of Object.entries(mv.boosts as Record<string, number>)) b2[k2] = Math.max(-6, Math.min(6, (b2[k2] ?? 0) + v2));
+        m.boosts = b2;
+        this.notes.push(`作り直しで ${mv.name} が出なかったので、その能力変化を足しました`);
+      };
+      if (t.opp.kind === 'move' && t.after.oppActive === oppActiveIdx) selfBoost(1, oppMove, t.after.oppHpPct > 0);
+      if (t.ours.kind === 'move' && t.after.ourActive === start.sides[0].active) selfBoost(0, start.sides[0].mons[start.sides[0].active].set.moves[t.ours.slot], t.after.ourHp > 0);
       if (t.visible) this.applyVisible(pos, t.visible);
       this.pos = pos;
       // ダメージの手がかり（相手の%）：相手がそのターンに自分のHPを動かすことがない、と言えるときだけ
@@ -525,7 +550,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
           this.opp[r.oppTo].hpPct = pct; this.opp[r.oppTo].fainted = pct <= 0;
           om.hp = pct <= 0 ? 0 : Math.max(1, Math.round(maxhpOf(om.set) * pct / 100));
           if (r.oppAbility) this.sets[r.oppTo].add(clueAbility(r.oppAbility));
-          if (r.oppItem) this.sets[r.oppTo].add(clueItem(r.oppItem));
+          if (r.oppItem) this.revealItem(r.oppTo, r.oppItem);
         }
         this.oppOrder = order;
         this.pos = p;

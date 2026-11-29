@@ -680,7 +680,7 @@ async function recordTurn() {
   else {
     const mv = opp === 'other' ? resolve('moves', (document.getElementById('t-oppmove') as HTMLInputElement).value) : opp.slice(5);
     if (!mv) { msgEl.textContent = '相手の技の名前が分かりません。候補から選んでください。'; return; }
-    oppAct = { kind: 'move', move: mv };
+    oppAct = { kind: 'move', move: mv, mega: !!(document.getElementById('t-oppmega') as HTMLInputElement | null)?.checked };
   }
   const first = (document.querySelector('input[name="t-first"]:checked') as HTMLInputElement | null)?.value as 'us' | 'them' | undefined;
   if (ours.kind === 'move' && oppAct.kind === 'move' && !first) { msgEl.textContent = 'どちらが先に動いたかを選んでください。'; return; }
