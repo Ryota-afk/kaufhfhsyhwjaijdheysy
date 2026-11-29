@@ -1,0 +1,48 @@
+{
+ "base": {
+  "c": 0.7,
+  "depth": 4,
+  "dets": 8
+ },
+ "cand": {
+  "c": 0.5,
+  "depth": 4,
+  "dets": 8
+ },
+ "iters": 8000,
+ "shard": 1,
+ "shards": 6,
+ "done": {
+  "613": [
+   0,
+   1
+  ],
+  "619": [
+   0,
+   1
+  ],
+  "625": [
+   0,
+   1
+  ],
+  "631": [
+   1,
+   1
+  ],
+  "637": [
+   0,
+   0
+  ],
+  "643": [
+   0,
+   1
+  ]
+ },
+ "halves": {},
+ "errors": 2,
+ "errorSamples": [
+  "側2：いちばんの手は選べず、2番目の手を打った（探索の上位 move 1、選べる手 {\"kind\":\"move\",\"slot\":1}{\"kind\":\"move\",\"slot\":2}{\"kind\":\"move\",\"slot\":3}{\"kind\":\"switch\",\"to\":1}{\"kind\":\"switch\",\"to\":2}、本当の場 Golisopod-Mega、記録係の場 golisopod）",
+  "側2：いちばんの手は選べず、2番目の手を打った（探索の上位 move 1、選べる手 {\"kind\":\"move\",\"slot\":1}{\"kind\":\"move\",\"slot\":2}{\"kind\":\"move\",\"slot\":3}{\"kind\":\"switch\",\"to\":1}{\"kind\":\"switch\",\"to\":2}、本当の場 Golisopod-Mega、記録係の場 golisopod）"
+ ],
+ "gameSeconds": 2164.89
+}
