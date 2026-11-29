@@ -1,0 +1,1403 @@
+{
+ "id": "b20261129113741",
+ "partyName": "攻めパ",
+ "setup": {
+  "ours": [
+   {
+    "species": "salamence",
+    "item": "salamencite",
+    "ability": "intimidate",
+    "nature": "Adamant",
+    "evs": {
+     "hp": 1,
+     "atk": 24,
+     "def": 0,
+     "spa": 0,
+     "spd": 9,
+     "spe": 32
+    },
+    "moves": [
+     "doubleedge",
+     "earthquake",
+     "dragondance",
+     "roost"
+    ]
+   },
+   {
+    "species": "primarina",
+    "item": "sitrusberry",
+    "ability": "liquidvoice",
+    "nature": "Modest",
+    "evs": {
+     "hp": 32,
+     "atk": 0,
+     "def": 6,
+     "spa": 4,
+     "spd": 0,
+     "spe": 24
+    },
+    "moves": [
+     "moonblast",
+     "psychicnoise",
+     "aquajet",
+     "encore"
+    ]
+   },
+   {
+    "species": "kleavor",
+    "item": "focussash",
+    "ability": "sharpness",
+    "nature": "Adamant",
+    "evs": {
+     "hp": 2,
+     "atk": 32,
+     "def": 0,
+     "spa": 0,
+     "spd": 0,
+     "spe": 32
+    },
+    "moves": [
+     "stoneaxe",
+     "xscissor",
+     "closecombat",
+     "feint"
+    ]
+   }
+  ],
+  "ourLead": 0,
+  "oppSpecies": [
+   "lucario",
+   "primarina",
+   "meowscarada",
+   "glimmora",
+   "umbreon",
+   "dragonite"
+  ],
+  "ourTeamJa": [
+   "ボーマンダ",
+   "ルカリオ",
+   "ガブリアス",
+   "アシレーヌ",
+   "ヒートロトム",
+   "バサギリ"
+  ]
+ },
+ "start": {
+  "oppLead": 4,
+  "oppAbility": "innerfocus"
+ },
+ "turns": [
+  {
+   "input": {
+    "ours": {
+     "kind": "move",
+     "slot": 0,
+     "mega": true
+    },
+    "opp": {
+     "kind": "move",
+     "move": "yawn"
+    },
+    "first": "us",
+    "oppItem": "leftovers",
+    "ourMega": true,
+    "oppMega": false,
+    "after": {
+     "ourActive": 0,
+     "ourHp": 137,
+     "ourStatus": "",
+     "oppActive": 4,
+     "oppHpPct": 42,
+     "oppStatus": "",
+     "ourHps": [
+      137,
+      187,
+      147
+     ]
+    }
+   },
+   "shown": [
+    {
+     "ms": 46193,
+     "acts": {
+      "ours": {
+       "kind": "move",
+       "slot": 0,
+       "mega": true
+      },
+      "opp": {
+       "kind": "move",
+       "move": "yawn",
+       "mega": false
+      }
+     },
+     "how": {},
+     "pred": {
+      "ourHps": [
+       137,
+       187,
+       147
+      ],
+      "ourActive": 0,
+      "oppActive": 4,
+      "oppHpPct": 54,
+      "oppHps": {
+       "0": 100,
+       "3": 100,
+       "4": 54
+      },
+      "first": "us"
+     },
+     "fields": {
+      "ourHps": {
+       "0": "137",
+       "1": "187",
+       "2": "147"
+      },
+      "ourActive": "0",
+      "oppActive": "4",
+      "oppHp": "54"
+     }
+    }
+   ]
+  },
+  {
+   "input": {
+    "ours": {
+     "kind": "switch",
+     "to": 2
+    },
+    "opp": {
+     "kind": "move",
+     "move": "protect"
+    },
+    "oppItem": "leftovers",
+    "ourMega": false,
+    "oppMega": false,
+    "after": {
+     "ourActive": 2,
+     "ourHp": 147,
+     "ourStatus": "",
+     "oppActive": 4,
+     "oppHpPct": 48,
+     "oppStatus": "",
+     "ourHps": [
+      137,
+      187,
+      147
+     ]
+    }
+   },
+   "shown": [
+    {
+     "ms": 16918,
+     "acts": {
+      "ours": {
+       "kind": "switch",
+       "to": 2
+      },
+      "opp": {
+       "kind": "move",
+       "move": "protect",
+       "mega": false
+      }
+     },
+     "how": {},
+     "pred": {
+      "ourHps": [
+       137,
+       187,
+       147
+      ],
+      "ourActive": 2,
+      "oppActive": 4,
+      "oppHpPct": 48,
+      "oppHps": {
+       "0": 100,
+       "3": 100,
+       "4": 48
+      },
+      "first": "them"
+     },
+     "fields": {
+      "ourHps": {
+       "0": "137",
+       "1": "187",
+       "2": "147"
+      },
+      "ourActive": "2",
+      "oppActive": "4",
+      "oppHp": "48"
+     }
+    }
+   ]
+  },
+  {
+   "input": {
+    "ours": {
+     "kind": "move",
+     "slot": 1,
+     "mega": false
+    },
+    "opp": {
+     "kind": "none"
+    },
+    "ourMega": false,
+    "oppMega": false,
+    "after": {
+     "ourActive": 2,
+     "ourHp": 147,
+     "ourStatus": "",
+     "oppActive": 4,
+     "oppHpPct": 0,
+     "oppStatus": "",
+     "ourHps": [
+      137,
+      187,
+      147
+     ]
+    }
+   },
+   "shown": [
+    {
+     "ms": 15596,
+     "acts": {
+      "ours": {
+       "kind": "move",
+       "slot": 1,
+       "mega": false
+      },
+      "opp": {
+       "kind": "none"
+      }
+     },
+     "how": {},
+     "pred": {
+      "ourHps": [
+       137,
+       187,
+       147
+      ],
+      "ourActive": 2,
+      "oppActive": 4,
+      "oppHpPct": 0,
+      "oppHps": {
+       "0": 100,
+       "3": 100,
+       "4": 0
+      },
+      "first": "us"
+     },
+     "fields": {
+      "ourHps": {
+       "0": "137",
+       "1": "187",
+       "2": "147"
+      },
+      "ourActive": "2",
+      "oppActive": "4",
+      "oppHp": "0"
+     }
+    }
+   ]
+  },
+  {
+   "replace": {
+    "oppTo": 5,
+    "ourHps": [
+     137,
+     187,
+     147
+    ],
+    "oppHpPct": 100
+   },
+   "shown": [
+    {
+     "ms": 15690,
+     "acts": {
+      "oppTo": 5
+     },
+     "pred": {
+      "ourHps": [
+       137,
+       187,
+       147
+      ],
+      "ourActive": -1,
+      "oppActive": 5,
+      "oppHpPct": 100
+     }
+    }
+   ]
+  },
+  {
+   "input": {
+    "ours": {
+     "kind": "switch",
+     "to": 1
+    },
+    "opp": {
+     "kind": "move",
+     "move": "dracometeor"
+    },
+    "ourMega": false,
+    "oppMega": true,
+    "after": {
+     "ourActive": 1,
+     "ourHp": 187,
+     "ourStatus": "",
+     "oppActive": 5,
+     "oppHpPct": 100,
+     "oppStatus": "",
+     "ourHps": [
+      137,
+      187,
+      147
+     ]
+    }
+   },
+   "shown": [
+    {
+     "ms": 34741,
+     "acts": {
+      "ours": {
+       "kind": "switch",
+       "to": 1
+      },
+      "opp": {
+       "kind": "move",
+       "move": "flamethrower",
+       "mega": true
+      }
+     },
+     "how": {},
+     "pred": {
+      "ourHps": [
+       137,
+       158,
+       147
+      ],
+      "ourActive": 1,
+      "oppActive": 5,
+      "oppHpPct": 100,
+      "oppHps": {
+       "3": 100,
+       "4": 0,
+       "5": 100
+      },
+      "first": "them"
+     },
+     "fields": {
+      "ourHps": {
+       "0": "137",
+       "1": "158",
+       "2": "147"
+      },
+      "ourActive": "1",
+      "oppActive": "5",
+      "oppHp": "100"
+     }
+    },
+    {
+     "ms": 37589,
+     "acts": {
+      "ours": {
+       "kind": "switch",
+       "to": 1
+      },
+      "opp": {
+       "kind": "move",
+       "move": "dracometeor",
+       "mega": true
+      }
+     },
+     "how": {},
+     "pred": {
+      "ourHps": [
+       137,
+       187,
+       147
+      ],
+      "ourActive": 1,
+      "oppActive": 5,
+      "oppHpPct": 100,
+      "oppHps": {
+       "3": 100,
+       "4": 0,
+       "5": 100
+      },
+      "first": "them"
+     },
+     "fields": {
+      "ourHps": {
+       "0": "137",
+       "1": "187",
+       "2": "147"
+      },
+      "ourActive": "1",
+      "oppActive": "5",
+      "oppHp": "100"
+     }
+    }
+   ]
+  },
+  {
+   "input": {
+    "ours": {
+     "kind": "move",
+     "slot": 0,
+     "mega": false
+    },
+    "opp": {
+     "kind": "switch",
+     "to": 1
+    },
+    "ourMega": false,
+    "oppMega": false,
+    "after": {
+     "ourActive": 1,
+     "ourHp": 187,
+     "ourStatus": "",
+     "oppActive": 1,
+     "oppHpPct": 68,
+     "oppStatus": "",
+     "ourHps": [
+      137,
+      187,
+      147
+     ],
+     "oppHps": {
+      "5": 100
+     }
+    }
+   },
+   "shown": [
+    {
+     "ms": 10079,
+     "acts": {
+      "ours": {
+       "kind": "move",
+       "slot": 0,
+       "mega": false
+      },
+      "opp": {
+       "kind": "switch",
+       "to": 1
+      }
+     },
+     "how": {},
+     "pred": {
+      "ourHps": [
+       137,
+       187,
+       147
+      ],
+      "ourActive": 1,
+      "oppActive": 1,
+      "oppHpPct": 64,
+      "oppHps": {
+       "1": 64,
+       "4": 0,
+       "5": 100
+      },
+      "first": "us"
+     },
+     "fields": {
+      "ourHps": {
+       "0": "137",
+       "1": "187",
+       "2": "147"
+      },
+      "ourActive": "1",
+      "oppActive": "1",
+      "oppHp": "64"
+     }
+    }
+   ]
+  },
+  {
+   "input": {
+    "ours": {
+     "kind": "move",
+     "slot": 0,
+     "mega": false
+    },
+    "opp": {
+     "kind": "move",
+     "move": "calmmind"
+    },
+    "first": "us",
+    "oppItem": "sitrusberry",
+    "ourMega": false,
+    "oppMega": false,
+    "after": {
+     "ourActive": 1,
+     "ourHp": 187,
+     "ourStatus": "",
+     "oppActive": 1,
+     "oppHpPct": 57,
+     "oppStatus": "",
+     "ourHps": [
+      137,
+      187,
+      147
+     ]
+    }
+   },
+   "shown": [
+    {
+     "ms": 29526,
+     "acts": {
+      "ours": {
+       "kind": "move",
+       "slot": 0,
+       "mega": false
+      },
+      "opp": {
+       "kind": "move",
+       "move": "calmmind",
+       "mega": false
+      }
+     },
+     "how": {},
+     "pred": {
+      "ourHps": [
+       137,
+       187,
+       147
+      ],
+      "ourActive": 1,
+      "oppActive": 1,
+      "oppHpPct": 56,
+      "oppHps": {
+       "1": 56,
+       "4": 0,
+       "5": 100
+      },
+      "first": "us"
+     },
+     "fields": {
+      "ourHps": {
+       "0": "137",
+       "1": "187",
+       "2": "147"
+      },
+      "ourActive": "1",
+      "oppActive": "1",
+      "oppHp": "56"
+     }
+    }
+   ]
+  },
+  {
+   "input": {
+    "ours": {
+     "kind": "move",
+     "slot": 3,
+     "mega": false
+    },
+    "opp": {
+     "kind": "move",
+     "move": "calmmind"
+    },
+    "first": "us",
+    "ourMega": false,
+    "oppMega": false,
+    "after": {
+     "ourActive": 1,
+     "ourHp": 187,
+     "ourStatus": "",
+     "oppActive": 1,
+     "oppHpPct": 57,
+     "oppStatus": "",
+     "ourHps": [
+      137,
+      187,
+      147
+     ]
+    }
+   },
+   "shown": [
+    {
+     "ms": 20006,
+     "acts": {
+      "ours": {
+       "kind": "move",
+       "slot": 3,
+       "mega": false
+      },
+      "opp": {
+       "kind": "move",
+       "move": "calmmind",
+       "mega": false
+      }
+     },
+     "how": {},
+     "pred": {
+      "ourHps": [
+       137,
+       187,
+       147
+      ],
+      "ourActive": 1,
+      "oppActive": 1,
+      "oppHpPct": 57,
+      "oppHps": {
+       "1": 57,
+       "4": 0,
+       "5": 100
+      },
+      "first": "us"
+     },
+     "fields": {
+      "ourHps": {
+       "0": "137",
+       "1": "187",
+       "2": "147"
+      },
+      "ourActive": "1",
+      "oppActive": "1",
+      "oppHp": "57"
+     }
+    }
+   ]
+  },
+  {
+   "input": {
+    "ours": {
+     "kind": "switch",
+     "to": 2
+    },
+    "opp": {
+     "kind": "switch",
+     "to": 5
+    },
+    "ourMega": false,
+    "oppMega": false,
+    "after": {
+     "ourActive": 2,
+     "ourHp": 147,
+     "ourStatus": "",
+     "oppActive": 5,
+     "oppHpPct": 100,
+     "oppStatus": "",
+     "ourHps": [
+      137,
+      187,
+      147
+     ],
+     "oppHps": {
+      "1": 57
+     }
+    }
+   },
+   "shown": [
+    {
+     "ms": 34231,
+     "acts": {
+      "ours": {
+       "kind": "switch",
+       "to": 2
+      },
+      "opp": {
+       "kind": "switch",
+       "to": 5
+      }
+     },
+     "how": {},
+     "pred": {
+      "ourHps": [
+       137,
+       187,
+       147
+      ],
+      "ourActive": 2,
+      "oppActive": 5,
+      "oppHpPct": 100,
+      "oppHps": {
+       "1": 57,
+       "4": 0,
+       "5": 100
+      }
+     },
+     "fields": {
+      "ourHps": {
+       "0": "137",
+       "1": "187",
+       "2": "147"
+      },
+      "ourActive": "2",
+      "oppActive": "5",
+      "oppHp": "100"
+     }
+    }
+   ]
+  },
+  {
+   "input": {
+    "ours": {
+     "kind": "move",
+     "slot": 0,
+     "mega": false
+    },
+    "opp": {
+     "kind": "move",
+     "move": "airslash"
+    },
+    "first": "them",
+    "ourMega": false,
+    "oppMega": false,
+    "after": {
+     "ourActive": 2,
+     "ourHp": 39,
+     "ourStatus": "",
+     "oppActive": 5,
+     "oppHpPct": 100,
+     "oppStatus": "",
+     "ourHps": [
+      137,
+      187,
+      39
+     ]
+    },
+    "ourMissed": true
+   },
+   "shown": [
+    {
+     "ms": 11423,
+     "acts": {
+      "ours": {
+       "kind": "move",
+       "slot": 0,
+       "mega": false
+      },
+      "opp": {
+       "kind": "move",
+       "move": "airslash",
+       "mega": false
+      }
+     },
+     "how": {},
+     "pred": {
+      "ourHps": [
+       137,
+       187,
+       48
+      ],
+      "ourActive": 2,
+      "oppActive": 5,
+      "oppHpPct": 55,
+      "oppHps": {
+       "1": 57,
+       "4": 0,
+       "5": 55
+      },
+      "first": "them"
+     },
+     "fields": {
+      "ourHps": {
+       "0": "137",
+       "1": "187",
+       "2": "48"
+      },
+      "ourActive": "2",
+      "oppActive": "5",
+      "oppHp": "55"
+     }
+    },
+    {
+     "ms": 22410,
+     "acts": {
+      "ours": {
+       "kind": "move",
+       "slot": 0,
+       "mega": false
+      },
+      "opp": {
+       "kind": "move",
+       "move": "airslash",
+       "mega": false
+      }
+     },
+     "how": {
+      "ourMissed": true
+     },
+     "pred": {
+      "ourHps": [
+       137,
+       187,
+       51
+      ],
+      "ourActive": 2,
+      "oppActive": 5,
+      "oppHpPct": 100,
+      "oppHps": {
+       "1": 57,
+       "4": 0,
+       "5": 100
+      },
+      "first": "them"
+     },
+     "fields": {
+      "ourHps": {
+       "0": "137",
+       "1": "187",
+       "2": "39（手）"
+      },
+      "ourActive": "2",
+      "oppActive": "5",
+      "oppHp": "100"
+     }
+    }
+   ]
+  },
+  {
+   "input": {
+    "ours": {
+     "kind": "switch",
+     "to": 1
+    },
+    "opp": {
+     "kind": "move",
+     "move": "airslash"
+    },
+    "ourMega": false,
+    "oppMega": false,
+    "after": {
+     "ourActive": 1,
+     "ourHp": 112,
+     "ourStatus": "",
+     "oppActive": 5,
+     "oppHpPct": 100,
+     "oppStatus": "",
+     "ourHps": [
+      137,
+      112,
+      39
+     ]
+    }
+   },
+   "shown": [
+    {
+     "ms": 14397,
+     "acts": {
+      "ours": {
+       "kind": "switch",
+       "to": 1
+      },
+      "opp": {
+       "kind": "move",
+       "move": "airslash",
+       "mega": false
+      }
+     },
+     "how": {},
+     "pred": {
+      "ourHps": [
+       137,
+       121,
+       39
+      ],
+      "ourActive": 1,
+      "oppActive": 5,
+      "oppHpPct": 100,
+      "oppHps": {
+       "1": 57,
+       "4": 0,
+       "5": 100
+      },
+      "first": "them"
+     },
+     "fields": {
+      "ourHps": {
+       "0": "137",
+       "1": "121",
+       "2": "39"
+      },
+      "ourActive": "1",
+      "oppActive": "5",
+      "oppHp": "100"
+     }
+    }
+   ]
+  },
+  {
+   "input": {
+    "ours": {
+     "kind": "move",
+     "slot": 0,
+     "mega": false
+    },
+    "opp": {
+     "kind": "move",
+     "move": "airslash"
+    },
+    "first": "them",
+    "ourMega": false,
+    "oppMega": false,
+    "after": {
+     "ourActive": 1,
+     "ourHp": 86,
+     "ourStatus": "",
+     "oppActive": 5,
+     "oppHpPct": 60,
+     "oppStatus": "",
+     "ourHps": [
+      137,
+      86,
+      39
+     ]
+    }
+   },
+   "shown": [
+    {
+     "ms": 14621,
+     "acts": {
+      "ours": {
+       "kind": "move",
+       "slot": 0,
+       "mega": false
+      },
+      "opp": {
+       "kind": "move",
+       "move": "airslash",
+       "mega": false
+      }
+     },
+     "how": {},
+     "pred": {
+      "ourHps": [
+       137,
+       92,
+       39
+      ],
+      "ourActive": 1,
+      "oppActive": 5,
+      "oppHpPct": 68,
+      "oppHps": {
+       "1": 57,
+       "4": 0,
+       "5": 68
+      },
+      "first": "them"
+     },
+     "fields": {
+      "ourHps": {
+       "0": "137",
+       "1": "92",
+       "2": "39"
+      },
+      "ourActive": "1",
+      "oppActive": "5",
+      "oppHp": "68"
+     }
+    }
+   ]
+  },
+  {
+   "input": {
+    "ours": {
+     "kind": "move",
+     "slot": 0,
+     "mega": false
+    },
+    "opp": {
+     "kind": "move",
+     "move": "airslash"
+    },
+    "first": "them",
+    "ourMega": false,
+    "oppMega": false,
+    "after": {
+     "ourActive": 1,
+     "ourHp": 20,
+     "ourStatus": "",
+     "oppActive": 5,
+     "oppHpPct": 0,
+     "oppStatus": "",
+     "ourHps": [
+      137,
+      20,
+      39
+     ]
+    }
+   },
+   "shown": [
+    {
+     "ms": 10551,
+     "acts": {
+      "ours": {
+       "kind": "move",
+       "slot": 0,
+       "mega": false
+      },
+      "opp": {
+       "kind": "move",
+       "move": "airslash",
+       "mega": false
+      }
+     },
+     "how": {},
+     "pred": {
+      "ourHps": [
+       137,
+       20,
+       39
+      ],
+      "ourActive": 1,
+      "oppActive": 5,
+      "oppHpPct": 0,
+      "oppHps": {
+       "1": 57,
+       "4": 0,
+       "5": 0
+      },
+      "first": "them"
+     },
+     "fields": {
+      "ourHps": {
+       "0": "137",
+       "1": "20",
+       "2": "39"
+      },
+      "ourActive": "1",
+      "oppActive": "5",
+      "oppHp": "0"
+     }
+    }
+   ]
+  },
+  {
+   "replace": {
+    "oppTo": 1,
+    "ourHps": [
+     137,
+     20,
+     39
+    ],
+    "oppHpPct": 57
+   },
+   "shown": [
+    {
+     "ms": 3317,
+     "acts": {
+      "oppTo": 1
+     },
+     "pred": {
+      "ourHps": [
+       137,
+       20,
+       39
+      ],
+      "ourActive": -1,
+      "oppActive": 1,
+      "oppHpPct": 57
+     }
+    }
+   ]
+  },
+  {
+   "input": {
+    "ours": {
+     "kind": "move",
+     "slot": 0,
+     "mega": false
+    },
+    "opp": {
+     "kind": "move",
+     "move": "moonblast"
+    },
+    "first": "us",
+    "ourMega": false,
+    "oppMega": false,
+    "after": {
+     "ourActive": 1,
+     "ourHp": 0,
+     "ourStatus": "",
+     "oppActive": 1,
+     "oppHpPct": 20,
+     "oppStatus": "",
+     "ourHps": [
+      137,
+      0,
+      39
+     ]
+    }
+   },
+   "shown": [
+    {
+     "ms": 7794,
+     "acts": {
+      "ours": {
+       "kind": "move",
+       "slot": 0,
+       "mega": false
+      },
+      "opp": {
+       "kind": "move",
+       "move": "moonblast",
+       "mega": false
+      }
+     },
+     "how": {},
+     "pred": {
+      "ourHps": [
+       137,
+       0,
+       39
+      ],
+      "ourActive": 1,
+      "oppActive": 1,
+      "oppHpPct": 20,
+      "oppHps": {
+       "1": 20,
+       "4": 0,
+       "5": 0
+      },
+      "first": "us"
+     },
+     "fields": {
+      "ourHps": {
+       "0": "137",
+       "1": "0",
+       "2": "39"
+      },
+      "ourActive": "1",
+      "oppActive": "1",
+      "oppHp": "20"
+     }
+    },
+    {
+     "ms": 9306,
+     "acts": {
+      "ours": {
+       "kind": "move",
+       "slot": 0,
+       "mega": false
+      },
+      "opp": {
+       "kind": "move",
+       "move": "aquajet",
+       "mega": false
+      }
+     },
+     "how": {},
+     "pred": {
+      "ourHps": [
+       137,
+       10,
+       39
+      ],
+      "ourActive": 1,
+      "oppActive": 1,
+      "oppHpPct": 21,
+      "oppHps": {
+       "1": 21,
+       "4": 0,
+       "5": 0
+      },
+      "first": "them"
+     },
+     "fields": {
+      "ourHps": {
+       "0": "137",
+       "1": "10",
+       "2": "39"
+      },
+      "ourActive": "1",
+      "oppActive": "1",
+      "oppHp": "21"
+     }
+    },
+    {
+     "ms": 21317,
+     "acts": {
+      "ours": {
+       "kind": "move",
+       "slot": 0,
+       "mega": false
+      },
+      "opp": {
+       "kind": "move",
+       "move": "aquajet",
+       "mega": false
+      }
+     },
+     "how": {
+      "first": "us"
+     },
+     "pred": {
+      "ourHps": [
+       137,
+       10,
+       39
+      ],
+      "ourActive": 1,
+      "oppActive": 1,
+      "oppHpPct": 21,
+      "oppHps": {
+       "1": 21,
+       "4": 0,
+       "5": 0
+      },
+      "first": "them"
+     },
+     "fields": {
+      "ourHps": {
+       "0": "137",
+       "1": "10",
+       "2": "39"
+      },
+      "ourActive": "1",
+      "oppActive": "1",
+      "oppHp": "21"
+     }
+    },
+    {
+     "ms": 26240,
+     "acts": {
+      "ours": {
+       "kind": "move",
+       "slot": 0,
+       "mega": false
+      },
+      "opp": {
+       "kind": "move",
+       "move": "moonblast",
+       "mega": false
+      }
+     },
+     "how": {
+      "first": "us"
+     },
+     "pred": {
+      "ourHps": [
+       137,
+       0,
+       39
+      ],
+      "ourActive": 1,
+      "oppActive": 1,
+      "oppHpPct": 20,
+      "oppHps": {
+       "1": 20,
+       "4": 0,
+       "5": 0
+      },
+      "first": "us"
+     },
+     "fields": {
+      "ourHps": {
+       "0": "137",
+       "1": "0",
+       "2": "39"
+      },
+      "ourActive": "1",
+      "oppActive": "1",
+      "oppHp": "20"
+     }
+    }
+   ]
+  },
+  {
+   "replace": {
+    "ourTo": 0,
+    "ourHps": [
+     137,
+     0,
+     39
+    ]
+   },
+   "shown": [
+    {
+     "ms": 3633,
+     "acts": {
+      "ourTo": 0
+     },
+     "pred": {
+      "ourHps": [
+       137,
+       0,
+       39
+      ],
+      "ourActive": 0,
+      "oppActive": -1,
+      "oppHpPct": 19
+     }
+    }
+   ]
+  },
+  {
+   "input": {
+    "ours": {
+     "kind": "move",
+     "slot": 0,
+     "mega": false
+    },
+    "opp": {
+     "kind": "none"
+    },
+    "ourMega": false,
+    "oppMega": false,
+    "after": {
+     "ourActive": 0,
+     "ourHp": 125,
+     "ourStatus": "",
+     "oppActive": 1,
+     "oppHpPct": 0,
+     "oppStatus": "",
+     "ourHps": [
+      125,
+      0,
+      39
+     ]
+    }
+   },
+   "shown": [
+    {
+     "ms": 13893,
+     "acts": {
+      "ours": {
+       "kind": "move",
+       "slot": 0,
+       "mega": false
+      },
+      "opp": {
+       "kind": "none"
+      }
+     },
+     "how": {},
+     "pred": {
+      "ourHps": [
+       125,
+       0,
+       39
+      ],
+      "ourActive": 0,
+      "oppActive": 1,
+      "oppHpPct": 0,
+      "oppHps": {
+       "1": 0,
+       "4": 0,
+       "5": 0
+      },
+      "first": "us"
+     },
+     "fields": {
+      "ourHps": {
+       "0": "125",
+       "1": "0",
+       "2": "39"
+      },
+      "ourActive": "0",
+      "oppActive": "1",
+      "oppHp": "0"
+     }
+    }
+   ]
+  }
+ ],
+ "startedAt": "2026-11-29T11:37:41.739Z",
+ "endedAt": "2026-11-29T11:48:15.810Z",
+ "outcome": "勝ち"
+}
