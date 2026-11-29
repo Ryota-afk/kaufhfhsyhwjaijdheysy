@@ -239,6 +239,25 @@ function choiceLabel(choice: string): string {
   const order = [us.active, ...[0, 1, 2].filter((x: number) => x !== us.active)];
   return `交代→${jn('species', us.mons[order[Number(num) - 1]].set.species)}`;
 }
+/** 場のポケモンの状態（アンコール・かなしばり・こだわりの固定等）を日本語で。技の名前はゲームの日本語名。 */
+function volText(v?: any) {
+  if (!v) return '';
+  const mv = (m: string) => jn('moves', m);
+  const out: string[] = [];
+  if (v.encore) out.push(`アンコール（${mv(v.encore.move)}、残り${v.encore.turns}）`);
+  if (v.disable) out.push(`かなしばり（${mv(v.disable.move)}、残り${v.disable.turns}）`);
+  if (v.choicelock) out.push(`こだわり（${mv(v.choicelock)}）`);
+  if (v.lockedmove) out.push(`${mv(v.lockedmove.move)}で固定`);
+  if (v.taunt) out.push(`ちょうはつ（残り${v.taunt}）`);
+  if (v.bound) out.push(`${mv(v.bound.move)}でしめつけ（残り${v.bound.turns}）`);
+  if (v.substitute) out.push('みがわり');
+  if (v.leechseed) out.push('やどりぎのタネ');
+  if (v.confusion) out.push('こんらん');
+  if (v.yawn) out.push('あくび');
+  if (v.curse) out.push('のろい');
+  if (v.focusenergy) out.push('きあいだめ');
+  return out.join(' ');
+}
 function boostsText(b?: Record<string, number>) { return b ? Object.entries(b).filter(([, v]) => v).map(([k, v]) => `${BOOST_JA[k] ?? k}${v > 0 ? '+' : ''}${v}`).join(' ') : ''; }
 
 function renderBattle() {
@@ -259,9 +278,9 @@ function renderBattle() {
   const revealedSet = new Set((sum?.revealed ?? []).map(toID));
   app.innerHTML = `
   <section class="box"><h2>ターン ${view.turn + 1}</h2>
-    <p><strong>こちら</strong>：${esc(jn('species', ua.set.species))} HP ${ua.hp}/${maxhp(ua.set)} ${STATUS_JA[ua.status] !== 'なし' ? STATUS_JA[ua.status] : ''} ${esc(boostsText(ua.boosts))}
+    <p><strong>こちら</strong>：${esc(jn('species', ua.set.species))} HP ${ua.hp}/${maxhp(ua.set)} ${STATUS_JA[ua.status] !== 'なし' ? STATUS_JA[ua.status] : ''} ${esc(boostsText(ua.boosts))} ${esc(volText(ua.vol))}
       ／ 控え：${us.mons.map((m: MonSet & any, i: number) => i === us.active ? '' : `${esc(jn('species', m.set.species))} ${m.hp}/${maxhp(m.set)}`).filter(Boolean).join('、')}</p>
-    <p><strong>相手</strong>：${esc(jn('species', view.pos.sides[1].mons[them.active].set.species))} HP ${oa.hpPct}% ${STATUS_JA[oa.status] !== 'なし' ? STATUS_JA[oa.status] : ''} ${esc(boostsText(oaMon.boosts))}
+    <p><strong>相手</strong>：${esc(jn('species', view.pos.sides[1].mons[them.active].set.species))} HP ${oa.hpPct}% ${STATUS_JA[oa.status] !== 'なし' ? STATUS_JA[oa.status] : ''} ${esc(boostsText(oaMon.boosts))} ${esc(volText(oaMon.vol))}
       ／ 見えたポケモン：${view.opp.map((o: any, i: number) => o.seen ? `${esc(jn('species', doc!.setup.oppSpecies[i]))}${o.fainted ? '（ひんし）' : ` ${o.hpPct}%`}` : '').filter(Boolean).join('、')}</p>
     ${view.notes.length ? `<p class="warn">${view.notes.map(esc).join('<br>')}</p>` : ''}
   </section>

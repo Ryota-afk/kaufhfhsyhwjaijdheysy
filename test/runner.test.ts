@@ -82,3 +82,59 @@ test('さいきのいのり：選べるのは倒れたポケモンだけ。選�
   assert.equal(g.fainted, false);
   assert.equal(g.hp, Math.floor(g.maxhp / 2));
 });
+
+test('盤面に残す状態（2026-11-29 に足した）：アンコール・げきりん・しめつけが、盤面の形を通しても次のターンに効く', () => {
+  const mon = (species: string, ability: string, moves: string[], spe = 32) => ({ set: { species, item: '', ability, nature: 'Hardy', evs: { hp: 32, atk: 0, def: 0, spa: 0, spd: 0, spe }, moves }, hp: 999, status: '' as any });
+  // アンコール：こちらのアシレーヌ（速い）が、前のターンにつるぎのまいを使った相手にアンコール
+  let pos: any = { sides: [
+    { mons: [mon('Primarina', 'torrent', ['moonblast', 'encore']), mon('Kleavor', 'sharpness', ['stoneaxe'])], active: 0 },
+    { mons: [mon('Slowbro', 'owntempo', ['swordsdance', 'earthquake', 'outrage'], 0), mon('Toxapex', 'regenerator', ['infestation', 'recover'], 0)], active: 0 },
+  ] };
+  let r = new ShowdownRunner(pos, 1);
+  r.play({ kind: 'move', slot: 0 }, { kind: 'move', slot: 0 });   // ムーンフォース／つるぎのまい
+  r.play({ kind: 'move', slot: 1 }, { kind: 'move', slot: 1 });   // アンコール（先に当たる）／じしん（アンコールでつるぎのまいになる）
+  let back = r.toPosition();
+  assert.equal(back.sides[1].mons[back.sides[1].active].vol?.encore?.move, 'swordsdance');
+  r = new ShowdownRunner(back, 2);
+  assert.deepEqual(r.legalActions(1).filter(a => a.kind === 'move'), [{ kind: 'move', slot: 0 }], 'つるぎのまいしか選べない');
+  // げきりん：相手が使うと、次のターンもげきりんだけ
+  r = new ShowdownRunner(pos, 3);
+  r.play({ kind: 'move', slot: 0 }, { kind: 'move', slot: 2 });
+  back = r.toPosition();
+  const lm = back.sides[1].mons[back.sides[1].active].vol?.lockedmove;
+  if (lm && lm.trueDuration > 1) {
+    r = new ShowdownRunner(back, 4);
+    assert.equal(r.legalActions(1).length, 1, 'げきりんで固定（選べるのは1つ）');
+  }
+  // しめつけ：相手のドヒドイデのまとわりつくを受けると、こちらは交代できない
+  pos = { sides: [pos.sides[0], { mons: [pos.sides[1].mons[1], pos.sides[1].mons[0]], active: 0 }] };
+  r = new ShowdownRunner(pos, 5);
+  r.play({ kind: 'move', slot: 0 }, { kind: 'move', slot: 0 });
+  back = r.toPosition();
+  assert.ok(back.sides[0].mons[back.sides[0].active].vol?.bound, 'しめつけが盤面に残る');
+  r = new ShowdownRunner(back, 6);
+  assert.ok(!r.legalActions(0).some(a => a.kind === 'switch'), '交代できない');
+});
+
+test('最後に出した技・場に出てからの技の回数が盤面に残る：作り直した対戦で、先に動くアンコールが当たり、ねこだましは2回目から選べない', () => {
+  const mon = (species: string, ability: string, moves: string[], spe = 32) => ({ set: { species, item: '', ability, nature: 'Hardy', evs: { hp: 32, atk: 0, def: 0, spa: 0, spd: 0, spe }, moves }, hp: 999, status: '' as any });
+  const pos: any = { sides: [
+    { mons: [mon('Primarina', 'torrent', ['moonblast', 'encore']), mon('Kleavor', 'sharpness', ['stoneaxe'])], active: 0 },
+    { mons: [mon('Slowbro', 'owntempo', ['swordsdance', 'earthquake', 'fakeout'], 0), mon('Toxapex', 'regenerator', ['recover'], 0)], active: 0 },
+  ] };
+  let r = new ShowdownRunner(pos, 1);
+  r.play({ kind: 'move', slot: 0 }, { kind: 'move', slot: 0 });   // ムーンフォース／つるぎのまい
+  const back = r.toPosition();
+  const opp = back.sides[1].mons[back.sides[1].active];
+  assert.equal(opp.lastMove, 'swordsdance');
+  // 作り直した対戦で、先に動くアンコールが当たる（前は「最後に出した技なし」で失敗していた）
+  r = new ShowdownRunner(back, 2);
+  r.play({ kind: 'move', slot: 1 }, { kind: 'move', slot: 1 });
+  assert.equal(r.toPosition().sides[1].mons[0].vol?.encore?.move, 'swordsdance');
+  // ねこだましは、場に出てから2回目の技では選べない（この版の Showdown は選べない技にする）
+  r = new ShowdownRunner(back, 3);
+  assert.ok(!r.legalActions(1).some(a => a.kind === 'move' && a.slot === 2), 'ねこだましを選べない');
+  // 出てすぐの盤面（技の回数なし）なら選べる
+  r = new ShowdownRunner(pos, 4);
+  assert.ok(r.legalActions(1).some(a => a.kind === 'move' && a.slot === 2), '出てすぐならねこだましを選べる');
+});

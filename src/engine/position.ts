@@ -22,6 +22,11 @@ export interface PosMon {
   mega?: boolean;             // すでにメガシンカしている
   forme?: string;             // メガシンカ以外で姿が変わっている（例：Mimikyu-Busted、Aegislash-Blade）
   pp?: number[];              // 技ごとの残りPP（省略時は最大）
+  // 場に出ているときだけ意味がある（2026-11-29 に足した。前は残しておらず、作り直した対戦では
+  // アンコール・かなしばりが「最後に出した技なし」で失敗し、ねこだまし・であいがしらは何ターン目でも成功していた）
+  lastMove?: string;          // 最後に出した技
+  moveActions?: number;       // 場に出てから技を出した回数（Showdown の activeMoveActions）
+  activeTurns?: number;       // 場に出てからのターン数
   vol?: PosVolatiles;         // 場に出ているときだけ意味がある
 }
 
@@ -34,6 +39,12 @@ export interface PosVolatiles {
   yawn?: number;              // あくびの残り
   focusenergy?: boolean;
   curse?: boolean;
+  // 2026-11-29 に足した（前は盤面に残らず、次のターンに消えていた）。turns は Showdown の残りの数え（duration）
+  encore?: { move: string; turns: number };          // アンコール：その技しか出せない
+  disable?: { move: string; turns: number };         // かなしばり：その技が出せない
+  lockedmove?: { move: string; turns: number; trueDuration: number };   // げきりん等で技が固定されている
+  bound?: { move: string; turns: number; divisor: number };            // まとわりつく・うずしお等のしめつけ（交代できない・毎ターンのダメージ）
+  stall?: { counter: number; turns: number };        // まもる等を続けたときの失敗しやすさ
 }
 
 export interface PosSide {

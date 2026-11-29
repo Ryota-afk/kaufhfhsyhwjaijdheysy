@@ -60,6 +60,11 @@ export function makeRunner(PS: any, FORMAT: string) {
           else if (p.species.id !== toID(ps.mons[i].set.species)) m.forme = p.species.name;
           m.pp = p.moveSlots.map((ms: any) => ms.pp);
           if (p.isActive) {
+            if (p.lastMove?.id) m.lastMove = p.lastMove.id;
+            if (p.activeMoveActions) m.moveActions = p.activeMoveActions;
+            if (p.activeTurns) m.activeTurns = p.activeTurns;
+          }
+          if (p.isActive) {
             active = i;
             const v: PosVolatiles = {}; const vv = p.volatiles;
             if (vv.substitute) v.substitute = vv.substitute.hp;
@@ -70,6 +75,11 @@ export function makeRunner(PS: any, FORMAT: string) {
             if (vv.yawn) v.yawn = vv.yawn.duration;
             if (vv.focusenergy) v.focusenergy = true;
             if (vv.curse) v.curse = true;
+            if (vv.encore?.move) v.encore = { move: vv.encore.move, turns: vv.encore.duration ?? 3 };
+            if (vv.disable?.move) v.disable = { move: vv.disable.move, turns: vv.disable.duration ?? 4 };
+            if (vv.lockedmove?.move) v.lockedmove = { move: vv.lockedmove.move, turns: vv.lockedmove.duration ?? 2, trueDuration: vv.lockedmove.trueDuration ?? 2 };
+            if (vv.partiallytrapped) v.bound = { move: vv.partiallytrapped.sourceEffect?.id ?? 'wrap', turns: vv.partiallytrapped.duration ?? 4, divisor: vv.partiallytrapped.boundDivisor ?? 8 };
+            if (vv.stall) v.stall = { counter: vv.stall.counter ?? 3, turns: vv.stall.duration ?? 2 };
             if (Object.keys(v).length) m.vol = v;
           }
           mons[i] = m;
@@ -155,6 +165,11 @@ export function makeRunner(PS: any, FORMAT: string) {
           p.boosts = { atk: 0, def: 0, spa: 0, spd: 0, spe: 0, accuracy: 0, evasion: 0, ...(m.boosts ?? {}) };
           if (m.pp) m.pp.forEach((pp, k) => { if (p.moveSlots[k]) p.moveSlots[k].pp = pp; });
           if (p.isActive) {
+            p.lastMove = m.lastMove ? b.dex.getActiveMove(m.lastMove) : null;
+            if (m.moveActions !== undefined) p.activeMoveActions = m.moveActions;
+            if (m.activeTurns !== undefined) p.activeTurns = m.activeTurns;
+          }
+          if (p.isActive) {
             p.volatiles = {};
             const v = m.vol ?? {};
             const vol = (id: string, extra: any) => {
@@ -168,10 +183,25 @@ export function makeRunner(PS: any, FORMAT: string) {
             if (v.yawn) vol('yawn', { duration: v.yawn });
             if (v.focusenergy) vol('focusenergy', {});
             if (v.curse) vol('curse', {});
+            if (v.encore) vol('encore', { move: toID(v.encore.move), duration: v.encore.turns });
+            if (v.disable) vol('disable', { move: toID(v.disable.move), duration: v.disable.turns });
+            if (v.lockedmove) vol('lockedmove', { move: toID(v.lockedmove.move), duration: v.lockedmove.turns, trueDuration: v.lockedmove.trueDuration });
+            if (v.bound) vol('partiallytrapped', { duration: v.bound.turns, boundDivisor: v.bound.divisor, sourceEffect: dex.moves.get(v.bound.move) });
+            if (v.stall) vol('stall', { counter: v.stall.counter, duration: v.stall.turns });
           }
         }
       }
       for (const p of b.getAllActive()) p.updateSpeed();
+      // 交代できない状態（しめつけ等）を、盤面の状態から計算し直す（Showdown はターンの始めの nextTurn で計算する。sim/battle.ts）
+      for (const p of b.getAllActive()) { p.trapped = p.maybeTrapped = false; b.runEvent('TrapPokemon', p); }
+      // 選べない技の印（アンコール・かなしばり・こだわりの固定・ちょうはつ等）も、盤面の状態から付け直す（Showdown は nextTurn で付ける）。
+      // 前はこれを通していなかったので、作り直した対戦では、こだわりの固定やちょうはつが選べる技に効いていなかった
+      for (const p of b.getAllActive()) {
+        p.maybeDisabled = false; p.maybeLocked = false;
+        for (const ms of p.moveSlots) { ms.disabled = false; ms.disabledSource = ''; }
+        b.runEvent('DisableMove', p);
+        for (const ms of p.moveSlots) b.singleEvent('DisableMove', b.dex.getActiveMove(ms.id), null, p);
+      }
       // 場のポケモンが倒れていて控えが残っている側は、交代先を選ぶ要求にする（死に出しの場面。Showdown と同じく switchFlag で表す）
       let needSwitch = false;
       for (const side of b.sides) {

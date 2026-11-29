@@ -164,7 +164,11 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         const hp = o.fainted ? 0 : Math.max(1, Math.round(maxhpOf(set) * o.hpPct / 100));
         const m: PosMon = { set, hp, status: o.fainted ? '' : o.status };
         if (this.itemGone[i]) m.itemGone = true;
-        if (prev) { if (prev.boosts) m.boosts = prev.boosts; if (prev.vol) m.vol = prev.vol; if (prev.mega) m.mega = true; if (prev.forme) m.forme = prev.forme; if (prev.statusTime !== undefined) m.statusTime = prev.statusTime; }
+        if (prev) {
+          if (prev.boosts) m.boosts = prev.boosts; if (prev.vol) m.vol = prev.vol; if (prev.mega) m.mega = true; if (prev.forme) m.forme = prev.forme; if (prev.statusTime !== undefined) m.statusTime = prev.statusTime;
+          // 最後に出した技・場に出てからの技の回数とターン数（アンコール・かなしばり・ねこだまし等に使う）
+          if (prev.lastMove) m.lastMove = prev.lastMove; if (prev.moveActions !== undefined) m.moveActions = prev.moveActions; if (prev.activeTurns !== undefined) m.activeTurns = prev.activeTurns;
+        }
         return m;
       });
       const activeIdx = this.oppOrder[old.active];
@@ -607,6 +611,15 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       if (t.first) {
         const f = log.find(l => /^\|move\|p[12]a:/.test(l) && !l.includes('[from]'));
         if (f && (f.startsWith('|move|p2a') ? 'them' : 'us') !== t.first) s += 2;
+      }
+      // 確率で起きる追加効果の能力の上げ下げ（ムーンフォースの30%でとくこう−1 等）が入った再現には、小さな罰点。
+      // 入力には能力の上げ下げの欄がないので、何も入れなければ「起きなかった」再現を選ぶ（起きたときは「今の状態」で直す）
+      let lastMv: any = null;
+      for (const l of log) {
+        if (l.startsWith('|move|')) { lastMv = dex.moves.get(l.split('|')[3]); continue; }
+        if (!lastMv || !(l.startsWith('|-boost|') || l.startsWith('|-unboost|'))) continue;
+        const chanceBoost = [lastMv.secondary, ...(lastMv.secondaries ?? [])].some((sec: any) => sec && (sec.chance ?? 100) < 100 && (sec.boosts || sec.self?.boosts));
+        if (chanceBoost && !lastMv.boosts && !lastMv.self?.boosts) s += 0.3;
       }
       // 「外れた」と入れた側の技が外れていない再現、外れていないと分かる側の技が外れた再現は、本当と違う
       if (t.ourMissed !== undefined && t.ourMissed !== log.some(l => l.startsWith('|-miss|p1a'))) s += 2;
