@@ -138,3 +138,47 @@ test('最後に出した技・場に出てからの技の回数が盤面に残�
   r = new ShowdownRunner(pos, 4);
   assert.ok(r.legalActions(1).some(a => a.kind === 'move' && a.slot === 2), '出てすぐならねこだましを選べる');
 });
+
+test('ためる技と天気・反動（2026-11-30）：晴れのソーラービーム・雨のエレクトロビームはためずに打つ。ためた状態と反動は盤面の形を通しても次のターンに効く', async () => {
+  const { loadShowdownCopy } = await import('../tools/showdown/load.ts');
+  const { applySpeedLayer } = await import('../src/engine/fast.ts');
+  const { makeRunner } = await import('../src/engine/runner.ts');
+  const FAST = loadShowdownCopy(); applySpeedLayer(FAST, FAST.Battle, FORMAT);
+  const FastRunner = makeRunner(FAST, FORMAT);
+  const mon = (species: string, ability: string, moves: string[]) => ({ set: { species, item: 'leftovers', ability, nature: 'Hardy', evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }, moves }, hp: 400, status: '' as const });
+  const posOf = (moves: string[], weather?: string): any => ({ sides: [
+    { mons: [mon('Archaludon', 'stamina', moves)], active: 0 },
+    { mons: [mon('Snorlax', 'thickfat', ['splash'])], active: 0 },
+  ], field: weather ? { weather: { id: weather, turns: 5 } } : {} });
+  // 記録係の Showdown と、探索の Showdown（速さの層つき）の両方で確かめる
+  for (const [name, R] of [['記録係', ShowdownRunner], ['探索', FastRunner]] as const) {
+    // 探索の Showdown は記録の行を書かない（src/engine/fast.ts）ので、相手の HP と盤面の状態で確かめる
+    const oppHp = (r: any) => r.battle.sides[1].active[0].hp;
+    const fired = (r: any, _mv: string) => oppHp(r) < 400 && !r.toPosition().sides[0].mons[0].vol?.twoturn;
+    // 晴れのソーラービーム：ためずに当たる
+    let r: any = new R(posOf(['solarbeam'], 'sunnyday'), 1); r.play({ kind: 'move', slot: 0 }, { kind: 'move', slot: 0 });
+    assert.ok(fired(r, 'Solar Beam'), `${name}：晴れのソーラービーム`);
+    // 雨のエレクトロビーム：ためずに当たる（とくこう+1 も付く）
+    r = new R(posOf(['electroshot'], 'raindance'), 1); r.play({ kind: 'move', slot: 0 }, { kind: 'move', slot: 0 });
+    assert.ok(fired(r, 'Electro Shot'), `${name}：雨のエレクトロビーム`);
+    // 天気なしのエレクトロビーム：ためる（とくこう+1）。盤面の形に戻して作り直すと、次のターンはその技だけ選べて、打つとダメージ
+    r = new R(posOf(['electroshot', 'flashcannon']), 1); r.play({ kind: 'move', slot: 0 }, { kind: 'move', slot: 0 });
+    const back = r.toPosition();
+    assert.equal(back.sides[0].mons[0].vol?.twoturn?.move, 'electroshot', `${name}：ためた状態が残る`);
+    assert.equal(back.sides[0].mons[0].boosts?.spa, 1, `${name}：ためたときにとくこう+1`);
+    r = new R(back, 2);
+    assert.deepEqual(r.legalActions(0), [{ kind: 'move', slot: 0 }], `${name}：次のターンはためた技だけ`);
+    r.play({ kind: 'move', slot: 0 }, { kind: 'move', slot: 0 });
+    assert.ok(oppHp(r) < 400, `${name}：次のターンに当たる`);
+    // はかいこうせん：次のターンは動けない（反動）。「動けなかった」用の止め（stall）は残さない
+    r = new R(posOf(['hyperbeam']), 1); r.play({ kind: 'move', slot: 0 }, { kind: 'move', slot: 0 });
+    const rb = r.toPosition();
+    assert.ok(rb.sides[0].mons[0].vol?.recharge, `${name}：反動が残る`);
+    const hpBefore = rb.sides[1].mons[0].hp;
+    r = new R(rb, 2); r.play(r.legalActions(0)[0], { kind: 'move', slot: 0 });
+    assert.ok(oppHp(r) >= hpBefore, `${name}：反動で動けない（相手の HP が減らない。たべのこしで増えるのはよい）`);
+    assert.ok(!r.toPosition().sides[0].mons[0].vol?.recharge, `${name}：反動は1ターンで終わる`);
+    r = new R(posOf(['flashcannon']), 1); r.stall(0); r.play(null, { kind: 'move', slot: 0 });
+    assert.ok(!r.toPosition().sides[0].mons[0].vol?.recharge, `${name}：止めは残らない`);
+  }
+});

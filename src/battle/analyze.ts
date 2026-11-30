@@ -43,6 +43,8 @@ export interface TurnInput {
   oppRevived?: number;             // 相手のさいきのいのりで復活したポケモン（6匹の番号）。HP は半分
   drops?: [string[], string[]];    // 追加効果で下がった能力（[こちら, 相手]。例：[[], ['spa']] は相手のとくこうが1段階下がった）
   subBroken?: [boolean, boolean];  // みがわりが壊れた（[こちら, 相手]。画面に「みがわりは壊れてしまった」と出る）
+  confused?: [boolean, boolean];   // こんらんした（[こちら, 相手]。画面に「こんらんした」と出る。げきりん等の終わりの「つかれはてて」も含む）
+  boundEnded?: [boolean, boolean]; // うずしお・まとわりつく等のしめつけが解けた（[こちら, 相手]。画面に「○○から解放された」と出る）
   ourMissed?: boolean;             // こちらの技が外れた（画面の「外れた」）
   oppMissed?: boolean;             // 相手の技が外れた
   ourRevived?: number;             // こちらのさいきのいのりで復活したポケモン（盤面の並び）
@@ -331,10 +333,12 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         const a0 = ours ? legal0.find(x => sameAction(x, ours)) ?? legal0[0] ?? null : (legal0[0] ?? null);
         const want1 = oppAct(r);
         const a1 = want1 ? legal1.find(x => sameAction(x, want1)) ?? legal1.find(x => x.kind === 'move' && want1.kind === 'move' && x.slot === want1.slot) ?? legal1[0] ?? null : (legal1[0] ?? null);
-        try { r.play(a0, a1, 6, [t.after.ourActive, order.indexOf(t.after.oppActive)], [t.ourRevived ?? null, t.oppRevived !== undefined ? order.indexOf(t.oppRevived) : null], true); } catch { continue; }
+        try { r.play(a0, a1, 6, [t.after.ourActive, order.indexOf(t.after.oppActive)], [t.ourRevived ?? null, t.oppRevived !== undefined ? order.indexOf(t.oppRevived) : null], [t.after.ourHp <= 0, t.after.oppHpPct <= 0]); } catch { continue; }
         const log: string[] = r.battle.log;
         const p = r.toPosition();
-        const score = this.mismatch(t, p, log, order) + subPenalty(p);
+        // こんらんしたか（画面に出る）が入力と違う作り直しには罰点（押していなければ「しなかった」）
+        const confPenalty = ([0, 1] as const).reduce<number>((acc, si) => acc + ((log.some(l => l.startsWith(`|-start|p${si + 1}a: `) && l.includes('|confusion')) !== !!t.confused?.[si]) ? 1 : 0), 0);
+        const score = this.mismatch(t, p, log, order) + subPenalty(p) + confPenalty;
         if (!best || score < best.score) best = { score, pos: p, log };
         if (score === 0) break;
       }
@@ -347,6 +351,19 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       us.active = t.after.ourActive;
       if (t.after.ourHps) t.after.ourHps.forEach((hp, k) => { us.mons[k].hp = hp; if (hp <= 0) us.mons[k].status = ''; });
       const ua = us.mons[us.active]; ua.hp = t.after.ourHp; ua.status = t.after.ourStatus;
+      // こちらが技を出したのに、選んだ作り直しでは出ていない（合う作り直しがなかった等）ときは、その技の PP を入力どおりに減らす
+      // （相手がプレッシャーなら2。前は減らなかったので、PP 切れの技を選べると思っていた）
+      if (t.ours.kind === 'move' && t.after.ourActive === start.sides[0].active) {
+        const us0 = start.sides[0].mons[start.sides[0].active];
+        const mvName = dex.moves.get(us0.set.moves[t.ours.slot] ?? '').name;
+        const shown = best.log.some(l => l.startsWith('|move|p1a: ') && l.split('|')[3] === mvName && !l.includes('[from]'));
+        if (!shown && us0.pp?.[t.ours.slot] !== undefined) {
+          const pressure = toID(this.mapSet(oppActiveIdx).ability) === 'pressure' ? 2 : 1;
+          const pp = [...(ua.pp ?? us0.pp)];
+          pp[t.ours.slot] = Math.max(0, us0.pp[t.ours.slot] - pressure);
+          ua.pp = pp;
+        }
+      }
       const oa = this.opp[t.after.oppActive];
       oa.hpPct = t.after.oppHpPct; oa.status = t.after.oppStatus; oa.fainted = t.after.oppHpPct <= 0;
       // 相手が倒れたポケモン
@@ -385,6 +402,30 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       for (const [k, i] of order.entries()) {
         const m = pos.sides[1].mons[k];
         if (onFieldThisTurn.has(i) && m?.itemGone && !this.itemChanged[i] && this.revealedItem[i] && toID(m.set.item) === this.revealedItem[i]) this.itemGone[i] = true;
+      }
+      // こんらん・げきりん等の固定：固定が続くターン数（2か3）は乱数。新しく固定したときは長いほうにしておき、
+      // 「こんらんした」（つかれはてて）が出たら固定を終わらせる。こんらんは入力どおりにする（残りの数えは分からないので 3）
+      for (const si of [0, 1] as const) {
+        const sd = pos.sides[si], m = sd.mons[sd.active], m0 = start.sides[si].mons[start.sides[si].active];
+        if (!m || m.hp <= 0) continue;
+        const sameMon = sd.active === start.sides[si].active && (si === 0 || order[sd.active] === oppActiveIdx);
+        const v: any = { ...(m.vol ?? {}) };
+        if (v.lockedmove && (!sameMon || !m0?.vol?.lockedmove) && !t.confused?.[si]) v.lockedmove = { ...v.lockedmove, trueDuration: Math.max(v.lockedmove.trueDuration, 2) };
+        if (t.confused?.[si]) { if (!v.confusion) v.confusion = 3; if (sameMon && m0?.vol?.lockedmove) delete v.lockedmove; }
+        else if (v.confusion && !(sameMon && m0?.vol?.confusion)) delete v.confusion;
+        if (Object.keys(v).length) m.vol = v; else delete m.vol;
+      }
+      // しめつけ（うずしお等）：続くターン数は乱数（Showdown の partiallytrapped は 5 か 6、ねばりのかぎづめなら 8）。
+      // 新しくしめつけたときは長いほうにしておき、画面に「解放された」と出たら（boundEnded）消す。
+      // 前は作り直しの乱数のターン数のままで、本当より早く解けた・遅く解けたことになっていた
+      for (const si of [0, 1] as const) {
+        const sd = pos.sides[si], m = sd.mons[sd.active], m0 = start.sides[si].mons[start.sides[si].active];
+        if (!m?.vol?.bound) continue;
+        if (t.boundEnded?.[si]) { const v = { ...m.vol }; delete v.bound; if (Object.keys(v).length) m.vol = v; else delete m.vol; continue; }
+        const isNew = !m0?.vol?.bound || sd.active !== start.sides[si].active;
+        const trapper = pos.sides[1 - si].mons[pos.sides[1 - si].active];
+        const longest = (trapper && !trapper.itemGone && toID(trapper.heldItem ?? trapper.set.item) === 'gripclaw') ? 7 : 5;
+        if (isNew && m.vol.bound.turns < longest) m.vol = { ...m.vol, bound: { ...m.vol.bound, turns: longest } };
       }
       // メガシンカは画面に出るので、入力どおりにする
       if (ourMega) { const m = pos.sides[0].mons[start.sides[0].active]; m.mega = true; pos.sides[0].megaUsed = true; }

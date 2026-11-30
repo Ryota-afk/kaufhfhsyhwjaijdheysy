@@ -83,6 +83,9 @@ export function makeRunner(PS: any, FORMAT: string) {
             if (vv.healblock) v.healblock = vv.healblock.duration ?? 5;
             if (vv.perishsong) v.perishsong = vv.perishsong.duration ?? 4;
             if (vv.flashfire) v.flashfire = true;
+            if (vv.twoturnmove?.move) v.twoturn = { move: vv.twoturnmove.move, turns: vv.twoturnmove.duration ?? 2 };
+            // 「動けなかった」側を止めるために置いた反動（stall）は残さない
+            if (vv.mustrecharge && !vv.mustrecharge.stallMarker) v.recharge = vv.mustrecharge.duration ?? 1;
             if (Object.keys(v).length) m.vol = v;
           }
           mons[i] = m;
@@ -200,6 +203,13 @@ export function makeRunner(PS: any, FORMAT: string) {
             if (v.healblock) vol('healblock', { duration: v.healblock });
             if (v.perishsong) vol('perishsong', { duration: v.perishsong });
             if (v.flashfire) vol('flashfire', {});
+            if (v.twoturn) {
+              // Showdown の twoturnmove：技の固定（onLockMove）と、技そのものの状態（そらをとぶ等の見えない状態）の2つ
+              const mv = dex.moves.get(v.twoturn.move);
+              vol('twoturnmove', { move: mv.id, duration: v.twoturn.turns });
+              vol(mv.id, { duration: dex.conditions.get(mv.id).duration, targetLoc: mv.target === 'self' ? p.getLocOf(p) : 1 });
+            }
+            if (v.recharge) vol('mustrecharge', { duration: v.recharge });
           }
         }
       }
@@ -235,7 +245,7 @@ export function makeRunner(PS: any, FORMAT: string) {
       const b = this.battle, p = b.sides[si].active[0];
       // ねむり・こおりは、Showdown の処理（残りの数え・とける）を通すため、ここでは止めない（止めると、ねむりの残りが減らない）
       if (!p || p.fainted || b.requestState !== 'move' || p.status === 'slp' || p.status === 'frz') return;
-      p.volatiles.mustrecharge = b.initEffectState({ id: 'mustrecharge', name: 'mustrecharge', target: p, duration: 2 });
+      p.volatiles.mustrecharge = b.initEffectState({ id: 'mustrecharge', name: 'mustrecharge', target: p, duration: 2, stallMarker: true });
       b.makeRequest('move');
     }
 
@@ -282,18 +292,21 @@ export function makeRunner(PS: any, FORMAT: string) {
     // prefer：ターンの途中・倒れた後の交代先。revive：さいきのいのりの復活先（決めなければ番号の若い倒れたポケモン）
     /**
      * 両者の行動で1ターン進める。ターンの途中の交代（とんぼがえり・だっしゅつボタン・さいきのいのり等）は prefer / revive の交代先を出す。
-     * deferFaint が true なら、倒れた後の交代（死に出し）は出さずに止める（出すと、出てきたポケモンの「いかく」「ひでり」等が盤面に残る）。
+     * deferFaint[側] が true なら、その側の倒れた後の交代（死に出し）は出さずに止める（交代先がまだ決まっていないとき。
+     * 出すと、勝手に選んだポケモンの「いかく」「ひでり」等が盤面に残る）。Showdown は両方の交代がそろうまで進まないので、どちらかを止めるときは両方止める。
      */
-    play(a0: Action | null, a1: Action | null, maxSteps = 6, prefer: [number | null, number | null] = [null, null], revive: [number | null, number | null] = [null, null], deferFaint = false) {
+    play(a0: Action | null, a1: Action | null, maxSteps = 6, prefer: [number | null, number | null] = [null, null], revive: [number | null, number | null] = [null, null], deferFaint: [boolean, boolean] = [false, false]) {
       const b = this.battle;
       if (a0) b.choose('p1', this.choiceString(0, a0));
       if (a1) b.choose('p2', this.choiceString(1, a1));
       for (let step = 0; step < maxSteps && !b.ended && b.requestState === 'switch'; step++) {
-        // 交代を求められている側が全部「場のポケモンが倒れた」側なら、死に出しの要求（ターンの終わり）
-        if (deferFaint && b.sides.every((side: any) => !side.activeRequest || side.activeRequest.wait || side.active[0]?.fainted)) break;
+        // 死に出しの要求（場のポケモンが倒れた側の交代）で、交代先が決まっていない側があれば止める
+        if (b.sides.some((side: any, si: number) => deferFaint[si] && side.activeRequest && !side.activeRequest.wait && side.active[0]?.fainted)) break;
         for (let si = 0; si < 2; si++) {
           const side = b.sides[si];
-          if (!side.activeRequest || side.activeRequest.wait) continue;
+          // 片方の交代先を選ぶと、Showdown は次のターンに進む。そのあと、もう片方に交代を選ばせない
+          // （前はここで選ばせていたので、次のターンの選択として交代が先に入り、その側の手が1つずれていた）
+          if (b.ended || b.requestState !== 'switch' || !side.activeRequest || side.activeRequest.wait || !side.activeRequest.forceSwitch) continue;
           const opts = this.legalActions(si).filter(x => x.kind === 'switch') as { kind: 'switch'; to: number }[];
           const want = side.active[0] && side.slotConditions[side.active[0].position]?.revivalblessing ? revive[si] : prefer[si];
           opts.sort((x, y) => (x.to === want ? -1 : 0) - (y.to === want ? -1 : 0) || x.to - y.to);

@@ -112,6 +112,12 @@ export function sideTurnInput(dex: any, b: any, v: SideView, lines: string[], mi
   // みがわりが壊れた（画面に出る）
   const broken: [boolean, boolean] = [lines.some(l => l.startsWith(`|-end|${me}a: `) && l.includes('|Substitute')), lines.some(l => l.startsWith(`|-end|${them}a: `) && l.includes('|Substitute'))];
   if (broken[0] || broken[1]) input.subBroken = broken;
+  // しめつけが解けた（画面に出る。Showdown の記録：|-end|ポケモン|技|[partiallytrapped]。交代で消えたとき（[silent]）は除く）
+  const unbound: [boolean, boolean] = [me, them].map(w => lines.some(l => l.startsWith(`|-end|${w}a: `) && l.includes('[partiallytrapped]') && !l.includes('[silent]'))) as [boolean, boolean];
+  if (unbound[0] || unbound[1]) input.boundEnded = unbound;
+  // こんらんした（画面に出る。|-start|ポケモン|confusion、つかれはててのときは [fatigue] 付き）
+  const confused: [boolean, boolean] = [me, them].map(w => lines.some(l => l.startsWith(`|-start|${w}a: `) && l.includes('|confusion'))) as [boolean, boolean];
+  if (confused[0] || confused[1]) input.confused = confused;
   // 技が外れたか（画面に「当たらなかった」と出る）。技を出した側だけに入れる
   if (ours.kind === 'move') input.ourMissed = lines.some(l => l.startsWith(`|-miss|${me}a`));
   if (opp.kind === 'move') input.oppMissed = lines.some(l => l.startsWith(`|-miss|${them}a`));

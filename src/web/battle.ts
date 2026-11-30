@@ -259,7 +259,14 @@ const ourActive = () => ourSide().active as number;
 const oppActiveIdx = () => view.oppOrder[oppSide().active] as number;
 function choiceLabel(choice: string): string {
   const us = ourSide(); const [kind, num, mega] = choice.split(' ');
-  if (kind === 'move') return `${jn('moves', us.mons[us.active].set.moves[Number(num) - 1])}${mega === 'mega' ? '（メガシンカ）' : ''}`;
+  if (kind === 'move') {
+    // 技が固定されている（げきりん等・ためる技・反動）と、選べる手は「1番目の技」の1つだけになる（Showdown の要求）。名前は固定された技にする
+    const v: any = us.mons[us.active].vol ?? {};
+    if (v.recharge) return '反動で動けない';
+    const locked = v.twoturn?.move ?? v.lockedmove?.move;
+    if (locked) return jn('moves', locked);
+    return `${jn('moves', us.mons[us.active].set.moves[Number(num) - 1])}${mega === 'mega' ? '（メガシンカ）' : ''}`;
+  }
   const order = [us.active, ...[0, 1, 2].filter((x: number) => x !== us.active)];
   return `交代→${jn('species', us.mons[order[Number(num) - 1]].set.species)}`;
 }
@@ -272,6 +279,8 @@ function volText(v?: any) {
   if (v.disable) out.push(`かなしばり（${mv(v.disable.move)}、残り${v.disable.turns}）`);
   if (v.choicelock) out.push(`こだわり（${mv(v.choicelock)}）`);
   if (v.lockedmove) out.push(`${mv(v.lockedmove.move)}で固定`);
+  if (v.twoturn) out.push(`${mv(v.twoturn.move)}をためている`);
+  if (v.recharge) out.push('反動で次は動けない');
   if (v.taunt) out.push(`ちょうはつ（残り${v.taunt}）`);
   if (v.bound) out.push(`${mv(v.bound.move)}でしめつけ（残り${v.bound.turns}）`);
   if (v.substitute) out.push('みがわり');
@@ -390,7 +399,9 @@ function renderBattle() {
     <p><strong>追加効果で下がった能力</strong>（ムーンフォースのとくこう等。あったときだけ）：<br>
       相手 ${Object.entries(BOOST_JA).map(([k, v]) => `<button type="button" class="chip drop" data-side="1" data-k="${k}">${v}↓</button>`).join('')}
       ／ こちら ${Object.entries(BOOST_JA).map(([k, v]) => `<button type="button" class="chip drop" data-side="0" data-k="${k}">${v}↓</button>`).join('')}</p>
+    <p><strong>こんらんした</strong>（画面に「こんらんした」と出たときだけ。げきりん等の後の「つかれはてて」も）：<button type="button" class="chip confused" data-side="1">相手</button><button type="button" class="chip confused" data-side="0">こちら</button></p>
     <p><strong>みがわりが壊れた</strong>（あったときだけ）：<button type="button" class="chip subbroken" data-side="1">相手のみがわり</button><button type="button" class="chip subbroken" data-side="0">こちらのみがわり</button></p>
+    ${ua.vol?.bound || oppSide().mons[oppSide().active]?.vol?.bound ? `<p><strong>しめつけが解けた</strong>（画面に「解放された」と出たときだけ）：${oppSide().mons[oppSide().active]?.vol?.bound ? '<button type="button" class="chip unbound" data-side="1">相手</button>' : ''}${ua.vol?.bound ? '<button type="button" class="chip unbound" data-side="0">こちら</button>' : ''}</p>` : ''}
     <p><strong>相手の持ち物が出た</strong>（あったときだけ）：${(sum?.items ?? []).filter((x: any) => x.name && x.p >= 0.02).slice(0, 6).map((x: any) => `<button type="button" class="chip" data-fill="t-oppitem" data-v="${esc(jn('items', x.name))}">${esc(jn('items', x.name))}</button>`).join('')}
       <br><strong>相手の特性が出た</strong>（あったときだけ）：${(sum?.abilities ?? []).filter((x: any) => x.name && x.p >= 0.02).slice(0, 4).map((x: any) => `<button type="button" class="chip" data-fill="t-oppab" data-v="${esc(jn('abilities', x.name))}">${esc(jn('abilities', x.name))}</button>`).join('')}</p>
     <details><summary>ほかに起きたこと（急所・ほかの持ち物や特性。あったときだけ）</summary>
@@ -617,7 +628,7 @@ function bindTurn(radio: (n: string) => string) {
   document.querySelectorAll<HTMLInputElement>('.t-ourhp').forEach(x => x.addEventListener('input', syncDown));
   selOur.addEventListener('change', syncDown); selOpp.addEventListener('change', syncDown);
   // 追加効果で下がった能力のボタン：押すと入る（もう一度押すと外す）
-  document.querySelectorAll<HTMLButtonElement>('button.chip.drop, button.chip.subbroken').forEach(btn => btn.addEventListener('click', () => btn.classList.toggle('on')));
+  document.querySelectorAll<HTMLButtonElement>('button.chip.drop, button.chip.subbroken, button.chip.unbound, button.chip.confused').forEach(btn => btn.addEventListener('click', () => btn.classList.toggle('on')));
   // 持ち物・特性のボタン：押すと欄に入れる（もう一度押すと外す）
   document.querySelectorAll<HTMLButtonElement>('button.chip[data-fill]').forEach(btn => btn.addEventListener('click', () => {
     const el = document.getElementById(btn.dataset.fill!) as HTMLInputElement;
@@ -791,6 +802,8 @@ async function recordTurn() {
     after: { ourActive, ourHp: ourHps[ourActive], ourStatus, oppActive, oppHpPct, oppStatus, ourHps, oppHps: Object.keys(oppHps).length ? oppHps : undefined },
     ...(ourRev !== undefined ? { ourRevived: ourRev } : {}), ...(oppRev !== undefined ? { oppRevived: oppRev } : {}),
     ...(missed('t-ourmiss', 'row-ourmiss') ? { ourMissed: true } : {}), ...(missed('t-oppmiss', 'row-oppmiss') ? { oppMissed: true } : {}),
+    ...(document.querySelector('button.chip.confused.on') ? { confused: [0, 1].map(si => !!document.querySelector(`button.chip.confused.on[data-side="${si}"]`)) as [boolean, boolean] } : {}),
+    ...(document.querySelector('button.chip.unbound.on') ? { boundEnded: [0, 1].map(si => !!document.querySelector(`button.chip.unbound.on[data-side="${si}"]`)) as [boolean, boolean] } : {}),
     ...(document.querySelector('button.chip.subbroken.on') ? { subBroken: [0, 1].map(si => !!document.querySelector(`button.chip.subbroken.on[data-side="${si}"]`)) as [boolean, boolean] } : {}),
     ...(document.querySelector('button.chip.drop.on') ? { drops: [0, 1].map(si => [...document.querySelectorAll<HTMLButtonElement>(`button.chip.drop.on[data-side="${si}"]`)].map(b => b.dataset.k!)) as [string[], string[]] } : {}),
   };

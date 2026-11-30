@@ -49,6 +49,8 @@ export interface PosVolatiles {
   healblock?: number;         // かいふくふうじ（サイコノイズ等）の残りターン
   perishsong?: number;        // ほろびのうたの残りの数え（0 になったターンの終わりに倒れる）
   flashfire?: boolean;        // もらいびでほのお技が強くなっている
+  twoturn?: { move: string; turns: number };   // ためる技（エレクトロビーム・ソーラービーム等）をためている：次のターンはその技しか出せない
+  recharge?: number;          // はかいこうせん等の反動：次のターンは動けない（残りの数え）
 }
 
 export interface PosSide {

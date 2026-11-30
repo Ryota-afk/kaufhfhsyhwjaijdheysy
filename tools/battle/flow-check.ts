@@ -105,21 +105,21 @@ for (let g = 0; g < GAMES; g++) {
     }
     // 監査（AUDIT=1）：盤面に残すべき状態を、本当の対戦と広く比べる。画面の「今の状態」を直さない使い方（NOVIS）と合わせて使う
     if (process.env.AUDIT) {
-      const PERSIST = ['substitute', 'confusion', 'leechseed', 'taunt', 'encore', 'disable', 'choicelock', 'lockedmove', 'partiallytrapped', 'yawn', 'focusenergy', 'curse', 'stall', 'healblock', 'perishsong', 'flashfire'];
+      const PERSIST = ['substitute', 'confusion', 'leechseed', 'taunt', 'encore', 'disable', 'choicelock', 'lockedmove', 'partiallytrapped', 'yawn', 'focusenergy', 'curse', 'stall', 'healblock', 'perishsong', 'flashfire', 'twoturnmove', 'mustrecharge'];
       // 1ターンで消える状態（ターンの終わりの時点では残らない、または毎ターン作り直す）は数えない
-      const TRANSIENT = new Set(['roost', 'protect', 'flinch', 'mustrecharge', 'endure', 'detect', 'banefulbunker', 'kingsshield', 'spikyshield', 'silktrap', 'burningbulwark', 'obstruct', 'helpinghand', 'magiccoat', 'snatch', 'followme', 'ragepowder', 'destinybond', 'grudge', 'focuspunch', 'beakblast', 'shelltrap', 'quash', 'electrify', 'powder', 'laserfocus', 'dynamax', 'gem', 'stall', 'choicelock', 'twoturnmove', 'lockedmove', 'rage', 'charge', 'attract']);
+      const TRANSIENT = new Set(['roost', 'protect', 'flinch', 'mustrecharge', 'endure', 'detect', 'banefulbunker', 'kingsshield', 'spikyshield', 'silktrap', 'burningbulwark', 'obstruct', 'helpinghand', 'magiccoat', 'snatch', 'followme', 'ragepowder', 'destinybond', 'grudge', 'focuspunch', 'beakblast', 'shelltrap', 'quash', 'electrify', 'powder', 'laserfocus', 'dynamax', 'gem', 'stall', 'choicelock', 'lockedmove', 'rage', 'charge', 'attract']);
       for (const si of [0, 1] as const) {
         const tp = b.sides[si].active[0], ps = an.pos.sides[si], am = ps.mons[ps.active];
         const who = si === 0 ? 'こちら' : '相手';
         if (!tp || tp.fainted || !am) continue;
         // 盤面に残している状態の有無
-        const map: Record<string, string> = { partiallytrapped: 'bound' };
+        const map: Record<string, string> = { partiallytrapped: 'bound', twoturnmove: 'twoturn', mustrecharge: 'recharge' };
         for (const k of PERSIST) {
           const t = !!tp.volatiles[k], a = !!(am.vol as any)?.[map[k] ?? k];
           if (t !== a) note(`状態の有無：${k}`, `${where} ${who} 記録係 ${a} ／ 本当 ${t}`);
         }
         // 盤面に残す仕組みがない状態
-        for (const k of Object.keys(tp.volatiles)) if (!PERSIST.includes(k) && !TRANSIENT.has(k)) note(`盤面に残せない状態：${k}`, `${where} ${who}`);
+        for (const k of Object.keys(tp.volatiles)) if (!PERSIST.includes(k) && !TRANSIENT.has(k) && tp.volatiles.twoturnmove?.move !== k) note(`盤面に残せない状態：${k}`, `${where} ${who}`);
         // 姿（メガシンカ・ばけのかわ等）
         const tForme = tp.species.name, aForme = am.forme ?? (am.mega ? '(メガ)' : '');
         const tIsMega = !!tp.species.isMega, tAlt = !tIsMega && tp.species.id !== toID(am.set.species) && tp.species.baseSpecies === dex.species.get(am.set.species).baseSpecies;

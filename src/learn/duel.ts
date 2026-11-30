@@ -50,7 +50,7 @@ export function playDuel(env: DuelEnv, d: DuelSpec): DuelResult {
       for (const [k, x] of ranked.entries()) {
         const want = ans[s].describe(x.choice);
         const hit = legal.find(y => same(y, want));
-        if (hit) { if (k > 0) errors.push(`側${s + 1}：いちばんの手は選べず、${k + 1}番目の手を打った（探索の上位 ${ranked.slice(0, k).map(x => x.choice).join('、')}、選べる手 ${legal.map(x => JSON.stringify(x)).join('')}、本当の場 ${b.sides[s].active[0].species.name}、記録係の場 ${ans[s].pos.sides[0].mons[ans[s].pos.sides[0].active].set.species}）`); return hit; }
+        if (hit) { if (k > 0) errors.push(`側${s + 1}：いちばんの手は選べず、${k + 1}番目の手を打った（探索の上位 ${ranked.slice(0, k).map(x => x.choice).join('、')}、選べる手 ${legal.map(x => JSON.stringify(x)).join('')}、本当の場 ${b.sides[s].active[0].species.name}（状態 ${Object.keys(b.sides[s].active[0].volatiles).join('・') || 'なし'}、持ち物 ${b.sides[s].active[0].item || 'なし'}、選べない技 ${b.sides[s].active[0].moveSlots.filter((m: any) => m.disabled).map((m: any) => m.id).join('・') || 'なし'}、PP ${b.sides[s].active[0].moveSlots.map((m: any) => m.pp).join('・')}）、記録係の場 ${ans[s].pos.sides[0].mons[ans[s].pos.sides[0].active].set.species}（状態 ${JSON.stringify(ans[s].pos.sides[0].mons[ans[s].pos.sides[0].active].vol ?? {})}、持ち物 ${ans[s].pos.sides[0].mons[ans[s].pos.sides[0].active].heldItem ?? ans[s].pos.sides[0].mons[ans[s].pos.sides[0].active].set.item}${ans[s].pos.sides[0].mons[ans[s].pos.sides[0].active].itemGone ? '（なくなった）' : ''}、最後の技 ${ans[s].pos.sides[0].mons[ans[s].pos.sides[0].active].lastMove ?? 'なし'}、PP ${(ans[s].pos.sides[0].mons[ans[s].pos.sides[0].active].pp ?? []).join('・')}））`); return hit; }
       }
       throw new Error('探索のどの手も選べない');
     } catch (e: any) {
