@@ -159,6 +159,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       for (const m of pos.sides[1].mons) m.hp = maxhpOf(m.set);
       const r = new Runner(pos, 1, true);
       this.pos = r.toPosition();
+      this.trackWeather(this.pos, r.battle.log, this.oppOrder, false, false);
     }
 
     /** pos の相手側を、今の推定（いちばんありそうな型）と見えている HP% で作り直す。order は相手の6匹の番号。 */
@@ -243,6 +244,9 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       const oppSp = dex.species.get(this.setup.oppSpecies[oppActiveIdx]);
       // メタモン（へんしん）は、こちらの技を使うので、技・順番・ダメージの手がかりにしない
       const transformer = oppSp.baseSpecies === 'Ditto';
+      // こちらのメタモン（かわりもので場に出るとへんしんする）は、能力が相手の写しになり、盤面の形では表せないので、順番・ダメージの手がかりにしない
+      // （前は元のメタモンの能力で計算して、本当の型を消していた）
+      const ourTransformer = dex.species.get(start.sides[0].mons[start.sides[0].active].set.species).baseSpecies === 'Ditto';
       // へんげんじざい・リベロでタイプが変わる（盤面の形がタイプの変化を持たない）ので、ダメージの手がかりにしない
       const typeShifter = Object.values(oppSp.abilities).some((a: any) => ['protean', 'libero'].includes(toID(a)));
       if (oppMove && !transformer && toID(oppMove) !== 'struggle') os.revealMove(oppMove);
@@ -299,7 +303,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       if (t.ours.kind === 'move' && t.opp.kind === 'move' && t.first) {
         const ourMove = startPos.sides[0].mons[startPos.sides[0].active].set.moves[t.ours.slot];
         // こちらのアンコールが先に当たると、相手の技が差し替わるので、順番の手がかりにしない
-        if (ourMove && !transformer && !itemFrozen && !(toID(ourMove) === 'encore' && t.first === 'us')) os.add(calc.clueOrder(clueStart, 0, this.setup.oppSpecies[oppActiveIdx], ourMove, t.opp.move, t.first === 'them'));
+        if (ourMove && !transformer && !ourTransformer && !itemFrozen && !(toID(ourMove) === 'encore' && t.first === 'us')) os.add(calc.clueOrder(clueStart, 0, this.setup.oppSpecies[oppActiveIdx], ourMove, t.opp.move, t.first === 'them'));
       }
       // 再現：相手の型をもう一度「いちばんありそうな型」にして、何通りか打ち直す
       const replayPos: Position = { ...start, sides: [start.sides[0], this.oppSide(order, start, i => this.mapSet(i, i === oppActiveIdx ? oppMove : undefined))] };
@@ -489,6 +493,8 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         }
       });
       if (t.ours.kind === 'move' && t.after.ourActive === start.sides[0].active) selfBoost(0, start.sides[0].mons[start.sides[0].active].set.moves[t.ours.slot], t.after.ourHp > 0);
+      // ターンの終わりの数え（天気の残りが減る）は、決着したターンにはない。作り直しの記録の |upkeep で見る
+      this.trackWeather(pos, best.log, order, best.log.includes('|upkeep'));
       if (t.visible) this.applyVisible(pos, t.visible);
       this.pos = pos;
       // ダメージの手がかり（相手の%）：相手がそのターンに自分のHPを動かすことがない、と言えるときだけ
@@ -507,7 +513,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         const oppStartMon = start.sides[1].mons[start.sides[1].active];
         // みがわりがあるとき、ばけのかわ・アイスフェイスがはがれていないときは、HPの減り方が技のダメージにならない
         const shielded = !!oppStartMon.vol?.substitute || (['Mimikyu', 'Eiscue'].includes(dex.species.get(this.setup.oppSpecies[oppActiveIdx]).baseSpecies) && !oppStartMon.forme);
-        if (quiet && !shielded && !transformer && !typeShifter && !itemFrozen && mv.category !== 'Status' && !mv.multihit && t.after.oppHpPct < before) {
+        if (quiet && !shielded && !transformer && !ourTransformer && !typeShifter && !itemFrozen && mv.category !== 'Status' && !mv.multihit && t.after.oppHpPct < before) {
           os.add(calc.clueDamageToOpp(clueStart, 0, this.setup.oppSpecies[oppActiveIdx], mv.name, before, t.after.oppHpPct, t.critOnOpp));
         }
       }
@@ -524,7 +530,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         const quietUs = !oppMega && !ourMega && !start.field?.weather && !start.field?.terrain && !us0.status && !t.after.ourStatus &&
           !us0.vol?.leechseed && !us0.vol?.substitute && !HP_ITEMS.includes(ourItem) &&
           !(ourMv && (selfHpMove(ourMv.id) || ourMv.flags?.contact)) && !t.oppItem;
-        if (quietUs && !transformer && !typeShifter && !itemFrozen && om.category !== 'Status' && !om.multihit && ourAfter < ourBefore) {
+        if (quietUs && !transformer && !ourTransformer && !typeShifter && !itemFrozen && om.category !== 'Status' && !om.multihit && ourAfter < ourBefore) {
           os.add(calc.clueDamageFromOpp(clueStart, 0, this.setup.oppSpecies[oppActiveIdx], om.name, ourBefore, ourAfter, t.critOnUs));
         }
       }
@@ -532,6 +538,52 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       return { notes: this.notes, score: best.score };
     }
     knockedPending: number | null = null;
+    /**
+     * 今の天気と、降らせたポケモン（相手の6匹の番号、'us' はこちら、null は分からない）、降ってから過ぎたターンの終わりの数（used）。
+     * 天気は5ターン、降らせたポケモンが「いわ」系の持ち物（しめったいわ等）なら8ターン（Showdown の各天気の durationCallback）。
+     * 5ターンを過ぎても続けば持っている、ちょうど5ターンで終われば持っていない、という手がかりにする（2026-11-30）。
+     */
+    weatherInfo: { id: string; setter: number | 'us' | null; used: number; told?: boolean } | null = null;
+    static ROCK: Record<string, string> = { raindance: 'damprock', sunnyday: 'heatrock', sandstorm: 'smoothrock', snowscape: 'icyrock' };
+    /** 天気の長さ（降らせたポケモンの持ち物から）。setItem は相手の型の持ち物（探索で引いた型など）。 */
+    weatherTotal(id: string, setter: number | 'us' | null, setItem?: string): number | null {
+      const rock = (this.constructor as any).ROCK[id];
+      if (!rock || setter === null) return null;
+      if (setter === 'us') return null;   // こちらが降らせた天気は、作り直しの残りターンがそのまま正しい
+      // 長さは降らせた時点の持ち物で決まる（後ではたきおとされても変わらない）ので、型の持ち物で見る
+      const item = setItem ?? toID(this.mapSet(setter).item);
+      return toID(item) === rock ? 8 : 5;
+    }
+    /** 作り直しの記録の行から、新しく降り始めた天気と降らせたポケモンを覚える。residual：このターンの終わりの数えがあったか。 */
+    private trackWeather(pos: Position, fullLog: string[], order: number[], residual: boolean, built = true) {
+      // 作り直しの対戦は、組み立てるときに先頭のポケモンを出す（すなおこし等の行が出る）。そのターンの行は、組み立ての後（最初の |turn| の後）だけ
+      const first = built ? fullLog.findIndex(l => l.startsWith('|turn|')) : -1;
+      const log = fullLog.slice(first + 1);
+      const w = pos.field?.weather?.id ?? '';
+      const info = this.weatherInfo;
+      // 降り始めの行（|-weather|天気 で [upkeep] でないもの）
+      let startIdx = -1;
+      log.forEach((l, k) => { if (l.startsWith('|-weather|') && !l.includes('[upkeep]') && !l.startsWith('|-weather|none')) startIdx = k; });
+      // 降り始めの行があれば新しい天気（同じ天気が続いている間は降らせ直せないので、同じ天気でも一度止んでから降り直したもの）
+      if (w && startIdx >= 0) {
+        const l = log[startIdx];
+        let who = /\[of\] (p[12])a: ([^|]*)/.exec(l);
+        if (!who) { for (let k = startIdx - 1; k >= 0; k--) { const m = /^\|move\|(p[12])a: ([^|]*)\|/.exec(log[k]); if (m) { who = m; break; } } }
+        let setter: number | 'us' | null = null;
+        if (who?.[1] === 'p1') setter = 'us';
+        else if (who) { const base = dex.species.get(who[2]).baseSpecies; const i = this.setup.oppSpecies.findIndex(n => dex.species.get(n).baseSpecies === base); if (i >= 0) setter = i; }
+        // 作り直しで使った型の持ち物から、降った長さを決め、残りターンから過ぎた数を出す
+        const rock = (this.constructor as any).ROCK[w];
+        let total = 5;
+        if (setter === 'us') { const k = this.setup.ours.findIndex(o => dex.species.get(o.species).baseSpecies === dex.species.get(who![2]).baseSpecies); const m = pos.sides[0].mons[k]; if (m && !m.itemGone && toID(m.heldItem ?? m.set.item) === rock) total = 8; }
+        else if (typeof setter === 'number') { const m = pos.sides[1].mons[order.indexOf(setter)]; if (m && !m.itemGone && toID(m.heldItem ?? m.set.item) === rock) total = 8; }
+        this.weatherInfo = { id: w, setter, used: Math.max(0, total - (pos.field!.weather!.turns ?? total)) };
+        return;
+      }
+      if (info && residual) info.used++;
+      // 作り直しでは止んだ（その型の長さで終わった）が、本当はまだ続いているかもしれないので、「今の状態」を見るまで覚えておく
+      if (info && w && info.id !== w) this.weatherInfo = null;
+    }
     revealedItem: (string | undefined)[] = [];   // 画面で見えた相手の持ち物（ポケモンごと）
 
     /**
@@ -721,6 +773,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
           if (r.oppItem) this.revealItem(r.oppTo, r.oppItem);
         }
         this.oppOrder = order;
+        this.trackWeather(p, run.battle.log, order, false);
         this.pos = p;
         return pred;
       } finally {
@@ -734,7 +787,25 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       const f: any = pos.field ?? (pos.field = {});
       // 残りターンを入れたときはその値、入れていなければ今の値（なければ5）
       const ft = v.fieldTurns ?? {};
-      if (v.weather !== undefined) f.weather = v.weather ? { id: v.weather, turns: ft.weather || (f.weather?.id === v.weather ? f.weather.turns : 5) } : undefined;
+      if (v.weather !== undefined) {
+        const info = this.weatherInfo;
+        if (info && info.id === v.weather && typeof info.setter === 'number') {
+          // 5ターンを過ぎても続いている：降らせた相手は「いわ」系の持ち物を持っている（1回だけ手がかりにする）
+          const rock = (this.constructor as any).ROCK[info.id];
+          if (rock && info.used >= 5 && !info.told) { const it = rock; this.sets[info.setter].add({ label: `天気が5ターンを過ぎても続いた（${it}）`, like: c => toID(c.item) === it ? 1 : 0 }); info.told = true; }
+        }
+        if (info && v.weather !== info.id) {
+          // ちょうど5ターンで止んだ：降らせた相手は「いわ」系の持ち物を持っていない
+          const rock = (this.constructor as any).ROCK[info.id];
+          if (rock && !v.weather && info.used === 5 && typeof info.setter === 'number' && !info.told) this.sets[info.setter].add({ label: `天気が5ターンで止んだ（${rock}ではない）`, like: c => toID(c.item) === rock ? 0 : 1 });
+          this.weatherInfo = null;
+        }
+        // 残りターン：入れたときはその値。降らせた相手が分かっていれば「その持ち物の長さ − 過ぎた数」、そうでなければ今の値（なければ5）
+        const cur = this.weatherInfo && this.weatherInfo.id === v.weather ? this.weatherInfo : null;
+        const total = cur ? this.weatherTotal(cur.id, cur.setter) : null;
+        const est = total !== null && cur ? Math.max(1, total - cur.used) : (f.weather?.id === v.weather ? f.weather.turns : 5);
+        f.weather = v.weather ? { id: v.weather, turns: ft.weather || est } : undefined;
+      }
       if (v.terrain !== undefined) f.terrain = v.terrain ? { id: v.terrain, turns: ft.terrain || (f.terrain?.id === v.terrain ? f.terrain.turns : 5) } : undefined;
       if (v.trickroom !== undefined) f.trickroom = v.trickroom ? (ft.trickroom || f.trickroom || 5) : undefined;
       if (v.ourItem !== undefined) {
@@ -834,7 +905,18 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
           if (s && m?.mega && !dex.items.get(s.item).megaStone) s = null;
           return s ? { species: this.setup.oppSpecies[i], item: toID(s.item), ability: toID(s.ability), nature: s.nature, evs: s.evs, moves: s.moves.map(toID) } : this.mapSet(i);
         });
-        out.push({ ...this.pos, sides: [this.pos.sides[0], side] });
+        // 天気の残りターンを、引いた型の持ち物に合わせる（降らせた相手が「いわ」系を持つ型なら8ターン、そうでなければ5ターンから過ぎた数を引く）
+        let field = this.pos.field;
+        const wi = this.weatherInfo;
+        if (wi && typeof wi.setter === 'number' && field?.weather?.id === wi.id) {
+          const k = order.indexOf(wi.setter);
+          const m = k >= 0 ? side.mons[k] : null;
+          if (m) {
+            const total = this.weatherTotal(wi.id, wi.setter, toID(m.set.item));
+            if (total !== null) field = { ...field, weather: { id: wi.id, turns: Math.max(1, total - wi.used) } };
+          }
+        }
+        out.push({ ...this.pos, field, sides: [this.pos.sides[0], side] });
       }
       return out;
     }

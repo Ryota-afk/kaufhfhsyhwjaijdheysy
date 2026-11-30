@@ -51,7 +51,7 @@ for (let g = 0; g < GAMES; g++) {
         const ts = T[1 - s].mons[i];
         const post = ans[s].sets[i].posterior();
         const ci = ans[s].sets[i].cands.findIndex((c: any) => !c.generic && toID(c.item) === toID(ts.item) && toID(c.nature) === toID(ts.nature) && JSON.stringify(c.evs) === JSON.stringify(ts.evs) && c.moves.every((m: string) => ts.moves.map(toID).includes(toID(m))));
-        if (!post || ci < 0 || post[ci] <= 0) { lost[s]++; if (lost[s] <= 3) { const c = ci >= 0 ? ans[s].sets[i].cands[ci] : null; console.log(`試合${g} ターン${t} 側${s + 1}：${ts.species} の本当の型が消えた（${k}）：` + (c ? ans[s].sets[i].clues.map((cl: any) => `${cl.label}=${cl.like(c).toFixed(3)}`).join(' / ') : '候補にない')); } }
+        if (!post || ci < 0 || post[ci] <= 0) { lost[s]++; if (lost[s] <= Number(process.env.SHOW ?? 3)) { const c = ci >= 0 ? ans[s].sets[i].cands[ci] : null; console.log(`試合${g} ターン${t} 側${s + 1}：${ts.species} の本当の型が消えた（${k}）：` + (c ? ans[s].sets[i].clues.map((cl: any) => `${cl.label}=${cl.like(c).toFixed(3)}`).join(' / ') : '候補にない')); } }
       }
     }
   }
