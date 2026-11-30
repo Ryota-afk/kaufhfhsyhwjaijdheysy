@@ -103,6 +103,60 @@ for (let g = 0; g < GAMES; g++) {
         if (!tp.fainted && !!tp.volatiles.substitute !== !!am.vol?.substitute) note('みがわり', `${where} ${si === 0 ? 'こちら' : '相手'} 記録係 ${am.vol?.substitute ?? 'なし'} ／ 本当 ${tp.volatiles.substitute?.hp ?? 'なし'}`);
       }
     }
+    // 監査（AUDIT=1）：盤面に残すべき状態を、本当の対戦と広く比べる。画面の「今の状態」を直さない使い方（NOVIS）と合わせて使う
+    if (process.env.AUDIT) {
+      const PERSIST = ['substitute', 'confusion', 'leechseed', 'taunt', 'encore', 'disable', 'choicelock', 'lockedmove', 'partiallytrapped', 'yawn', 'focusenergy', 'curse', 'stall', 'healblock', 'perishsong', 'flashfire'];
+      // 1ターンで消える状態（ターンの終わりの時点では残らない、または毎ターン作り直す）は数えない
+      const TRANSIENT = new Set(['roost', 'protect', 'flinch', 'mustrecharge', 'endure', 'detect', 'banefulbunker', 'kingsshield', 'spikyshield', 'silktrap', 'burningbulwark', 'obstruct', 'helpinghand', 'magiccoat', 'snatch', 'followme', 'ragepowder', 'destinybond', 'grudge', 'focuspunch', 'beakblast', 'shelltrap', 'quash', 'electrify', 'powder', 'laserfocus', 'dynamax', 'gem', 'stall', 'choicelock', 'twoturnmove', 'lockedmove', 'rage', 'charge', 'attract']);
+      for (const si of [0, 1] as const) {
+        const tp = b.sides[si].active[0], ps = an.pos.sides[si], am = ps.mons[ps.active];
+        const who = si === 0 ? 'こちら' : '相手';
+        if (!tp || tp.fainted || !am) continue;
+        // 盤面に残している状態の有無
+        const map: Record<string, string> = { partiallytrapped: 'bound' };
+        for (const k of PERSIST) {
+          const t = !!tp.volatiles[k], a = !!(am.vol as any)?.[map[k] ?? k];
+          if (t !== a) note(`状態の有無：${k}`, `${where} ${who} 記録係 ${a} ／ 本当 ${t}`);
+        }
+        // 盤面に残す仕組みがない状態
+        for (const k of Object.keys(tp.volatiles)) if (!PERSIST.includes(k) && !TRANSIENT.has(k)) note(`盤面に残せない状態：${k}`, `${where} ${who}`);
+        // 姿（メガシンカ・ばけのかわ等）
+        const tForme = tp.species.name, aForme = am.forme ?? (am.mega ? '(メガ)' : '');
+        const tIsMega = !!tp.species.isMega, tAlt = !tIsMega && tp.species.id !== toID(am.set.species) && tp.species.baseSpecies === dex.species.get(am.set.species).baseSpecies;
+        if (tIsMega !== !!am.mega) note('姿：メガシンカ', `${where} ${who} 記録係 ${!!am.mega} ／ 本当 ${tForme}`);
+        if (tAlt && am.forme !== tForme) note('姿：メガ以外', `${where} ${who} 記録係 ${aForme} ／ 本当 ${tForme}`);
+        // ねむり・もうどくの数え（場のポケモン）
+        if (tp.status === 'slp' && am.status === 'slp' && am.statusTime !== tp.statusState.time) note('ねむりの数え', `${where} ${who} 記録係 ${am.statusTime} ／ 本当 ${tp.statusState.time}`);
+        if (tp.status === 'tox' && am.status === 'tox' && (am.statusTime ?? 0) !== tp.statusState.stage) note('もうどくの数え', `${where} ${who} 記録係 ${am.statusTime} ／ 本当 ${tp.statusState.stage}`);
+        // 壁・おいかぜの残りターン（両方にあるとき）
+        for (const k of ['reflect', 'lightscreen', 'auroraveil', 'tailwind']) {
+          const t = b.sides[si].sideConditions[k]?.duration, a = (ps.cond as any)?.[k];
+          if (t && a && t !== a) note(`残りターン：${k}`, `${where} ${who} 記録係 ${a} ／ 本当 ${t}`);
+        }
+        // 盤面に残す仕組みがない場の状態（しんぴのまもり等）・その場所の状態（ねがいごと等）
+        for (const k of Object.keys(b.sides[si].sideConditions)) if (!['stealthrock', 'spikes', 'toxicspikes', 'stickyweb', 'reflect', 'lightscreen', 'auroraveil', 'tailwind'].includes(k)) note(`盤面に残せない場の状態：${k}`, `${where} ${who}`);
+        for (const k of Object.keys(b.sides[si].slotConditions?.[0] ?? {})) if (k !== 'wish') note(`盤面に残せない場所の状態：${k}`, `${where} ${who}`);
+        if (!!b.sides[si].slotConditions?.[0]?.wish !== !!(ps.cond as any)?.wish) note('ねがいごと', `${where} ${who} 記録係 ${(ps.cond as any)?.wish} ／ 本当 ${b.sides[si].slotConditions?.[0]?.wish?.hp}`);
+      }
+      // 天気・フィールド・トリックルームの残り（同じものがあるとき）、残す仕組みがないもの
+      if (b.field.weather && b.field.weather === an.pos.field?.weather?.id && b.field.weatherState.duration !== an.pos.field!.weather!.turns) note('残りターン：天気', `${where} 記録係 ${an.pos.field!.weather!.turns} ／ 本当 ${b.field.weatherState.duration}`);
+      if (b.field.terrain && b.field.terrain === an.pos.field?.terrain?.id && b.field.terrainState.duration !== an.pos.field!.terrain!.turns) note('残りターン：フィールド', `${where} 記録係 ${an.pos.field!.terrain!.turns} ／ 本当 ${b.field.terrainState.duration}`);
+      for (const k of Object.keys(b.field.pseudoWeather)) if (k !== 'trickroom') note(`盤面に残せない全体の状態：${k}`, where);
+      // こちらの控えも含めた状態異常と持ち物
+      ours.forEach((o, k) => {
+        const tp = b.sides[0].pokemon.find((p: any) => p.baseSpecies.baseSpecies === base(o.species)), am = an.pos.sides[0].mons[k];
+        if (!tp || tp.fainted) return;
+        if ((tp.status || '') !== (am.status || '')) note('こちらの状態異常（控えも）', `${where} ${o.species} 記録係 ${am.status} ／ 本当 ${tp.status}`);
+        const tItem = tp.item || '', aItem = am.itemGone ? '' : (am.heldItem ?? toID(am.set.item));
+        if (tItem !== aItem) note('こちらの持ち物', `${where} ${o.species} 記録係 ${aItem} ／ 本当 ${tItem}`);
+      });
+      // 相手の見えたポケモンの状態異常と、持ち物がなくなったか
+      for (const p of b.sides[1].pokemon) {
+        const i = oppIdxOf(p); if (i < 0 || !an.opp[i].seen || p.fainted) continue;
+        if ((p.status || '') !== (an.opp[i].status || '')) note('相手の状態異常（見えたポケモン）', `${where} ${oppSpecies[i]} 記録係 ${an.opp[i].status} ／ 本当 ${p.status}`);
+        if (!p.item !== !!an.itemGone[i] && (an.itemGone[i] || p.itemKnockedOff || p.lastItem)) note('相手の持ち物がなくなったか', `${where} ${oppSpecies[i]} 記録係 ${!!an.itemGone[i]} ／ 本当 ${!p.item}`);
+      }
+    }
     const oa = an.oppOrder[an.pos.sides[1].active], toa = oppIdxOf(b.sides[1].active[0]);
     if (oa !== toa) note('相手の場のポケモン', `${where} 記録係 ${oppSpecies[oa]} ／ 本当 ${oppSpecies[toa]}`);
     for (const p of b.sides[1].pokemon) {
@@ -146,7 +200,7 @@ for (let g = 0; g < GAMES; g++) {
     const input = sideTurnInput(dex, b, view, lines, a0, a1, foeBefore);
     // 画面で「今の状態」を直さない使い方：見えている状態の本当の値は渡さない。こちらの行動は画面と同じ形（mega の印つき）にする
     if (process.env.NOVIS) { delete input.visible; if (input.ours.kind === 'move') input.ours = { ...input.ours, mega: !!input.ours.mega }; }
-    if (process.env.DUMP === `${g}:${t}`) { console.log(lines.filter(l => /switch|drag|faint|move|damage|-heal|boost|unboost|clearboost|-ability/.test(l)).join('\n')); console.log('入力', JSON.stringify({ ours: input.ours, opp: input.opp, after: input.after })); }
+    if (process.env.DUMP === `${g}:${t}`) { console.log(lines.filter(l => process.env.DUMPALL ? !/^\|(t:|split|upkeep|)$/.test(l) && !/^\|(t:|split)\|/.test(l) : /switch|drag|faint|move|damage|-heal|boost|unboost|clearboost|-ability/.test(l)).join('\n')); console.log('入力', JSON.stringify({ ours: input.ours, opp: input.opp, after: input.after })); }
     // 結果の予想（画面が先に入れる値）：こちらの HP が「前のまま」と予想して、本当は変わった欄を数える
     if (process.env.PRED) {
       const before = an.pos.sides[0].mons.map(m => m.hp);
@@ -156,8 +210,10 @@ for (let g = 0; g < GAMES; g++) {
       else { predTurns++; const miss = [0, 1, 2].filter(k => (pr.ourHps[k] === before[k]) !== (th[k] === before[k])); if (miss.length) { predMiss++; if (predSamples.length < 12) predSamples.push(`試合${g} ターン${t} ${JSON.stringify(input.ours)} ${JSON.stringify(input.opp)} 前 ${JSON.stringify(before)} 予想 ${JSON.stringify(pr.ourHps)} 本当 ${JSON.stringify(th)}`); } }
     }
     if (process.env.DUMP === `${g}:${t}` && process.env.DUMPNAME) console.log((b.log as string[]).filter(l => l.includes(process.env.DUMPNAME!)).slice(-8).join('\n'));
+    if (process.env.DUMP === `${g}:${t}`) console.log('持ち物', JSON.stringify(an.pos.sides.map(sd => sd.mons.map(m => [m.set.species, m.set.item, m.heldItem, m.itemGone]))), JSON.stringify(an.itemChanged), JSON.stringify(an.itemGone));
     if (process.env.DUMP === `${g}:${t}`) console.log('前の相手', JSON.stringify(an.oppOrder), JSON.stringify(an.pos.sides[1].mons.map(m => [m.set.species, m.hp])), JSON.stringify(an.opp.map((o: any) => [o.seen, o.hpPct, o.fainted])));
     an.record(input);
+    if (process.env.DUMP === `${g}:${t}`) console.log('型', JSON.stringify(an.summary(an.oppOrder[an.pos.sides[1].active])), JSON.stringify(an.pos.sides[1].mons[an.pos.sides[1].active].vol), JSON.stringify(an.pos.sides[1].mons[an.pos.sides[1].active].boosts));
     if (process.env.DUMP === `${g}:${t}`) console.log('後の相手', JSON.stringify(an.oppOrder), JSON.stringify(an.pos.sides[1].mons.map(m => [m.set.species, m.hp])), JSON.stringify(an.opp.map((o: any) => [o.seen, o.hpPct, o.fainted])), an.notes.slice(-2));
     steps++;
     compare(`試合${g} ターン${t}`);

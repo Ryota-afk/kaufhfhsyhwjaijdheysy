@@ -104,6 +104,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
      * 相手のポケモン i の持ち物が見えた。同じ持ち物は1チーム1つまで（Item Clause）なので、ほかの相手のポケモンはその持ち物を持てない。
      */
     revealItem(i: number, item: string) {
+      this.revealedItem[i] = toID(item);
       this.sets[i].add(clueItem(item));
       this.sets.forEach((s, j) => { if (j !== i) s.add(clueNotItem(item)); });
     }
@@ -168,10 +169,25 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         const hp = o.fainted ? 0 : Math.max(1, Math.round(maxhpOf(set) * o.hpPct / 100));
         const m: PosMon = { set, hp, status: o.fainted ? '' : o.status };
         if (this.itemGone[i]) m.itemGone = true;
+        // トリック等で持ち物が入れ替わったポケモンは、再現で決まった持ち物（こちらから渡ったもの等）を引き継ぐ。
+        // 前は毎ターン型の持ち物に戻していたので、2回目のトリックや、渡したこだわりの固定がずれた
+        if (prev && this.itemChanged[i]) {
+          if (prev.itemGone) m.itemGone = true;
+          else { const it = prev.heldItem ?? toID(prev.set.item); if (it !== toID(set.item)) m.heldItem = it; }
+        }
         if (prev) {
           if (prev.boosts) m.boosts = prev.boosts; if (prev.vol) m.vol = prev.vol; if (prev.mega) m.mega = true; if (prev.forme) m.forme = prev.forme; if (prev.statusTime !== undefined) m.statusTime = prev.statusTime;
           // 最後に出した技・場に出てからの技の回数とターン数（アンコール・かなしばり・ねこだまし等に使う）
           if (prev.lastMove) m.lastMove = prev.lastMove; if (prev.moveActions !== undefined) m.moveActions = prev.moveActions; if (prev.activeTurns !== undefined) m.activeTurns = prev.activeTurns;
+        }
+        // こだわりの固定は、型の持ち物に合わせる：こだわり系なら最後に出した技に固定、そうでなければ固定なし
+        // （再現に使った型と、探索で抜き出した型で持ち物が違うことがあるため。前は再現の型の固定をそのまま使っていた）
+        // 持ち物が入れ替わったポケモンは、受け取った後に技を出したかで決まるので、再現の固定をそのまま使う
+        if (prev && i === this.oppOrder[old.active] && !this.itemChanged[i]) {
+          const choice = !m.itemGone && ['choiceband', 'choicespecs', 'choicescarf'].includes(toID(set.item));
+          const vol: any = { ...(m.vol ?? {}) };
+          if (choice && m.lastMove) vol.choicelock = toID(m.lastMove); else delete vol.choicelock;
+          if (Object.keys(vol).length) m.vol = vol; else delete m.vol;
         }
         return m;
       });
@@ -203,11 +219,12 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         const oppDamagingFoe = t.ours.kind === 'move' && dex.moves.get(us0.set.moves[t.ours.slot] ?? '').category !== 'Status';
         const ourUnclear = ourTried && ourDamagingFoe && t.first !== 'us';
         const oppUnclear = oppTried && oppDamagingFoe && t.first !== 'them';
-        const decide = (stay: boolean, broken: boolean | undefined, had: boolean, tried: boolean, made: boolean, unclear: boolean): boolean | null =>
-          !stay ? null : broken ? false : had ? true : !tried ? false : unclear ? null : made;
+        // 壊れた後に張り直した：張る側が後に動き（相手の攻撃で壊れてから張った）、HP が 1/4 減った
+        const decide = (stay: boolean, broken: boolean | undefined, had: boolean, tried: boolean, made: boolean, unclear: boolean, movedSecond: boolean): boolean | null =>
+          !stay ? null : broken ? (tried && made && movedSecond ? true : false) : had ? true : !tried ? false : unclear ? null : made;
         return [
-          decide(ourStay, t.subBroken?.[0], !!us0.vol?.substitute, ourTried, ourMade, ourUnclear),
-          decide(oppStay, t.subBroken?.[1], !!th0.vol?.substitute, oppTried, oppMade, oppUnclear),
+          decide(ourStay, t.subBroken?.[0], !!us0.vol?.substitute, ourTried, ourMade, ourUnclear, t.first === 'them'),
+          decide(oppStay, t.subBroken?.[1], !!th0.vol?.substitute, oppTried, oppMade, oppUnclear, t.first === 'us'),
         ];
       })();
       const subOf = (p: Position, si: 0 | 1) => !!p.sides[si].mons[p.sides[si].active]?.vol?.substitute;
@@ -234,10 +251,22 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       const itemFrozen = this.itemChanged[oppActiveIdx] || swapNow;
       if (swapNow) this.itemChanged[oppActiveIdx] = true;
       if (t.oppItem && !this.itemChanged[t.after.oppActive] && !(t.after.oppActive === oppActiveIdx && itemFrozen)) this.revealItem(t.after.oppActive, t.oppItem);
-      // 使い切りの持ち物の発動が見えたら、そのポケモンの持ち物はなくなった
-      if (t.oppItem) {
+      // 使い切りの持ち物の発動が見えたら、そのポケモンの持ち物はなくなった（トリック等で受け取った持ち物が表示されたときは除く）
+      if (t.oppItem && !this.itemChanged[t.after.oppActive] && !(t.after.oppActive === oppActiveIdx && itemFrozen)) {
         const it = dex.items.get(t.oppItem);
-        if (it.isBerry || ['focussash', 'airballoon', 'whiteherb', 'mentalherb', 'powerherb', 'redcard', 'ejectbutton', 'ejectpack', 'weaknesspolicy', 'boosterenergy', 'roomservice', 'throatspray', 'adrenalineorb', 'blunderpolicy', 'mirrorherb', 'cellbattery', 'absorbbulb', 'snowball', 'luminousmoss'].includes(it.id)) this.itemGone[t.after.oppActive] = true;
+        // ふうせんは出てきたときに表示されるだけで、割れるまでは持っている（割れたかは下の再現で決める）
+        if (it.isBerry || ['focussash', 'whiteherb', 'mentalherb', 'powerherb', 'redcard', 'ejectbutton', 'ejectpack', 'weaknesspolicy', 'boosterenergy', 'roomservice', 'throatspray', 'adrenalineorb', 'blunderpolicy', 'mirrorherb', 'cellbattery', 'absorbbulb', 'snowball', 'luminousmoss'].includes(it.id)) this.itemGone[t.after.oppActive] = true;
+      }
+      // なげつけるを出した（外れても投げた持ち物はなくなる。Showdown の fling は技を出した時点で持ち物を使う）
+      if (oppMove && toID(oppMove) === 'fling' && t.after.oppActive === oppActiveIdx) this.itemGone[oppActiveIdx] = true;
+      // 交代せずに前のターンと違う技を出したら、こだわり系の持ち物ではない（持ち物が変わった・なくなったときは使わない）
+      const oppStart = start.sides[1].mons[start.sides[1].active];
+      const prevMove = oppStart.lastMove;
+      const NOT_LOCK = ['struggle', 'sleeptalk'];
+      if (oppMove && prevMove && !itemFrozen && !this.itemGone[oppActiveIdx] && !oppStart.itemGone && !transformer &&
+          toID(oppMove) !== toID(prevMove) && !NOT_LOCK.includes(toID(oppMove)) && !NOT_LOCK.includes(toID(prevMove))) {
+        const CHOICE = ['choiceband', 'choicespecs', 'choicescarf'];
+        os.add({ label: '違う技を続けて出した（こだわり系ではない）', like: c => CHOICE.includes(toID(c.item)) ? 0 : 1 });
       }
       const possibleAb = this.possibleAbilities(t.after.oppActive);
       // その種族（とメガシンカ）が持てない特性が見えたときは、トレース等で写したものなので、手がかりにしない
@@ -276,7 +305,15 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         if (t.opp.kind === 'none') return null;
         if (t.opp.kind === 'switch') return { kind: 'switch', to: order.indexOf(t.opp.to) };
         const set = replayPos.sides[1].mons[replayPos.sides[1].active].set;
-        const k = set.moves.findIndex(m => toID(m) === toID((t.opp as any).move));
+        let k = set.moves.findIndex(m => toID(m) === toID((t.opp as any).move));
+        // こちらのアンコールが先に当たったとき、画面に出た相手の技は「アンコールされた技」で、相手が選んだ技ではない。
+        // その技が優先度の高い技（まもる等）なら、選んだのは別の技（そうでないと、アンコールより先に動く）。
+        // 優先度0以下の別の技を選んだことにする（Showdown がアンコールされた技に差し替える）
+        const ourMv = t.ours.kind === 'move' ? start.sides[0].mons[start.sides[0].active].set.moves[t.ours.slot] : '';
+        if (toID(ourMv ?? '') === 'encore' && t.first === 'us' && dex.moves.get((t.opp as any).move).priority > 0) {
+          const alt = set.moves.findIndex(m => toID(m) !== toID((t.opp as any).move) && dex.moves.get(m).priority <= 0);
+          if (alt >= 0) k = alt;
+        }
         // メガシンカは、行動の印（opp.mega）か画面の「相手がメガシンカした」（oppMega）のどちらか
         return { kind: 'move', slot: Math.max(0, k), mega: !!(t.opp.mega || t.oppMega) };
       };
@@ -294,7 +331,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         const a0 = ours ? legal0.find(x => sameAction(x, ours)) ?? legal0[0] ?? null : (legal0[0] ?? null);
         const want1 = oppAct(r);
         const a1 = want1 ? legal1.find(x => sameAction(x, want1)) ?? legal1.find(x => x.kind === 'move' && want1.kind === 'move' && x.slot === want1.slot) ?? legal1[0] ?? null : (legal1[0] ?? null);
-        try { r.play(a0, a1, 6, [t.after.ourActive, order.indexOf(t.after.oppActive)], [t.ourRevived ?? null, t.oppRevived !== undefined ? order.indexOf(t.oppRevived) : null]); } catch { continue; }
+        try { r.play(a0, a1, 6, [t.after.ourActive, order.indexOf(t.after.oppActive)], [t.ourRevived ?? null, t.oppRevived !== undefined ? order.indexOf(t.oppRevived) : null], true); } catch { continue; }
         const log: string[] = r.battle.log;
         const p = r.toPosition();
         const score = this.mismatch(t, p, log, order) + subPenalty(p);
@@ -343,6 +380,12 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         this.opp[i].seen = true; this.opp[i].hpPct = pct; this.opp[i].fainted = pct <= 0; const k = order.indexOf(i); if (k >= 0) { const m = pos.sides[1].mons[k]; m.hp = pct <= 0 ? 0 : Math.max(1, Math.round(maxhpOf(m.set) * pct / 100)); if (pct <= 0) m.status = ''; } }
       pos.sides[1].active = Math.max(0, order.indexOf(t.after.oppActive));
       pos.sides[1].mons[pos.sides[1].active].status = t.after.oppStatus;
+      // 見えた持ち物が、入力に合う再現でなくなった（ふうせんが割れた等）なら、なくなったことにする。
+      // 再現の型の持ち物が見えた持ち物と同じときだけ（違う持ち物の型での再現は、持ち物の結果を使えない）
+      for (const [k, i] of order.entries()) {
+        const m = pos.sides[1].mons[k];
+        if (onFieldThisTurn.has(i) && m?.itemGone && !this.itemChanged[i] && this.revealedItem[i] && toID(m.set.item) === this.revealedItem[i]) this.itemGone[i] = true;
+      }
       // メガシンカは画面に出るので、入力どおりにする
       if (ourMega) { const m = pos.sides[0].mons[start.sides[0].active]; m.mega = true; pos.sides[0].megaUsed = true; }
       if (oppMega) { const k = order.indexOf(oppActiveIdx); if (k >= 0) { pos.sides[1].mons[k].mega = true; pos.sides[1].megaUsed = true; } }
@@ -424,6 +467,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       return { notes: this.notes, score: best.score };
     }
     knockedPending: number | null = null;
+    revealedItem: (string | undefined)[] = [];   // 画面で見えた相手の持ち物（ポケモンごと）
 
     /**
      * このターンの結果の予想（入力の欄に先に入れるため）。記録係の今の盤面から、相手の型を「いちばんありそうな型」にして、
@@ -643,6 +687,8 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         const old: any = pos.sides[si].cond ?? {}, nc: any = {};
         // 壁・おいかぜは、残りターンを入れたときはその値（condTurns）、入れていなければ今の値（なければ5）
         for (const [k, x] of Object.entries(c)) if (x) nc[k] = ['stealthrock', 'stickyweb'].includes(k) ? true : ['spikes', 'toxicspikes'].includes(k) ? x : (v.condTurns?.[si]?.[k] || old[k] || 5);
+        // ねがいごとは「今の状態」の欄にないので、再現の値を残す
+        if (old.wish) nc.wish = old.wish;
         pos.sides[si].cond = nc;
       });
     }

@@ -45,6 +45,10 @@ export interface PosVolatiles {
   lockedmove?: { move: string; turns: number; trueDuration: number };   // げきりん等で技が固定されている
   bound?: { move: string; turns: number; divisor: number };            // まとわりつく・うずしお等のしめつけ（交代できない・毎ターンのダメージ）
   stall?: { counter: number; turns: number };        // まもる等を続けたときの失敗しやすさ
+  // 2026-11-30 に足した（監査で、盤面に残らず次のターンに消えていたもの）
+  healblock?: number;         // かいふくふうじ（サイコノイズ等）の残りターン
+  perishsong?: number;        // ほろびのうたの残りの数え（0 になったターンの終わりに倒れる）
+  flashfire?: boolean;        // もらいびでほのお技が強くなっている
 }
 
 export interface PosSide {
@@ -54,6 +58,7 @@ export interface PosSide {
   cond?: {
     stealthrock?: boolean; spikes?: number; toxicspikes?: number; stickyweb?: boolean;
     reflect?: number; lightscreen?: number; auroraveil?: number; tailwind?: number;  // 残りターン
+    wish?: number;            // ねがいごと：次のターンの終わりに、場のポケモンが回復する量
   };
 }
 

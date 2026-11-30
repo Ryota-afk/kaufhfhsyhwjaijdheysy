@@ -38,7 +38,7 @@ export function makeRunner(PS: any, FORMAT: string) {
       if (!raw) this.applyState();
     }
 
-    /** 今の Showdown の状態を、盤面の形に戻す（相手の HP は実数のまま）。追う一時的な状態は PosVolatiles の8種類だけ。 */
+    /** 今の Showdown の状態を、盤面の形に戻す（相手の HP は実数のまま）。追う一時的な状態は PosVolatiles にあるものだけ。 */
     toPosition(): Position {
       const b = this.battle;
       const sides = b.sides.map((side: any, si: number) => {
@@ -80,6 +80,9 @@ export function makeRunner(PS: any, FORMAT: string) {
             if (vv.lockedmove?.move) v.lockedmove = { move: vv.lockedmove.move, turns: vv.lockedmove.duration ?? 2, trueDuration: vv.lockedmove.trueDuration ?? 2 };
             if (vv.partiallytrapped) v.bound = { move: vv.partiallytrapped.sourceEffect?.id ?? 'wrap', turns: vv.partiallytrapped.duration ?? 4, divisor: vv.partiallytrapped.boundDivisor ?? 8 };
             if (vv.stall) v.stall = { counter: vv.stall.counter ?? 3, turns: vv.stall.duration ?? 2 };
+            if (vv.healblock) v.healblock = vv.healblock.duration ?? 5;
+            if (vv.perishsong) v.perishsong = vv.perishsong.duration ?? 4;
+            if (vv.flashfire) v.flashfire = true;
             if (Object.keys(v).length) m.vol = v;
           }
           mons[i] = m;
@@ -90,6 +93,9 @@ export function makeRunner(PS: any, FORMAT: string) {
         if (sc.toxicspikes) cond.toxicspikes = sc.toxicspikes.layers;
         if (sc.stickyweb) cond.stickyweb = true;
         for (const k of ['reflect', 'lightscreen', 'auroraveil', 'tailwind']) if (sc[k]) cond[k] = sc[k].duration;
+        // ねがいごとは場所の状態（slotConditions）。ターンの終わりに残っているものは、次のターンの終わりに回復する
+        const wish = side.slotConditions?.[0]?.wish;
+        if (wish) cond.wish = wish.hp;
         const megaUsed = side.pokemon.some((p: any) => p.species.isMega) || side.pokemon.every((p: any) => !p.canMegaEvo) && ps.mons.some((m: any) => dex.items.get(m.set.item).megaStone);
         return { mons, active, megaUsed, cond };
       }) as [PosSide, PosSide];
@@ -147,6 +153,9 @@ export function makeRunner(PS: any, FORMAT: string) {
         if (c.lightscreen) put('lightscreen', { duration: c.lightscreen });
         if (c.auroraveil) put('auroraveil', { duration: c.auroraveil });
         if (c.tailwind) put('tailwind', { duration: c.tailwind });
+        if (side.slotConditions?.[0]) delete side.slotConditions[0].wish;
+        // ねがいごと：次のターンの終わりに働くように、始めたターンを「今のターンの1つ前」にする（Showdown の wish の onResidual）
+        if (c.wish && side.active[0]) side.slotConditions[0].wish = b.initEffectState({ id: 'wish', target: side, isSlotCondition: true, source: side.active[0], sourceSlot: side.active[0].getSlot(), hp: c.wish, startingTurn: b.getOverflowedTurnCount() - 1 });
 
         for (const p of side.pokemon) {
           const i = indexOf(ps, p);
@@ -188,6 +197,9 @@ export function makeRunner(PS: any, FORMAT: string) {
             if (v.lockedmove) vol('lockedmove', { move: toID(v.lockedmove.move), duration: v.lockedmove.turns, trueDuration: v.lockedmove.trueDuration });
             if (v.bound) vol('partiallytrapped', { duration: v.bound.turns, boundDivisor: v.bound.divisor, sourceEffect: dex.moves.get(v.bound.move) });
             if (v.stall) vol('stall', { counter: v.stall.counter, duration: v.stall.turns });
+            if (v.healblock) vol('healblock', { duration: v.healblock });
+            if (v.perishsong) vol('perishsong', { duration: v.perishsong });
+            if (v.flashfire) vol('flashfire', {});
           }
         }
       }
@@ -268,11 +280,17 @@ export function makeRunner(PS: any, FORMAT: string) {
     /** 両者の行動を打ち、途中の交代は「番号の小さい控え」を選んで、次のターンの選択か決着まで進める。 */
     /** prefer：途中の交代で、選べるならこの番号のポケモンを出す（両者それぞれ）。 */
     // prefer：ターンの途中・倒れた後の交代先。revive：さいきのいのりの復活先（決めなければ番号の若い倒れたポケモン）
-    play(a0: Action | null, a1: Action | null, maxSteps = 6, prefer: [number | null, number | null] = [null, null], revive: [number | null, number | null] = [null, null]) {
+    /**
+     * 両者の行動で1ターン進める。ターンの途中の交代（とんぼがえり・だっしゅつボタン・さいきのいのり等）は prefer / revive の交代先を出す。
+     * deferFaint が true なら、倒れた後の交代（死に出し）は出さずに止める（出すと、出てきたポケモンの「いかく」「ひでり」等が盤面に残る）。
+     */
+    play(a0: Action | null, a1: Action | null, maxSteps = 6, prefer: [number | null, number | null] = [null, null], revive: [number | null, number | null] = [null, null], deferFaint = false) {
       const b = this.battle;
       if (a0) b.choose('p1', this.choiceString(0, a0));
       if (a1) b.choose('p2', this.choiceString(1, a1));
       for (let step = 0; step < maxSteps && !b.ended && b.requestState === 'switch'; step++) {
+        // 交代を求められている側が全部「場のポケモンが倒れた」側なら、死に出しの要求（ターンの終わり）
+        if (deferFaint && b.sides.every((side: any) => !side.activeRequest || side.activeRequest.wait || side.active[0]?.fainted)) break;
         for (let si = 0; si < 2; si++) {
           const side = b.sides[si];
           if (!side.activeRequest || side.activeRequest.wait) continue;
