@@ -1,0 +1,66 @@
+{
+ "base": {
+  "c": 0.7,
+  "depth": 4,
+  "dets": 8
+ },
+ "cand": {
+  "c": 0.7,
+  "depth": 4,
+  "dets": 8,
+  "boost": 0.08
+ },
+ "iters": 8000,
+ "shard": 2,
+ "shards": 6,
+ "done": {
+  "956": [
+   0,
+   1
+  ],
+  "962": [
+   1,
+   0
+  ],
+  "968": [
+   0,
+   1
+  ],
+  "974": [
+   0,
+   0
+  ],
+  "980": [
+   1,
+   1
+  ],
+  "986": [
+   1,
+   0
+  ],
+  "992": [
+   1,
+   1
+  ],
+  "998": [
+   0,
+   1
+  ]
+ },
+ "halves": {},
+ "errors": 11,
+ "errorSamples": [
+  "側1：いちばんの手は選べず、3番目の手を打った（探索の上位 move 3、move 2、選べる手 {\"kind\":\"move\",\"slot\":0}、本当の場 Archaludon、記録係の場 archaludon）",
+  "側2：いちばんの手は選べず、2番目の手を打った（探索の上位 move 1、選べる手 {\"kind\":\"move\",\"slot\":1}{\"kind\":\"switch\",\"to\":1}{\"kind\":\"switch\",\"to\":2}、本当の場 Primarina、記録係の場 primarina）",
+  "側1：いちばんの手は選べず、4番目の手を打った（探索の上位 move 3、move 4、move 2、選べる手 {\"kind\":\"move\",\"slot\":0}、本当の場 Archaludon、記録係の場 archaludon）",
+  "側1：いちばんの手は選べず、2番目の手を打った（探索の上位 move 2、選べる手 {\"kind\":\"move\",\"slot\":0}{\"kind\":\"move\",\"slot\":2}{\"kind\":\"switch\",\"to\":1}{\"kind\":\"switch\",\"to\":2}、本当の場 Dragonite-Mega、記録係の場 dragonite）",
+  "側1：いちばんの手は選べず、2番目の手を打った（探索の上位 move 2、選べる手 {\"kind\":\"move\",\"slot\":0}{\"kind\":\"move\",\"slot\":2}{\"kind\":\"switch\",\"to\":1}{\"kind\":\"switch\",\"to\":2}、本当の場 Dragonite-Mega、記録係の場 dragonite）",
+  "ターンが進まなかった",
+  "ターンが進まなかった",
+  "側2：いちばんの手は選べず、3番目の手を打った（探索の上位 switch 3、switch 2、選べる手 {\"kind\":\"move\",\"slot\":0}{\"kind\":\"move\",\"slot\":1}{\"kind\":\"move\",\"slot\":3}、本当の場 Umbreon、記録係の場 umbreon）",
+  "ターンが進まなかった",
+  "ターンが進まなかった",
+  "側2：いちばんの手は選べず、2番目の手を打った（探索の上位 move 1、選べる手 {\"kind\":\"move\",\"slot\":1}{\"kind\":\"move\",\"slot\":2}{\"kind\":\"move\",\"slot\":3}、本当の場 Tinkaton、記録係の場 tinkaton）"
+ ],
+ "gameSeconds": 5217.137999999999
+}
