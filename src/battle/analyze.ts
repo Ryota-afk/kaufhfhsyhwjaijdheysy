@@ -44,6 +44,7 @@ export interface TurnInput {
   drops?: [string[], string[]];    // 追加効果で下がった能力（[こちら, 相手]。例：[[], ['spa']] は相手のとくこうが1段階下がった）
   subBroken?: [boolean, boolean];  // みがわりが壊れた（[こちら, 相手]。画面に「みがわりは壊れてしまった」と出る）
   confused?: [boolean, boolean];   // こんらんした（[こちら, 相手]。画面に「こんらんした」と出る。げきりん等の終わりの「つかれはてて」も含む）
+  disabled?: [boolean, boolean];   // かなしばりにされた（[こちら, 相手]。かなしばり・のろわれボディ。画面に出る）
   boundEnded?: [boolean, boolean]; // うずしお・まとわりつく等のしめつけが解けた（[こちら, 相手]。画面に「○○から解放された」と出る）
   ourMissed?: boolean;             // こちらの技が外れた（画面の「外れた」）
   oppMissed?: boolean;             // 相手の技が外れた
@@ -337,7 +338,9 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         const log: string[] = r.battle.log;
         const p = r.toPosition();
         // こんらんしたか（画面に出る）が入力と違う作り直しには罰点（押していなければ「しなかった」）
-        const confPenalty = ([0, 1] as const).reduce<number>((acc, si) => acc + ((log.some(l => l.startsWith(`|-start|p${si + 1}a: `) && l.includes('|confusion')) !== !!t.confused?.[si]) ? 1 : 0), 0);
+        const confPenalty = ([0, 1] as const).reduce<number>((acc, si) => acc + ((log.some(l => l.startsWith(`|-start|p${si + 1}a: `) && l.includes('|confusion')) !== !!t.confused?.[si]) ? 1 : 0)
+          // かなしばりにされたか（のろわれボディの30%等）も同じ
+          + ((log.some(l => l.startsWith(`|-start|p${si + 1}a: `) && l.includes('|Disable|')) !== !!t.disabled?.[si]) ? 1 : 0), 0);
         const score = this.mismatch(t, p, log, order) + subPenalty(p) + confPenalty;
         if (!best || score < best.score) best = { score, pos: p, log };
         if (score === 0) break;
@@ -353,15 +356,33 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       const ua = us.mons[us.active]; ua.hp = t.after.ourHp; ua.status = t.after.ourStatus;
       // こちらが技を出したのに、選んだ作り直しでは出ていない（合う作り直しがなかった等）ときは、その技の PP を入力どおりに減らす
       // （相手がプレッシャーなら2。前は減らなかったので、PP 切れの技を選べると思っていた）
-      if (t.ours.kind === 'move' && t.after.ourActive === start.sides[0].active) {
+      // 入力では動けなかったのに、選んだ作り直しでは技を出していた（合う作り直しがなかった等）：PP と最後に出した技をターンの始めに戻す
+      if (t.ours.kind === 'none' && t.after.ourActive === start.sides[0].active && best.log.some(l => l.startsWith('|move|p1a: ') && !l.includes('[from]'))) {
+        const us0 = start.sides[0].mons[start.sides[0].active];
+        if (us0.pp) ua.pp = [...us0.pp];
+        if (us0.lastMove) ua.lastMove = us0.lastMove; else delete ua.lastMove;
+        if (us0.moveActions !== undefined) ua.moveActions = us0.moveActions; else delete ua.moveActions;
+      }
+      // 技が固定されている（ためた技・げきりん等・反動）ターンは、選べる手が「1番目の技」だけになり、技の番号が本当の技を指さないので行わない
+      const lockedStart = (v?: any) => !!(v?.twoturn || v?.lockedmove || v?.recharge);
+      if (t.ours.kind === 'move' && t.after.ourActive === start.sides[0].active && !lockedStart(start.sides[0].mons[start.sides[0].active].vol)) {
         const us0 = start.sides[0].mons[start.sides[0].active];
         const mvName = dex.moves.get(us0.set.moves[t.ours.slot] ?? '').name;
-        const shown = best.log.some(l => l.startsWith('|move|p1a: ') && l.split('|')[3] === mvName && !l.includes('[from]'));
-        if (!shown && us0.pp?.[t.ours.slot] !== undefined) {
+        // 作り直しで技が出ていない、または作り直しでは倒れた（入力では生きている）ときは、作り直しの PP・最後の技・固定を使えない
+        const shown = best.log.some(l => l.startsWith('|move|p1a: ') && l.split('|')[3] === mvName && !l.includes('[from]')) && !(t.after.ourHp > 0 && best.log.some(l => l.startsWith('|faint|p1a: ')));
+        if (!shown && us0.pp?.[t.ours.slot] !== undefined && !best.log.some(l => l.startsWith('|move|p1a: ') && l.split('|')[3] === mvName && !l.includes('[from]'))) {
           const pressure = toID(this.mapSet(oppActiveIdx).ability) === 'pressure' ? 2 : 1;
           const pp = [...(ua.pp ?? us0.pp)];
           pp[t.ours.slot] = Math.max(0, us0.pp[t.ours.slot] - pressure);
           ua.pp = pp;
+        }
+        // 最後に出した技と、こだわりの固定も入力どおりにする（こちらの持ち物は分かっている）
+        if (!shown && mvName) {
+          const id = toID(mvName);
+          ua.lastMove = id;
+          ua.moveActions = (us0.moveActions ?? 0) + 1;
+          const held = ua.itemGone ? '' : toID(ua.heldItem ?? ua.set.item);
+          if (['choiceband', 'choicespecs', 'choicescarf'].includes(held) && !ua.vol?.choicelock) ua.vol = { ...(ua.vol ?? {}), choicelock: id };
         }
       }
       const oa = this.opp[t.after.oppActive];
@@ -413,6 +434,9 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         if (v.lockedmove && (!sameMon || !m0?.vol?.lockedmove) && !t.confused?.[si]) v.lockedmove = { ...v.lockedmove, trueDuration: Math.max(v.lockedmove.trueDuration, 2) };
         if (t.confused?.[si]) { if (!v.confusion) v.confusion = 3; if (sameMon && m0?.vol?.lockedmove) delete v.lockedmove; }
         else if (v.confusion && !(sameMon && m0?.vol?.confusion)) delete v.confusion;
+        // かなしばり：入力どおり。作り直しになければ、最後に出した技を、残り3ターン（5ターンから、そのターンと終わりの数えで2減る）
+        if (t.disabled?.[si]) { if (!v.disable && m.lastMove) v.disable = { move: m.lastMove, turns: 3 }; }
+        else if (v.disable && !(sameMon && m0?.vol?.disable)) delete v.disable;
         if (Object.keys(v).length) m.vol = v; else delete m.vol;
       }
       // しめつけ（うずしお等）：続くターン数は乱数（Showdown の partiallytrapped は 5 か 6、ねばりのかぎづめなら 8）。

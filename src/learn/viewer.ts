@@ -118,6 +118,9 @@ export function sideTurnInput(dex: any, b: any, v: SideView, lines: string[], mi
   // こんらんした（画面に出る。|-start|ポケモン|confusion、つかれはててのときは [fatigue] 付き）
   const confused: [boolean, boolean] = [me, them].map(w => lines.some(l => l.startsWith(`|-start|${w}a: `) && l.includes('|confusion'))) as [boolean, boolean];
   if (confused[0] || confused[1]) input.confused = confused;
+  // かなしばりにされた（画面に出る。|-start|ポケモン|Disable|技）
+  const disabled: [boolean, boolean] = [me, them].map(w => lines.some(l => l.startsWith(`|-start|${w}a: `) && l.includes('|Disable|'))) as [boolean, boolean];
+  if (disabled[0] || disabled[1]) input.disabled = disabled;
   // 技が外れたか（画面に「当たらなかった」と出る）。技を出した側だけに入れる
   if (ours.kind === 'move') input.ourMissed = lines.some(l => l.startsWith(`|-miss|${me}a`));
   if (opp.kind === 'move') input.oppMissed = lines.some(l => l.startsWith(`|-miss|${them}a`));

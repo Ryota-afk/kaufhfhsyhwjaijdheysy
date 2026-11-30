@@ -42,7 +42,8 @@ export function legalChoices(side: any): string[] {
     out.push(`move ${k + 1}`);
     if (act.canMegaEvo) out.push(`move ${k + 1} mega`);
   });
-  if (!act.trapped) side.pokemon.forEach((p: any, k: number) => { if (k >= 1 && !p.fainted) out.push(`switch ${k + 1}`); });
+  // かげふみ等の交代禁止は要求に出ない（maybeTrapped）ので、ポケモンの本当の状態でも見る（runner.ts の legalActions と同じ）
+  if (!act.trapped && !side.active[0]?.trapped) side.pokemon.forEach((p: any, k: number) => { if (k >= 1 && !p.fainted) out.push(`switch ${k + 1}`); });
   return out.length ? out : ['default'];
 }
 

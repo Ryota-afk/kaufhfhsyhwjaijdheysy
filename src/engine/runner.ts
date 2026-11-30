@@ -283,7 +283,9 @@ export function makeRunner(PS: any, FORMAT: string) {
           if (act.canMegaEvo) out.push({ kind: 'move', slot: k, mega: true });
         });
       }
-      if (!act.trapped) switches();
+      // かげふみ・ありじごく等の交代禁止は、Showdown の要求では「交代できないかもしれない」（maybeTrapped）としか出ない（相手の特性は見えないため）。
+      // 盤面のポケモンの本当の状態（trapped：true か 'hidden'）で決める（前は交代を選べる手に入れていて、本当の対戦が受け付けなかった）
+      if (!act.trapped && !side.active[0]?.trapped) switches();
       return out;
     }
 
