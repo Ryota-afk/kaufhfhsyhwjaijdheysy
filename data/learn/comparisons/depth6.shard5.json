@@ -1,0 +1,33 @@
+{
+ "base": {
+  "c": 0.7,
+  "depth": 4,
+  "dets": 8
+ },
+ "cand": {
+  "c": 0.7,
+  "depth": 6,
+  "dets": 8
+ },
+ "iters": 8000,
+ "shard": 5,
+ "shards": 6,
+ "done": {
+  "983": [
+   1,
+   0
+  ],
+  "989": [
+   1,
+   0
+  ],
+  "995": [
+   0,
+   0
+  ]
+ },
+ "halves": {},
+ "errors": 0,
+ "errorSamples": [],
+ "gameSeconds": 2103.82
+}
