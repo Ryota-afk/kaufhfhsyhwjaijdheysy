@@ -44,7 +44,9 @@ export function makeRunner(PS: any, FORMAT: string) {
       const sides = b.sides.map((side: any, si: number) => {
         const ps = this.pos.sides[si];
         const mons = ps.mons.map((m0: PosMon) => ({ ...m0 }));
-        let active = ps.active;
+        // 場のポケモンは場の位置（side.active）から取る。倒れたポケモンは「場にいる」印（isActive）が外れるが、交代先を選ぶまでは場の位置に残る
+        // （前は isActive で探していたので、倒れたときはターンの始めの場のポケモンのままになり、交代技で出てすぐ倒れたポケモンを見失った）
+        let active = side.active[0] ? indexOf(ps, side.active[0]) : ps.active;
         for (const p of side.pokemon) {
           const i = indexOf(ps, p);
           const m: PosMon = { set: ps.mons[i].set, hp: p.hp, status: p.fainted ? '' : p.status };

@@ -33,6 +33,9 @@ export function revealFoe(dex: any, lines: string[], side: 0 | 1, foeActiveSpeci
     const fromItem = /\[from\] item: ([^|]*)/.exec(l)?.[1];
     if (kind === '-ability') {
       if (isFoe(subject)) ability = fromAb ?? f[3];
+    } else if (kind === '-start' && f[3]?.startsWith('ability: ')) {
+      // 「|-start|ポケモン|ability: Flash Fire」（もらいびが発動した等）：そのポケモンの特性
+      if (isFoe(subject)) ability = f[3].slice(9);
     } else if (fromAb) {
       if (isFoe(of ?? subject)) ability = fromAb;
     }
@@ -102,6 +105,13 @@ export function sideTurnInput(dex: any, b: any, v: SideView, lines: string[], mi
     if (bi >= 0 && bi !== oppActive) others[bi] = p.hp <= 0 ? 0 : (lastShown(p) ?? shownPercent(p.hp, p.maxhp));
   }
   if (Object.keys(others).length) input.after.oppHps = others;
+  // 相手の交代技の交代先（|switch|…|[from] U-turn 等）が、ターンの終わりの場のポケモンと違う（同じターンにドラゴンテール等で入れ替わった）
+  for (const l of lines) {
+    const m = new RegExp(`^\\|switch\\|${them}a: [^|]*\\|([^,|]*)[^|]*\\|[^|]*\\|\\[from\\] (.*)$`).exec(l);
+    if (!m || !dex.moves.get(m[2]).selfSwitch) continue;
+    const bi = v.foeSpecies.findIndex(n => dex.species.get(n).baseSpecies === dex.species.get(m[1]).baseSpecies);
+    if (bi >= 0 && bi !== oppActive) input.oppPivotTo = bi;
+  }
   // 場から下がった相手のポケモンの持ち物の表示（ドラゴンテールで出される前に食べたきのみ等）
   const otherItems: Record<number, string> = {};
   for (const p of onField) {

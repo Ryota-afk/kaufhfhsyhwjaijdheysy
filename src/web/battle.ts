@@ -369,6 +369,9 @@ function renderBattle() {
       <label class="btn big"><input type="radio" name="t-opp" value="none"> 動けなかった</label>
       <label class="btn big"><input type="radio" name="t-opp" value="other"> ほかの技</label></div>
     <p id="row-othermove" hidden><input id="t-oppmove" class="big" list="dl-oppmoves" placeholder="技の名前"><datalist id="dl-oppmoves">${Object.values(ja.moves).map(v => `<option value="${esc(v as string)}">`).join('')}</datalist></p>
+    <div id="row-opppivot" hidden><h3>相手の交代技の交代先</h3>
+      <p class="muted">交代先が同じターンにドラゴンテール等で入れ替わり、ターンの終わりの場のポケモンと違うときだけ選ぶ（ふだんは「相手の場のポケモン」の欄だけでよい）</p>
+      <div class="choices">${oppAlive.filter((x: any) => x.i !== oaIdx).map((x: any) => `<label class="btn big"><input type="radio" name="t-opppivot" value="${x.i}"> ${esc(jn('species', doc!.setup.oppSpecies[x.i]))}</label>`).join('')}</div></div>
     <p><span id="row-oppmiss" hidden><label class="btn big"><input type="checkbox" id="t-oppmiss"> 相手の技が外れた</label></span>
       ${canMegaOpp ? '<label class="btn"><input type="checkbox" id="t-oppmega"> 相手がメガシンカした</label>' : ''}</p>
     <div id="row-opprev" hidden><h3>さいきのいのりで復活した相手のポケモン</h3>
@@ -554,6 +557,9 @@ function bindTurn(radio: (n: string) => string) {
     const ids: number[] = [];
     if (startOpp !== after) ids.push(startOpp);
     if (opp.startsWith('switch')) { const to = Number(opp.split(' ')[1]); if (to !== after && !ids.includes(to)) ids.push(to); }
+    // 相手の交代技の交代先を選んだとき（交代先が同じターンに入れ替わった）
+    const pv = !(document.getElementById('row-opppivot') as HTMLElement | null)?.hidden ? radio('t-opppivot') : '';
+    if (pv !== '' && Number(pv) !== after && !ids.includes(Number(pv))) ids.push(Number(pv));
     wrap.querySelectorAll<HTMLInputElement>('input.t-oppotheritem').forEach(x => otherItems.set(Number(x.dataset.i), x.value));
     // 下がったポケモンの持ち物の発動（ドラゴンテールで出される前に食べたきのみ等。あったときだけ）。候補のボタンは推定の上位の持ち物
     const itemRow = (i: number) => {
@@ -595,6 +601,13 @@ function bindTurn(radio: (n: string) => string) {
     if (ourRevRow) ourRevRow.hidden = !(isRevive(our) && ourRevRow.querySelector('input'));
     const oppMoveId = opp.startsWith('move ') ? opp.slice(5) : opp === 'other' ? toID(resolve('moves', (document.getElementById('t-oppmove') as HTMLInputElement).value) ?? '') : '';
     if (oppRevRow) oppRevRow.hidden = !(oppMoveId === 'revivalblessing' && oppRevRow.querySelector('input'));
+    // 相手の交代技（とんぼがえり等）を選んだときだけ、交代先の選択を出す
+    const oppPivotRow = document.getElementById('row-opppivot') as HTMLElement | null;
+    if (oppPivotRow) {
+      const show = !!oppMoveId && !!dex.moves[oppMoveId]?.selfSwitch && !!oppPivotRow.querySelector('input');
+      if (!show) document.querySelectorAll<HTMLInputElement>('input[name="t-opppivot"]').forEach(x => { x.checked = false; });
+      oppPivotRow.hidden = !show;
+    }
     (document.getElementById('row-first') as HTMLElement).hidden = !(our.startsWith('move') && (opp.startsWith('move') || opp === 'other'));
     (document.getElementById('row-othermove') as HTMLElement).hidden = opp !== 'other';
     renderOppOthers(); labels();
@@ -620,6 +633,8 @@ function bindTurn(radio: (n: string) => string) {
   // 交代先のボタンを押したら、こちらの場のポケモンの欄に入れて予想し直す。欄を直したら、ボタンもそろえる
   const syncPivot = () => document.querySelectorAll<HTMLInputElement>('input[name="t-pivot"]').forEach(x => { x.checked = !!selOur.dataset.touched && x.value === selOur.value; });
   document.querySelectorAll<HTMLInputElement>('input[name="t-pivot"]').forEach(x => x.addEventListener('change', () => { selOur.value = x.value; touch(selOur); selOur.dataset.pivot = '1'; update(); void predictNow(); }));
+  // 相手の交代技の交代先：選んだら③に、そのポケモンの「場から下がった」HPと持ち物の欄を出す
+  document.querySelectorAll<HTMLInputElement>('input[name="t-opppivot"]').forEach(x => x.addEventListener('change', () => { update(); }));
   selOpp.addEventListener('change', () => { touch(selOpp); const i = Number(selOpp.value); if (!oppHp.dataset.touched) oppHp.value = String(pred?.oppHps?.[i] ?? view.opp[i].hpPct); update(); void predictNow(); });
   for (const id of ['t-ourstatus', 't-oppstatus']) document.getElementById(id)!.addEventListener('change', e => touch(e.target as HTMLElement));
   document.querySelectorAll<HTMLInputElement>('input[name="t-first"]').forEach(x => x.addEventListener('change', () => { document.querySelectorAll<HTMLInputElement>('input[name="t-first"]').forEach(touch); void predictNow(); }));
@@ -805,6 +820,9 @@ async function recordTurn() {
   const oppHpPct = Number((document.getElementById('t-opphp') as HTMLInputElement).value);
   const oppHps: Record<number, number> = {};
   document.querySelectorAll<HTMLInputElement>('input.t-oppother').forEach(x => { oppHps[Number(x.dataset.i)] = Number(x.value); });
+  // 相手の交代技の交代先（交代先が同じターンに入れ替わったときだけ選ぶ欄）
+  const pvEl = !(document.getElementById('row-opppivot') as HTMLElement | null)?.hidden ? document.querySelector<HTMLInputElement>('input[name="t-opppivot"]:checked') : null;
+  const oppPivotTo = pvEl ? Number(pvEl.value) : undefined;
   // 場から下がった相手のポケモンの持ち物の発動
   const oppItems: Record<number, string> = {};
   for (const x of document.querySelectorAll<HTMLInputElement>('input.t-oppotheritem')) {
@@ -825,6 +843,7 @@ async function recordTurn() {
     // 急所は、印をつけたときだけ「急所だった」。つけていなければ分からない（undefined）として計算する
     critOnOpp: critOpp ? true : undefined, critOnUs: critUs ? true : undefined,
     ...(Object.keys(oppItems).length ? { oppItems } : {}),
+    ...(oppPivotTo !== undefined && oppPivotTo !== oppActive ? { oppPivotTo } : {}),
     oppItem: oppItem || undefined, oppAbility: oppAbility || undefined,
     ourMega: !!(document.getElementById('t-ourmega') as HTMLInputElement | null)?.checked, oppMega: !!(document.getElementById('t-oppmega') as HTMLInputElement | null)?.checked,
     after: { ourActive, ourHp: ourHps[ourActive], ourStatus, oppActive, oppHpPct, oppStatus, ourHps, oppHps: Object.keys(oppHps).length ? oppHps : undefined },

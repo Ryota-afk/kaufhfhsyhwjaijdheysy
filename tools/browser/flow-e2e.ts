@@ -37,7 +37,7 @@ const pickAct = (b: any, si: number, xs: Action[]) => {
   if (REVIVE && rv.length && b.sides[si].pokemon.some((p: any) => p.fainted)) return rv[0];
   const pv = xs.filter(a => isPivot(b, si, a)); return pv.length && rand() < PIVOT ? pick(pv) : pick(xs);
 };
-let otherItemFills = 0, downClicks = 0, pivotButtons = 0, pivots = 0, pivotFixes = 0, pivotWrong = 0, plain = 0, plainFixes = 0, plainWrong = 0;
+let oppPivotPicks = 0, otherItemFills = 0, downClicks = 0, pivotButtons = 0, pivots = 0, pivotFixes = 0, pivotWrong = 0, plain = 0, plainFixes = 0, plainWrong = 0;
 const setOf = (m: any) => ({ species: m.species, item: toID(m.item), ability: toID(m.ability), nature: m.nature, evs: m.evs, moves: m.moves.map(toID) });
 
 const server = spawn('npx', ['vite', 'preview', '--port', '4181', '--strictPort'], { stdio: 'ignore', detached: true });
@@ -179,6 +179,15 @@ for (let g = 0; g < GAMES; g++) {
     }
     if (await setSel('#t-ouractive', String(ourNow))) await waitPred();
     await setNum('#t-opphp', shownPercent(b.sides[1].active[0].hp, b.sides[1].active[0].maxhp));
+    // 相手の交代技の交代先が、同じターンにドラゴンテール等で戻された（ターンの終わりの場のポケモンと違う）ときは、③の上の選択で入れる
+    const piv = lines.map(l => /^\|switch\|p2a: [^|]*\|([^,|]*)[^|]*\|[^|]*\|\[from\] (.*)$/.exec(l)).find(m => m && dex.moves.get(m[2]).selfSwitch);
+    if (piv) {
+      const bi = oppSpecies.findIndex((n: string) => base(n) === dex.species.get(piv[1]).baseSpecies);
+      if (bi >= 0 && bi !== toa) {
+        if (!(await page.isVisible('#row-opppivot'))) note('相手の交代先の選択', `試合${g} ターン${t}：相手が交代技を出したのに、交代先の選択が出ない`);
+        else { await clickRadio('t-opppivot', String(bi)); oppPivotPicks++; }
+      }
+    }
     for (const el of await page.$$('input.t-oppother')) { const i = Number(await el.getAttribute('data-i')); const pct = pctOf(i); if (pct !== null) await setNum(`input.t-oppother[data-i="${i}"]`, pct); }
     // 場から下がった相手のポケモンの持ち物の表示（ドラゴンテールで出される前に食べたきのみ等）を、その欄に日本語名で入れる
     const otherItemsWant: Record<number, string> = {};
@@ -251,7 +260,7 @@ for (let g = 0; g < GAMES; g++) {
 await browser.close();
 try { process.kill(-server.pid!); } catch { /* もう止まっている */ }
 console.log(`試合 ${GAMES}、ターン ${turns}、死に出し ${replaces}、決着 ${ends}。1ターンの操作の平均 ${(opsTotal / Math.max(1, opsTurns)).toFixed(1)}回`);
-console.log(`「倒れた」のボタンを押した回数 ${downClicks}、交代先のボタンで入れたターン ${pivotButtons}、相手の復活のボタンを押したターン ${revives}、下がったポケモンの持ち物を入れた回数 ${otherItemFills}`);
+console.log(`「倒れた」のボタンを押した回数 ${downClicks}、交代先のボタンで入れたターン ${pivotButtons}、相手の復活のボタンを押したターン ${revives}、下がったポケモンの持ち物を入れた回数 ${otherItemFills}、相手の交代先を選んだ回数 ${oppPivotPicks}`);
 console.log(`こちらの HP の予想（場のポケモンを直して予想し直した後）：交代技のターン ${pivots}：直した欄 ${pivotFixes}、うち別のポケモンを外した欄 ${pivotWrong}／ほかのターン ${plain}：直した欄 ${plainFixes}、うち別のポケモンを外した欄 ${plainWrong}`);
 console.log(Object.keys(bad).length ? `ずれ：${JSON.stringify(bad)}` : 'ずれ：なし');
 for (const x of samples) console.log('  ' + x);

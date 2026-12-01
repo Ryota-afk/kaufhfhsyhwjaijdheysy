@@ -42,6 +42,7 @@ export interface TurnInput {
   ourMega?: boolean;               // こちらがこのターンにメガシンカした（技を出せなくてもメガシンカは起きる）
   oppMega?: boolean;               // 相手がこのターンにメガシンカした
   oppRevived?: number;             // 相手のさいきのいのりで復活したポケモン（6匹の番号）。HP は半分
+  oppPivotTo?: number;             // 相手の交代技（とんぼがえり等）の交代先（6匹の番号）。交代先が同じターンにドラゴンテール等で入れ替わり、ターンの終わりの場のポケモンと違うときに入れる
   drops?: [string[], string[]];    // 追加効果で下がった能力（[こちら, 相手]。例：[[], ['spa']] は相手のとくこうが1段階下がった）
   subBroken?: [boolean, boolean];  // みがわりが壊れた（[こちら, 相手]。画面に「みがわりは壊れてしまった」と出る）
   confused?: [boolean, boolean];   // こんらんした（[こちら, 相手]。画面に「こんらんした」と出る。げきりん等の終わりの「つかれはてて」も含む）
@@ -185,8 +186,13 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       const old = from.sides[1];
       const byIdx = new Map(this.oppOrder.map((oi, k) => [oi, old.mons[k]]));
       const mons: PosMon[] = order.map(i => {
-        const set = sets(i);
+        let set = sets(i);
         const prev = byIdx.get(i);
+        // メガシンカ済みなのに、型の持ち物がその種族のメガストーンでない（見えた技がどの候補とも合わず、最初の確率に戻ったとき等）は、メガストーンにする
+        if (prev?.mega && !dex.items.get(set.item).megaStone) {
+          const stone = dex.items.all().find((it: any) => it.megaStone && Object.keys(it.megaStone).some((k: string) => dex.species.get(k).baseSpecies === dex.species.get(set.species).baseSpecies));
+          if (stone) set = { ...set, item: stone.id };
+        }
         const o = this.opp[i];
         const hp = o.fainted ? 0 : Math.max(1, Math.round(maxhpOf(set) * o.hpPct / 100));
         const m: PosMon = { set, hp, status: o.fainted ? '' : o.status };
@@ -254,7 +260,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       const subOf = (p: Position, si: 0 | 1) => !!p.sides[si].mons[p.sides[si].active]?.vol?.substitute;
       const subPenalty = (p: Position) => ([0, 1] as const).reduce<number>((acc, si) => acc + (subExpect[si] !== null && subOf(p, si) !== subExpect[si] ? 1 : 0), 0);
       // 交代先が新しく見えたポケモンなら、相手の3匹に入れる
-      const newOpp = [t.opp.kind === 'switch' ? t.opp.to : -1, t.after.oppActive].filter(i => i >= 0);
+      const newOpp = [t.opp.kind === 'switch' ? t.opp.to : -1, t.oppPivotTo ?? -1, t.after.oppActive].filter(i => i >= 0);
       for (const i of newOpp) this.opp[i].seen = true;
       const trio = this.oppTrio();
       const order = [oppActiveIdx, ...trio.filter(i => i !== oppActiveIdx)].slice(0, 3);
@@ -419,7 +425,8 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         const a0 = ours ? legal0.find(x => sameAction(x, ours)) ?? legal0[0] ?? null : (legal0[0] ?? null);
         const want1 = oppAct(rp);
         const a1 = want1 ? legal1.find(x => sameAction(x, want1)) ?? legal1.find(x => x.kind === 'move' && want1.kind === 'move' && x.slot === want1.slot) ?? legal1[0] ?? null : (legal1[0] ?? null);
-        try { r.play(a0, a1, 6, [t.after.ourActive, order.indexOf(t.after.oppActive)], [t.ourRevived ?? null, t.oppRevived !== undefined ? order.indexOf(t.oppRevived) : null], [t.after.ourHp <= 0, t.after.oppHpPct <= 0]); } catch { continue; }
+        // 相手の交代技の交代先を入れたときは、その交代先を出す（その後のドラゴンテール等で戻されたポケモンは、乱数で決まり、入力と比べて選ぶ）
+        try { r.play(a0, a1, 6, [t.after.ourActive, order.indexOf(t.oppPivotTo ?? t.after.oppActive)], [t.ourRevived ?? null, t.oppRevived !== undefined ? order.indexOf(t.oppRevived) : null], [t.after.ourHp <= 0, t.after.oppHpPct <= 0]); } catch { continue; }
         const log: string[] = r.battle.log;
         const p = r.toPosition();
         // こんらんしたか（画面に出る）が入力と違う作り直しには罰点（押していなければ「しなかった」）
@@ -491,14 +498,14 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       oa.hpPct = t.after.oppHpPct; oa.status = t.after.oppStatus; oa.fainted = t.after.oppHpPct <= 0;
       // 相手が倒れたポケモン
       // 再現で倒れたことにするのは、そのターンに場にいたポケモン（ターンの始めの場・交代先）だけ。控えにいたポケモンは、このターンに倒れない
-      const onFieldThisTurn = new Set([oppActiveIdx, ...(t.opp.kind === 'switch' ? [t.opp.to] : [])]);
+      const onFieldThisTurn = new Set([oppActiveIdx, ...(t.opp.kind === 'switch' ? [t.opp.to] : []), ...(t.oppPivotTo !== undefined ? [t.oppPivotTo] : [])]);
       for (const [k, i] of order.entries()) if (pos.sides[1].mons[k].hp <= 0 && i !== t.after.oppActive && onFieldThisTurn.has(i)) { this.opp[i].fainted = true; this.opp[i].hpPct = 0; }
       // 死に出しの場面では、再現が交代先を勝手に選んで出している（ステルスロック等を受けている）ので、ほかのポケモンの HP は再現から取らない
       const pendingSwitch = t.after.ourHp <= 0 || t.after.oppHpPct <= 0;
       // 控えにいたポケモンの HP は変わらないので、取り直すのはターンの始めに場にいたポケモンだけ（%→実数→% の行き来で1ずつ減っていくのを防ぐ）
       // 入力にないポケモンは、入力から見てそのターンに場にいたポケモン（ターンの始めの場のポケモン・交代先）で、再現で HP が動いたときだけ再現の値を使う
       // （再現が本当と違う展開を選ぶと、場に出ていないポケモンの HP が動くことがあるため）
-      const onFieldIdx = new Set<number>([oppActiveIdx, ...(t.opp.kind === 'switch' ? [t.opp.to] : [])]);
+      const onFieldIdx = new Set<number>([oppActiveIdx, ...(t.opp.kind === 'switch' ? [t.opp.to] : []), ...(t.oppPivotTo !== undefined ? [t.oppPivotTo] : [])]);
       if (!pendingSwitch) for (const [k, i] of order.entries()) {
         if (i === t.after.oppActive || this.opp[i].fainted || !this.opp[i].seen || !onFieldIdx.has(i)) continue;
         const before = replayPos.sides[1].mons[k], after = pos.sides[1].mons[k];

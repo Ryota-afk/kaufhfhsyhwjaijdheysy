@@ -18,6 +18,8 @@ const toID = (s: string) => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 import { loadSmogon, topKeys, parseSpread } from './season/smogon.ts';
 // 今のシーズン（data/season/current.json）。今のシーズンの構築は重み1、前のシーズンの実際の型（補った型は除く）は重み0.5（利用者の決め事、2026-11-28）
 const season = JSON.parse(readFileSync(resolve(ROOT, 'data/season/current.json'), 'utf8'));
+/** よく使われる型（Smogon の統計から作る型）の重み。上位構築の型は 1 − これ。 */
+const USAGE_WEIGHT = 0.7;
 const PREV_WEIGHT = 0.5;
 const teams: any[] = [
   ...JSON.parse(readFileSync(resolve(ROOT, season.teams), 'utf8')).map((t: any) => ({ ...t, _w: 1 })),
@@ -111,7 +113,9 @@ for (const sp of legalSpecies) {
     if (pool.length >= 4 && items.length && spreads.length) {
       // 技ごとの採用率（Smogon の統計。技の選ばれやすさに使う）
       const poolW = pool.map(name => +((sm.moves as Record<string, number>)[toID(name)] / sm.count).toFixed(4));
-      out[sp.id] = { name: sp.name, seedCount: n, otherWeight: 1 / (n + 1), seed, generic: [{
+      // 重み：よく使われる型（Smogon の毎月の使用率から作る型）70%、上位構築の型30%（利用者の決め事、2026-12-01。
+      // 上位構築を信じすぎると、今の環境で増えた型（わるだくみゲンガー等）を見込めないため）。上位構築にない種族はよく使われる型だけ
+      out[sp.id] = { name: sp.name, seedCount: n, otherWeight: n ? USAGE_WEIGHT : 1, seed, generic: [{
         role: 'Smogon', pool, poolW, abilities,
         items: items.map(k => ({ item: dex.items.get(k).name, w: sm.items[k] / itemTotal })),
         spreads: spreads.map(k => { const p = parseSpread(k); return { nature: dex.natures.get(p.nature).name, evs: p.evs, w: sm.spreads[k] / spTotal }; }),

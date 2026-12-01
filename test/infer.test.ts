@@ -19,14 +19,14 @@ const calc = makeCalc(PS, FORMAT);
 const close = (a: number, b: number, eps = 1e-9) => Math.abs(a - b) < eps;
 const garchomp = (): PriorEntry => priors.species.garchomp;
 
-test('最初の候補：どの種族も確率の合計が1。上位構築に100回出るガブリアスは「それ以外」が1/101', () => {
+test('最初の候補：どの種族も確率の合計が1。Smogon の統計があるガブリアスは「よく使われる型（それ以外の型）」が0.7（2026-12-01 の決め事）', () => {
   for (const id of Object.keys(priors.species)) {
     const c = expandPrior(priors.species[id]);
     assert.ok(c.length > 0, id);
     assert.ok(close(c.reduce((a, x) => a + x.prior, 0), 1, 1e-6), id);
   }
   const g = expandPrior(garchomp());
-  assert.ok(close(g.filter(x => x.generic).reduce((a, x) => a + x.prior, 0), 1 / 101, 1e-9));
+  assert.ok(close(g.filter(x => x.generic).reduce((a, x) => a + x.prior, 0), 0.7, 1e-9));
 });
 
 test('技：ガブリアスがステルスロックを見せたら、持ち物の確率が候補の表からの計算どおりに動く', () => {
