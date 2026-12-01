@@ -1,0 +1,1041 @@
+{
+ "id": "b20261201125222",
+ "partyName": "受けパ",
+ "setup": {
+  "ours": [
+   {
+    "species": "scovillain",
+    "item": "scovillainite",
+    "ability": "insomnia",
+    "nature": "Modest",
+    "evs": {
+     "hp": 32,
+     "atk": 0,
+     "def": 7,
+     "spa": 22,
+     "spd": 4,
+     "spe": 1
+    },
+    "moves": [
+     "flamethrower",
+     "gigadrain",
+     "leafstorm",
+     "protect"
+    ]
+   },
+   {
+    "species": "toxapex",
+    "item": "",
+    "ability": "regenerator",
+    "nature": "Bold",
+    "evs": {
+     "hp": 32,
+     "atk": 0,
+     "def": 32,
+     "spa": 0,
+     "spd": 2,
+     "spe": 0
+    },
+    "moves": [
+     "infestation",
+     "toxic",
+     "banefulbunker",
+     "recover"
+    ]
+   },
+   {
+    "species": "clefable",
+    "item": "leftovers",
+    "ability": "unaware",
+    "nature": "Bold",
+    "evs": {
+     "hp": 32,
+     "atk": 0,
+     "def": 32,
+     "spa": 0,
+     "spd": 0,
+     "spe": 2
+    },
+    "moves": [
+     "moonblast",
+     "calmmind",
+     "protect",
+     "wish"
+    ]
+   }
+  ],
+  "ourLead": 1,
+  "oppSpecies": [
+   "hawlucha",
+   "garchomp",
+   "ninetalesalola",
+   "baxcalibur",
+   "archaludon",
+   "kingambit"
+  ],
+  "ourTeamJa": [
+   "スコヴィラン",
+   "ドヒドイデ",
+   "ピクシー",
+   "ガブリアス",
+   "アーマーガア",
+   "セグレイブ"
+  ]
+ },
+ "start": {
+  "oppLead": 1
+ },
+ "turns": [
+  {
+   "input": {
+    "ours": {
+     "kind": "move",
+     "slot": 1,
+     "mega": false
+    },
+    "opp": {
+     "kind": "move",
+     "move": "swordsdance",
+     "mega": false
+    },
+    "first": "them",
+    "ourMega": false,
+    "oppMega": false,
+    "after": {
+     "ourActive": 1,
+     "ourHp": 157,
+     "ourStatus": "",
+     "oppActive": 1,
+     "oppHpPct": 94,
+     "oppStatus": "tox",
+     "ourHps": [
+      172,
+      157,
+      202
+     ]
+    }
+   },
+   "shown": [
+    {
+     "ms": 15435,
+     "acts": {
+      "ours": {
+       "kind": "move",
+       "slot": 1,
+       "mega": false
+      },
+      "opp": {
+       "kind": "move",
+       "move": "swordsdance",
+       "mega": false
+      }
+     },
+     "how": {},
+     "pred": {
+      "ourHps": [
+       172,
+       157,
+       202
+      ],
+      "ourActive": 1,
+      "oppActive": 1,
+      "oppHpPct": 94,
+      "oppHps": {
+       "1": 94,
+       "2": 100,
+       "4": 100
+      },
+      "first": "them"
+     },
+     "fields": {
+      "ourHps": {
+       "0": "172",
+       "1": "157",
+       "2": "202"
+      },
+      "ourActive": "1",
+      "oppActive": "1",
+      "oppHp": "94"
+     }
+    }
+   ]
+  },
+  {
+   "input": {
+    "ours": {
+     "kind": "move",
+     "slot": 2,
+     "mega": false
+    },
+    "opp": {
+     "kind": "move",
+     "move": "earthquake",
+     "mega": false
+    },
+    "first": "us",
+    "ourMega": false,
+    "oppMega": false,
+    "after": {
+     "ourActive": 1,
+     "ourHp": 157,
+     "ourStatus": "",
+     "oppActive": 1,
+     "oppHpPct": 82,
+     "oppStatus": "tox",
+     "ourHps": [
+      172,
+      157,
+      202
+     ]
+    }
+   },
+   "shown": [
+    {
+     "ms": 12048,
+     "acts": {
+      "ours": {
+       "kind": "move",
+       "slot": 2,
+       "mega": false
+      },
+      "opp": {
+       "kind": "move",
+       "move": "earthquake",
+       "mega": false
+      }
+     },
+     "how": {},
+     "pred": {
+      "ourHps": [
+       172,
+       157,
+       202
+      ],
+      "ourActive": 1,
+      "oppActive": 1,
+      "oppHpPct": 82,
+      "oppHps": {
+       "1": 82,
+       "2": 100,
+       "4": 100
+      },
+      "first": "us"
+     },
+     "fields": {
+      "ourHps": {
+       "0": "172",
+       "1": "157",
+       "2": "202"
+      },
+      "ourActive": "1",
+      "oppActive": "1",
+      "oppHp": "82"
+     }
+    }
+   ]
+  },
+  {
+   "input": {
+    "ours": {
+     "kind": "switch",
+     "to": 2
+    },
+    "opp": {
+     "kind": "move",
+     "move": "earthquake",
+     "mega": false
+    },
+    "ourMega": false,
+    "oppMega": false,
+    "after": {
+     "ourActive": 2,
+     "ourHp": 118,
+     "ourStatus": "",
+     "oppActive": 1,
+     "oppHpPct": 64,
+     "oppStatus": "tox",
+     "ourHps": [
+      172,
+      157,
+      118
+     ]
+    }
+   },
+   "shown": [
+    {
+     "ms": 12264,
+     "acts": {
+      "ours": {
+       "kind": "switch",
+       "to": 2
+      },
+      "opp": {
+       "kind": "move",
+       "move": "earthquake",
+       "mega": false
+      }
+     },
+     "how": {},
+     "pred": {
+      "ourHps": [
+       172,
+       157,
+       123
+      ],
+      "ourActive": 2,
+      "oppActive": 1,
+      "oppHpPct": 64,
+      "oppHps": {
+       "1": 64,
+       "2": 100,
+       "4": 100
+      },
+      "first": "them"
+     },
+     "fields": {
+      "ourHps": {
+       "0": "172",
+       "1": "157",
+       "2": "123"
+      },
+      "ourActive": "2",
+      "oppActive": "1",
+      "oppHp": "64"
+     }
+    }
+   ]
+  },
+  {
+   "input": {
+    "ours": {
+     "kind": "move",
+     "slot": 0,
+     "mega": false
+    },
+    "opp": {
+     "kind": "move",
+     "move": "stealthrock",
+     "mega": false
+    },
+    "first": "them",
+    "ourMega": false,
+    "oppMega": false,
+    "after": {
+     "ourActive": 2,
+     "ourHp": 142,
+     "ourStatus": "",
+     "oppActive": 1,
+     "oppHpPct": 0,
+     "oppStatus": "",
+     "ourHps": [
+      172,
+      157,
+      142
+     ]
+    }
+   },
+   "shown": [
+    {
+     "ms": 19804,
+     "acts": {
+      "ours": {
+       "kind": "move",
+       "slot": 0,
+       "mega": false
+      },
+      "opp": {
+       "kind": "move",
+       "move": "stealthrock",
+       "mega": false
+      }
+     },
+     "how": {},
+     "pred": {
+      "ourHps": [
+       172,
+       157,
+       130
+      ],
+      "ourActive": 2,
+      "oppActive": 1,
+      "oppHpPct": 0,
+      "oppHps": {
+       "1": 0,
+       "2": 100,
+       "4": 100
+      },
+      "first": "them"
+     },
+     "fields": {
+      "ourHps": {
+       "0": "172",
+       "1": "157",
+       "2": "130"
+      },
+      "ourActive": "2",
+      "oppActive": "1",
+      "oppHp": "0"
+     }
+    }
+   ]
+  },
+  {
+   "replace": {
+    "oppTo": 4,
+    "ourHps": [
+     172,
+     157,
+     142
+    ],
+    "oppHpPct": 100
+   },
+   "shown": [
+    {
+     "ms": 13733,
+     "acts": {
+      "oppTo": 4
+     },
+     "pred": {
+      "ourHps": [
+       172,
+       157,
+       142
+      ],
+      "ourActive": -1,
+      "oppActive": 4,
+      "oppHpPct": 100
+     }
+    }
+   ]
+  },
+  {
+   "input": {
+    "ours": {
+     "kind": "move",
+     "slot": 2,
+     "mega": false
+    },
+    "opp": {
+     "kind": "move",
+     "move": "flashcannon",
+     "mega": false
+    },
+    "first": "us",
+    "ourMega": false,
+    "oppMega": false,
+    "after": {
+     "ourActive": 2,
+     "ourHp": 154,
+     "ourStatus": "",
+     "oppActive": 4,
+     "oppHpPct": 100,
+     "oppStatus": "",
+     "ourHps": [
+      172,
+      157,
+      154
+     ]
+    }
+   },
+   "shown": [
+    {
+     "ms": 28134,
+     "acts": {
+      "ours": {
+       "kind": "move",
+       "slot": 2,
+       "mega": false
+      },
+      "opp": {
+       "kind": "move",
+       "move": "flashcannon",
+       "mega": false
+      }
+     },
+     "how": {},
+     "pred": {
+      "ourHps": [
+       172,
+       157,
+       154
+      ],
+      "ourActive": 2,
+      "oppActive": 4,
+      "oppHpPct": 100,
+      "oppHps": {
+       "1": 0,
+       "2": 100,
+       "4": 100
+      },
+      "first": "us"
+     },
+     "fields": {
+      "ourHps": {
+       "0": "172",
+       "1": "157",
+       "2": "154"
+      },
+      "ourActive": "2",
+      "oppActive": "4",
+      "oppHp": "100"
+     }
+    }
+   ]
+  },
+  {
+   "input": {
+    "ours": {
+     "kind": "switch",
+     "to": 1
+    },
+    "opp": {
+     "kind": "move",
+     "move": "flashcannon",
+     "mega": false
+    },
+    "ourMega": false,
+    "oppMega": false,
+    "after": {
+     "ourActive": 1,
+     "ourHp": 114,
+     "ourStatus": "",
+     "oppActive": 4,
+     "oppHpPct": 100,
+     "oppStatus": "",
+     "ourHps": [
+      172,
+      114,
+      154
+     ]
+    }
+   },
+   "shown": [
+    {
+     "ms": 18683,
+     "acts": {
+      "ours": {
+       "kind": "switch",
+       "to": 1
+      },
+      "opp": {
+       "kind": "move",
+       "move": "flashcannon",
+       "mega": false
+      }
+     },
+     "how": {},
+     "pred": {
+      "ourHps": [
+       172,
+       111,
+       154
+      ],
+      "ourActive": 1,
+      "oppActive": 4,
+      "oppHpPct": 100,
+      "oppHps": {
+       "1": 0,
+       "2": 100,
+       "4": 100
+      },
+      "first": "them"
+     },
+     "fields": {
+      "ourHps": {
+       "0": "172",
+       "1": "111",
+       "2": "154"
+      },
+      "ourActive": "1",
+      "oppActive": "4",
+      "oppHp": "100"
+     }
+    }
+   ]
+  },
+  {
+   "input": {
+    "ours": {
+     "kind": "move",
+     "slot": 3,
+     "mega": false
+    },
+    "opp": {
+     "kind": "move",
+     "move": "thunderbolt",
+     "mega": false
+    },
+    "first": "them",
+    "ourMega": false,
+    "oppMega": false,
+    "after": {
+     "ourActive": 1,
+     "ourHp": 131,
+     "ourStatus": "",
+     "oppActive": 4,
+     "oppHpPct": 100,
+     "oppStatus": "",
+     "ourHps": [
+      172,
+      131,
+      154
+     ]
+    }
+   },
+   "shown": [
+    {
+     "ms": 12945,
+     "acts": {
+      "ours": {
+       "kind": "move",
+       "slot": 3,
+       "mega": false
+      },
+      "opp": {
+       "kind": "move",
+       "move": "thunderbolt",
+       "mega": false
+      }
+     },
+     "how": {},
+     "pred": {
+      "ourHps": [
+       172,
+       157,
+       154
+      ],
+      "ourActive": 1,
+      "oppActive": 4,
+      "oppHpPct": 100,
+      "oppHps": {
+       "1": 0,
+       "2": 100,
+       "4": 100
+      },
+      "first": "them"
+     },
+     "fields": {
+      "ourHps": {
+       "0": "172",
+       "1": "157",
+       "2": "154"
+      },
+      "ourActive": "1",
+      "oppActive": "4",
+      "oppHp": "100"
+     }
+    }
+   ]
+  },
+  {
+   "input": {
+    "ours": {
+     "kind": "move",
+     "slot": 3,
+     "mega": false
+    },
+    "opp": {
+     "kind": "move",
+     "move": "thunderbolt",
+     "mega": false
+    },
+    "first": "them",
+    "ourMega": false,
+    "oppMega": false,
+    "after": {
+     "ourActive": 1,
+     "ourHp": 146,
+     "ourStatus": "par",
+     "oppActive": 4,
+     "oppHpPct": 100,
+     "oppStatus": "",
+     "ourHps": [
+      172,
+      146,
+      154
+     ]
+    }
+   },
+   "shown": [
+    {
+     "ms": 8288,
+     "acts": {
+      "ours": {
+       "kind": "move",
+       "slot": 3,
+       "mega": false
+      },
+      "opp": {
+       "kind": "move",
+       "move": "thunderbolt",
+       "mega": false
+      }
+     },
+     "how": {},
+     "pred": {
+      "ourHps": [
+       172,
+       107,
+       154
+      ],
+      "ourActive": 1,
+      "oppActive": 4,
+      "oppHpPct": 100,
+      "oppHps": {
+       "1": 0,
+       "2": 100,
+       "4": 100
+      },
+      "first": "them"
+     },
+     "fields": {
+      "ourHps": {
+       "0": "172",
+       "1": "107",
+       "2": "154"
+      },
+      "ourActive": "1",
+      "oppActive": "4",
+      "oppHp": "100"
+     }
+    }
+   ]
+  },
+  {
+   "input": {
+    "ours": {
+     "kind": "move",
+     "slot": 3,
+     "mega": false
+    },
+    "opp": {
+     "kind": "move",
+     "move": "thunderbolt",
+     "mega": false
+    },
+    "first": "them",
+    "ourMega": false,
+    "oppMega": false,
+    "after": {
+     "ourActive": 1,
+     "ourHp": 157,
+     "ourStatus": "par",
+     "oppActive": 4,
+     "oppHpPct": 100,
+     "oppStatus": "",
+     "ourHps": [
+      172,
+      157,
+      154
+     ]
+    }
+   },
+   "shown": [
+    {
+     "ms": 18633,
+     "acts": {
+      "ours": {
+       "kind": "move",
+       "slot": 3,
+       "mega": false
+      },
+      "opp": {
+       "kind": "move",
+       "move": "thunderbolt",
+       "mega": false
+      }
+     },
+     "how": {},
+     "pred": {
+      "ourHps": [
+       172,
+       122,
+       154
+      ],
+      "ourActive": 1,
+      "oppActive": 4,
+      "oppHpPct": 100,
+      "oppHps": {
+       "1": 0,
+       "2": 100,
+       "4": 100
+      },
+      "first": "them"
+     },
+     "fields": {
+      "ourHps": {
+       "0": "172",
+       "1": "122",
+       "2": "154"
+      },
+      "ourActive": "1",
+      "oppActive": "4",
+      "oppHp": "100"
+     }
+    }
+   ]
+  },
+  {
+   "input": {
+    "ours": {
+     "kind": "none"
+    },
+    "opp": {
+     "kind": "move",
+     "move": "thunderbolt",
+     "mega": false
+    },
+    "ourMega": false,
+    "oppMega": false,
+    "after": {
+     "ourActive": 1,
+     "ourHp": 89,
+     "ourStatus": "par",
+     "oppActive": 4,
+     "oppHpPct": 100,
+     "oppStatus": "",
+     "ourHps": [
+      172,
+      89,
+      154
+     ]
+    }
+   },
+   "shown": [
+    {
+     "ms": 14710,
+     "acts": {
+      "ours": {
+       "kind": "move",
+       "slot": 2,
+       "mega": false
+      },
+      "opp": {
+       "kind": "move",
+       "move": "thunderbolt",
+       "mega": false
+      }
+     },
+     "how": {},
+     "pred": {
+      "ourHps": [
+       172,
+       157,
+       154
+      ],
+      "ourActive": 1,
+      "oppActive": 4,
+      "oppHpPct": 100,
+      "oppHps": {
+       "1": 0,
+       "2": 100,
+       "4": 100
+      },
+      "first": "us"
+     },
+     "fields": {
+      "ourHps": {
+       "0": "172",
+       "1": "157",
+       "2": "154"
+      },
+      "ourActive": "1",
+      "oppActive": "4",
+      "oppHp": "100"
+     }
+    },
+    {
+     "ms": 15459,
+     "acts": {
+      "ours": {
+       "kind": "none"
+      },
+      "opp": {
+       "kind": "move",
+       "move": "thunderbolt",
+       "mega": false
+      }
+     },
+     "how": {},
+     "pred": {
+      "ourHps": [
+       172,
+       54,
+       154
+      ],
+      "ourActive": 1,
+      "oppActive": 4,
+      "oppHpPct": 100,
+      "oppHps": {
+       "1": 0,
+       "2": 100,
+       "4": 100
+      },
+      "first": "them"
+     },
+     "fields": {
+      "ourHps": {
+       "0": "172",
+       "1": "54",
+       "2": "154"
+      },
+      "ourActive": "1",
+      "oppActive": "4",
+      "oppHp": "100"
+     }
+    }
+   ]
+  },
+  {
+   "input": {
+    "ours": {
+     "kind": "move",
+     "slot": 3,
+     "mega": false
+    },
+    "opp": {
+     "kind": "move",
+     "move": "thunderbolt",
+     "mega": false
+    },
+    "first": "them",
+    "ourMega": false,
+    "oppMega": false,
+    "after": {
+     "ourActive": 1,
+     "ourHp": 100,
+     "ourStatus": "",
+     "oppActive": 4,
+     "oppHpPct": 100,
+     "oppStatus": "",
+     "ourHps": [
+      172,
+      100,
+      154
+     ]
+    }
+   },
+   "shown": [
+    {
+     "ms": 7957,
+     "acts": {
+      "ours": {
+       "kind": "move",
+       "slot": 3,
+       "mega": false
+      },
+      "opp": {
+       "kind": "move",
+       "move": "thunderbolt",
+       "mega": false
+      }
+     },
+     "how": {},
+     "pred": {
+      "ourHps": [
+       172,
+       0,
+       154
+      ],
+      "ourActive": 1,
+      "oppActive": 4,
+      "oppHpPct": 100,
+      "oppHps": {
+       "1": 0,
+       "2": 100,
+       "4": 100
+      },
+      "first": "them"
+     },
+     "fields": {
+      "ourHps": {
+       "0": "172",
+       "1": "0",
+       "2": "154"
+      },
+      "ourActive": "1",
+      "oppActive": "4",
+      "oppHp": "100"
+     }
+    }
+   ]
+  },
+  {
+   "input": {
+    "ours": {
+     "kind": "move",
+     "slot": 3,
+     "mega": false
+    },
+    "opp": {
+     "kind": "move",
+     "move": "thunderbolt",
+     "mega": false
+    },
+    "first": "them",
+    "ourMega": false,
+    "oppMega": false,
+    "after": {
+     "ourActive": 1,
+     "ourHp": 111,
+     "ourStatus": "",
+     "oppActive": 4,
+     "oppHpPct": 100,
+     "oppStatus": "",
+     "ourHps": [
+      172,
+      111,
+      154
+     ]
+    }
+   },
+   "shown": [
+    {
+     "ms": 6469,
+     "acts": {
+      "ours": {
+       "kind": "move",
+       "slot": 3,
+       "mega": false
+      },
+      "opp": {
+       "kind": "move",
+       "move": "thunderbolt",
+       "mega": false
+      }
+     },
+     "how": {},
+     "pred": {
+      "ourHps": [
+       172,
+       0,
+       154
+      ],
+      "ourActive": 1,
+      "oppActive": 4,
+      "oppHpPct": 100,
+      "oppHps": {
+       "1": 0,
+       "2": 100,
+       "4": 100
+      },
+      "first": "them"
+     },
+     "fields": {
+      "ourHps": {
+       "0": "172",
+       "1": "0",
+       "2": "154"
+      },
+      "ourActive": "1",
+      "oppActive": "4",
+      "oppHp": "100"
+     }
+    }
+   ]
+  }
+ ],
+ "startedAt": "2026-12-01T12:52:22.146Z",
+ "endedAt": "2026-12-01T13:00:10.778Z",
+ "outcome": "勝ち"
+}
