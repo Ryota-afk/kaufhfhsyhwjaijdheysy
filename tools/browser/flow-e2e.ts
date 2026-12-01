@@ -9,6 +9,7 @@ import { createRequire } from 'node:module';
 import { loadShowdown, FORMAT } from '../showdown/load.ts';
 import { makeRunner } from '../../src/engine/runner.ts';
 import { shownPercent } from '../../src/infer/calc.ts';
+import { revealFoe } from '../../src/learn/viewer.ts';
 import type { Action, Position, StatusID } from '../../src/engine/position.ts';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -36,7 +37,7 @@ const pickAct = (b: any, si: number, xs: Action[]) => {
   if (REVIVE && rv.length && b.sides[si].pokemon.some((p: any) => p.fainted)) return rv[0];
   const pv = xs.filter(a => isPivot(b, si, a)); return pv.length && rand() < PIVOT ? pick(pv) : pick(xs);
 };
-let downClicks = 0, pivotButtons = 0, pivots = 0, pivotFixes = 0, pivotWrong = 0, plain = 0, plainFixes = 0, plainWrong = 0;
+let otherItemFills = 0, downClicks = 0, pivotButtons = 0, pivots = 0, pivotFixes = 0, pivotWrong = 0, plain = 0, plainFixes = 0, plainWrong = 0;
 const setOf = (m: any) => ({ species: m.species, item: toID(m.item), ability: toID(m.ability), nature: m.nature, evs: m.evs, moves: m.moves.map(toID) });
 
 const server = spawn('npx', ['vite', 'preview', '--port', '4181', '--strictPort'], { stdio: 'ignore', detached: true });
@@ -131,6 +132,7 @@ for (let g = 0; g < GAMES; g++) {
       if (oppNeeds) b.choose('p2', truth.choiceString(1, pick(truth.legalActions(1))));
     }
     const lines = (b.log as string[]).slice(from);
+    if (process.env.DUMPT === `${g}:${t}`) console.log(lines.filter(l => !/^\|(t:|split|)$/.test(l) && !l.startsWith('|t:') && !l.startsWith('|split')).join('\n'));
     const v0hps: number[] = await page.evaluate(() => (window as any).__battle.view.pos.sides[0].mons.map((m: any) => m.hp));
     const own = (l: string) => !l.includes('[from]') || l.includes('[from] lockedmove');
     ops = 0;
@@ -178,6 +180,16 @@ for (let g = 0; g < GAMES; g++) {
     if (await setSel('#t-ouractive', String(ourNow))) await waitPred();
     await setNum('#t-opphp', shownPercent(b.sides[1].active[0].hp, b.sides[1].active[0].maxhp));
     for (const el of await page.$$('input.t-oppother')) { const i = Number(await el.getAttribute('data-i')); const pct = pctOf(i); if (pct !== null) await setNum(`input.t-oppother[data-i="${i}"]`, pct); }
+    // 場から下がった相手のポケモンの持ち物の表示（ドラゴンテールで出される前に食べたきのみ等）を、その欄に日本語名で入れる
+    const otherItemsWant: Record<number, string> = {};
+    for (const el of await page.$$('input.t-oppotheritem')) {
+      const i = Number(await el.getAttribute('data-i'));
+      const p = b.sides[1].pokemon.find((q: any) => oppIdxOf(q) === i);
+      const it = p ? revealFoe(dex, lines, 0, p.species.name).item : undefined;
+      if (!it || process.env.NOOTHERITEMS) continue;
+      await page.fill(`#t-oppotheritem-${i}`, ja.items[dex.items.get(it).id] ?? it); ops++; otherItemFills++;
+      otherItemsWant[i] = it;
+    }
     await downBtn('#t-oppdown', b.sides[1].active[0].fainted || b.sides[1].active[0].hp <= 0);
     await downBtn('#t-ourdown', b.sides[0].active[0].fainted || b.sides[0].active[0].hp <= 0);
     const th = truthHps();
@@ -192,6 +204,11 @@ for (let g = 0; g < GAMES; g++) {
     await setSel('#t-ourstatus', b.sides[0].active[0].fainted ? (await page.$eval('#t-ourstatus', (x: any) => x.value)) : (b.sides[0].active[0].status || ''));
     await setSel('#t-oppstatus', b.sides[1].active[0].fainted ? (await page.$eval('#t-oppstatus', (x: any) => x.value)) : (b.sides[1].active[0].status || ''));
     await page.click('#t-record'); ops++;
+    if (Object.keys(otherItemsWant).length) {
+      const doc = JSON.parse(await page.evaluate(() => localStorage.getItem('champions.currentBattle')) ?? '{}');
+      const got = doc.turns?.[doc.turns.length - 1]?.input?.oppItems ?? {};
+      for (const [i, it] of Object.entries(otherItemsWant)) if (dex.items.get(got[i] ?? '').id !== dex.items.get(it).id) note('下がったポケモンの持ち物', `試合${g} ターン${t}：入れた ${it} ／ 記録 ${got[i]}`);
+    }
     if (wrongMon && process.env.WHY_DUMP) { const d = await page.evaluate(() => localStorage.getItem('champions.currentBattle')); writeFileSync(`${process.env.WHY_DUMP}/g${g}t${t}.json`, d ?? ''); }
     const msg = await page.$eval('#t-msg', (x: any) => x.textContent).catch(() => '');
     if (msg) { note('記録できない', `試合${g} ターン${t}：${msg}`); break; }
@@ -234,7 +251,7 @@ for (let g = 0; g < GAMES; g++) {
 await browser.close();
 try { process.kill(-server.pid!); } catch { /* もう止まっている */ }
 console.log(`試合 ${GAMES}、ターン ${turns}、死に出し ${replaces}、決着 ${ends}。1ターンの操作の平均 ${(opsTotal / Math.max(1, opsTurns)).toFixed(1)}回`);
-console.log(`「倒れた」のボタンを押した回数 ${downClicks}、交代先のボタンで入れたターン ${pivotButtons}、相手の復活のボタンを押したターン ${revives}`);
+console.log(`「倒れた」のボタンを押した回数 ${downClicks}、交代先のボタンで入れたターン ${pivotButtons}、相手の復活のボタンを押したターン ${revives}、下がったポケモンの持ち物を入れた回数 ${otherItemFills}`);
 console.log(`こちらの HP の予想（場のポケモンを直して予想し直した後）：交代技のターン ${pivots}：直した欄 ${pivotFixes}、うち別のポケモンを外した欄 ${pivotWrong}／ほかのターン ${plain}：直した欄 ${plainFixes}、うち別のポケモンを外した欄 ${plainWrong}`);
 console.log(Object.keys(bad).length ? `ずれ：${JSON.stringify(bad)}` : 'ずれ：なし');
 for (const x of samples) console.log('  ' + x);

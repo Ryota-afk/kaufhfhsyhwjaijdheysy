@@ -545,6 +545,7 @@ function bindTurn(radio: (n: string) => string) {
   const hpOf = (i: number) => Number((document.querySelector(`.t-ourhp[data-i="${i}"]`) as HTMLInputElement).value);
   let pred: any = null;
   const otherVals = new Map<number, { v: string; touched: boolean }>();
+  const otherItems = new Map<number, string>();
   // 相手のポケモンで、ターンの後の場のポケモンではないが、そのターンに場にいたポケモン（ターンの始めの場のポケモン・交代先）の HP の欄
   const renderOppOthers = () => {
     const wrap = document.getElementById('opp-other-wrap')!;
@@ -553,8 +554,25 @@ function bindTurn(radio: (n: string) => string) {
     const ids: number[] = [];
     if (startOpp !== after) ids.push(startOpp);
     if (opp.startsWith('switch')) { const to = Number(opp.split(' ')[1]); if (to !== after && !ids.includes(to)) ids.push(to); }
-    wrap.innerHTML = ids.map(i => { const o = otherVals.get(i); const v = o?.v ?? String(pred?.oppHps?.[i] ?? view.opp[i].hpPct); return `<span>${esc(jn('species', doc!.setup.oppSpecies[i]))}（場から下がった。下がる前に見えた%。倒れたら0）</span><span><input class="t-oppother big num" data-i="${i}" type="number" inputmode="numeric" min="0" max="100" value="${esc(v)}"${o?.touched ? ' data-touched="1"' : ''}> %</span>`; }).join('');
+    wrap.querySelectorAll<HTMLInputElement>('input.t-oppotheritem').forEach(x => otherItems.set(Number(x.dataset.i), x.value));
+    // 下がったポケモンの持ち物の発動（ドラゴンテールで出される前に食べたきのみ等。あったときだけ）。候補のボタンは推定の上位の持ち物
+    const itemRow = (i: number) => {
+      const name = esc(jn('species', doc!.setup.oppSpecies[i]));
+      const chips = (view.summaries[i]?.items ?? []).filter((x: any) => x.name && x.p >= 0.02).slice(0, 4)
+        .map((x: any) => `<button type="button" class="chip otheritem" data-fill="t-oppotheritem-${i}" data-v="${esc(jn('items', x.name))}">${esc(jn('items', x.name))}</button>`).join('');
+      return `<span>${name}の持ち物が出た（あったときだけ）</span><span>${chips} <input id="t-oppotheritem-${i}" class="t-oppotheritem" data-i="${i}" list="dl-items2" placeholder="なし" value="${esc(otherItems.get(i) ?? '')}"></span>`;
+    };
+    wrap.innerHTML = ids.map(i => { const o = otherVals.get(i); const v = o?.v ?? String(pred?.oppHps?.[i] ?? view.opp[i].hpPct); return `<span>${esc(jn('species', doc!.setup.oppSpecies[i]))}（場から下がった。下がる前に見えた%。倒れたら0）</span><span><input class="t-oppother big num" data-i="${i}" type="number" inputmode="numeric" min="0" max="100" value="${esc(v)}"${o?.touched ? ' data-touched="1"' : ''}> %</span>${itemRow(i)}`; }).join('');
     wrap.querySelectorAll<HTMLInputElement>('input.t-oppother').forEach(x => x.addEventListener('input', () => { x.dataset.touched = '1'; }));
+    wrap.querySelectorAll<HTMLButtonElement>('button.chip.otheritem').forEach(btn => {
+      const el = document.getElementById(btn.dataset.fill!) as HTMLInputElement;
+      btn.classList.toggle('on', el.value === btn.dataset.v);
+      btn.addEventListener('click', () => {
+        const on = el.value !== btn.dataset.v;
+        el.value = on ? btn.dataset.v! : '';
+        wrap.querySelectorAll<HTMLButtonElement>(`button.chip[data-fill="${btn.dataset.fill}"]`).forEach(b => b.classList.toggle('on', on && b === btn));
+      });
+    });
   };
   // こちらの HP の名札：（場）（控え）（倒れた）
   const labels = () => {
@@ -787,6 +805,14 @@ async function recordTurn() {
   const oppHpPct = Number((document.getElementById('t-opphp') as HTMLInputElement).value);
   const oppHps: Record<number, number> = {};
   document.querySelectorAll<HTMLInputElement>('input.t-oppother').forEach(x => { oppHps[Number(x.dataset.i)] = Number(x.value); });
+  // 場から下がった相手のポケモンの持ち物の発動
+  const oppItems: Record<number, string> = {};
+  for (const x of document.querySelectorAll<HTMLInputElement>('input.t-oppotheritem')) {
+    if (!x.value) continue;
+    const it = resolve('items', x.value);
+    if (!it) { msgEl.textContent = `${jn('species', doc!.setup.oppSpecies[Number(x.dataset.i)])}の持ち物の名前が分かりません。`; return; }
+    oppItems[Number(x.dataset.i)] = it;
+  }
   // さいきのいのりで復活したポケモン。相手が倒れたときの交代先は、記録の後の死に出しの画面で選ぶ
   const ourRev = revived('t-ourrev', 'row-ourrev'), oppRev = revived('t-opprev', 'row-opprev');
   const ourStatus = (document.getElementById('t-ourstatus') as HTMLSelectElement).value as StatusID;
@@ -798,6 +824,7 @@ async function recordTurn() {
     ours, opp: oppAct, first: ours.kind === 'move' && oppAct.kind === 'move' ? first : undefined,
     // 急所は、印をつけたときだけ「急所だった」。つけていなければ分からない（undefined）として計算する
     critOnOpp: critOpp ? true : undefined, critOnUs: critUs ? true : undefined,
+    ...(Object.keys(oppItems).length ? { oppItems } : {}),
     oppItem: oppItem || undefined, oppAbility: oppAbility || undefined,
     ourMega: !!(document.getElementById('t-ourmega') as HTMLInputElement | null)?.checked, oppMega: !!(document.getElementById('t-oppmega') as HTMLInputElement | null)?.checked,
     after: { ourActive, ourHp: ourHps[ourActive], ourStatus, oppActive, oppHpPct, oppStatus, ourHps, oppHps: Object.keys(oppHps).length ? oppHps : undefined },
