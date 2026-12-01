@@ -8,11 +8,12 @@ export interface SetCand {
   item: string; ability: string; nature: string; evs: Stats;
   moves: string[];        // 決まっている技（上位構築の型は4つ。generic は空）
   pool?: string[];        // generic の技の候補（ここから4つ）
+  poolW?: number[];       // generic の技の候補の選ばれやすさ（pool と同じ並び）。上位構築の型でその技を持つ割合が高いほど大きい
 }
 export interface PriorEntry {
   name: string; seedCount: number; otherWeight: number;
   seed: { w: number; item: string; ability: string; nature: string; evs: Stats; moves: string[] }[];
-  generic: { role: string; pool: string[]; abilities: string[]; items: { item: string; w: number }[]; spreads: { nature: string; evs: Stats; w: number }[] }[];
+  generic: { role: string; pool: string[]; poolW?: number[]; abilities: string[]; items: { item: string; w: number }[]; spreads: { nature: string; evs: Stats; w: number }[] }[];
 }
 
 const toID = (s: string) => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -24,10 +25,14 @@ export function expandPrior(e: PriorEntry): SetCand[] {
   const seedMass = e.seed.length ? 1 - e.otherWeight : 0;
   for (const s of e.seed) out.push({ prior: seedMass * s.w / seedTotal, generic: false, item: s.item, ability: s.ability, nature: s.nature, evs: s.evs, moves: s.moves });
   const genMass = 1 - seedMass;
+  // generic の技の選ばれやすさ：Smogon の統計の技の採用率があればそれ、なければ 1 ＋ 9 ×（上位構築の型でその技を持つ割合）
+  // （前は候補から同じ確率で選んでいたので、わるだくみ等の上位構築にない技が見えると、ほぼ全部の型が持つ技まで低い確率になった）
+  const share = (mv: string) => e.seed.length ? e.seed.filter(x => x.moves.some(m => toID(m) === toID(mv))).length / e.seed.length : 0;
   for (const g of e.generic) {
     const roleMass = genMass / e.generic.length;
+    const poolW = g.poolW?.length === g.pool.length ? g.poolW.map(w => Math.max(w, 0.01)) : g.pool.map(mv => 1 + 9 * share(mv));
     for (const ab of g.abilities) for (const it of g.items) for (const sp of g.spreads) {
-      out.push({ prior: roleMass / g.abilities.length * it.w * sp.w, generic: true, role: g.role, item: it.item, ability: ab, nature: sp.nature, evs: sp.evs, moves: [], pool: g.pool });
+      out.push({ prior: roleMass / g.abilities.length * it.w * sp.w, generic: true, role: g.role, item: it.item, ability: ab, nature: sp.nature, evs: sp.evs, moves: [], pool: g.pool, poolW });
     }
   }
   const total = out.reduce((a, c) => a + c.prior, 0);
@@ -96,10 +101,15 @@ export class OpponentSet {
     this.cands.forEach((c, i) => {
       const p = post[i]; if (!p) return;
       if (!c.generic) { for (const mv of c.moves) m.set(mv, (m.get(mv) ?? 0) + p); return; }
-      // generic：見えた技は確定。残りの枠は、候補の残りから等しく選ぶ
-      const pool = c.pool ?? []; const rest = pool.filter(x => !R.has(toID(x)));
-      const slots = Math.min(4, pool.length) - R.size;
-      for (const mv of pool) m.set(mv, (m.get(mv) ?? 0) + p * (R.has(toID(mv)) ? 1 : rest.length ? slots / rest.length : 0));
+      // generic：見えた技は確定。残りの枠は、候補の残りから選ばれやすさに応じて選ぶ（重みつきで slots 回、戻さずに選ぶときの入る確率の近似）
+      const pool = c.pool ?? []; const restIdx = pool.map((x, k) => k).filter(k => !R.has(toID(pool[k])));
+      const slots = Math.max(0, Math.min(4, pool.length) - R.size);
+      const wOf = (k: number) => c.poolW?.[k] ?? 1;
+      const W = restIdx.reduce((a, k) => a + wOf(k), 0);
+      pool.forEach((mv, k) => {
+        const inc = R.has(toID(mv)) ? 1 : !W ? 0 : slots >= restIdx.length ? 1 : 1 - Math.pow(1 - wOf(k) / W, slots);
+        m.set(mv, (m.get(mv) ?? 0) + p * inc);
+      });
     });
     return new Map([...m.entries()].sort((a, b) => b[1] - a[1]));
   }
@@ -112,9 +122,15 @@ export class OpponentSet {
     let moves = c.moves;
     if (c.generic) {
       const R = new Set(this.moves.map(toID));
-      const rest = (c.pool ?? []).filter(x => !R.has(toID(x)));
+      const pool = c.pool ?? [];
+      const rest = pool.map((x, k) => ({ x, w: c.poolW?.[k] ?? 1 })).filter(o => !R.has(toID(o.x)));
       const pick = [...this.moves];
-      while (pick.length < 4 && rest.length) pick.push(rest.splice(Math.floor(rand() * rest.length), 1)[0]);
+      // 残りの技は、選ばれやすさに応じて戻さずに選ぶ
+      while (pick.length < 4 && rest.length) {
+        let r = rand() * rest.reduce((a, o) => a + o.w, 0), j = 0;
+        for (; j < rest.length - 1; j++) { r -= rest[j].w; if (r <= 0) break; }
+        pick.push(rest.splice(j, 1)[0].x);
+      }
       moves = pick;
     }
     return { item: c.item, ability: c.ability, nature: c.nature, evs: c.evs, moves };

@@ -109,8 +109,10 @@ for (const sp of legalSpecies) {
     const spreads = topKeys(sm.spreads, 6);
     const spTotal = spreads.reduce((a, k) => a + sm.spreads[k], 0);
     if (pool.length >= 4 && items.length && spreads.length) {
+      // 技ごとの採用率（Smogon の統計。技の選ばれやすさに使う）
+      const poolW = pool.map(name => +((sm.moves as Record<string, number>)[toID(name)] / sm.count).toFixed(4));
       out[sp.id] = { name: sp.name, seedCount: n, otherWeight: 1 / (n + 1), seed, generic: [{
-        role: 'Smogon', pool, abilities,
+        role: 'Smogon', pool, poolW, abilities,
         items: items.map(k => ({ item: dex.items.get(k).name, w: sm.items[k] / itemTotal })),
         spreads: spreads.map(k => { const p = parseSpread(k); return { nature: dex.natures.get(p.nature).name, evs: p.evs, w: sm.spreads[k] / spTotal }; }),
       }] };
