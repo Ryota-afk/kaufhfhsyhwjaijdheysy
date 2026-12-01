@@ -55,7 +55,10 @@ export function sideTurnInput(dex: any, b: any, v: SideView, lines: string[], mi
   const mySide = b.sides[s], foeSide = b.sides[1 - s];
   const own = (l: string) => !l.includes('[from]') || l.includes('[from] lockedmove');
   const moveLines = lines.filter(l => /^\|move\|p[12]a:/.test(l) && own(l));
-  const foeMoveLine = lines.find(l => l.startsWith(`|move|${them}a: ${foeActiveBefore.name}|`) && own(l));
+  // 相手の場のポケモンが出した技（イリュージョンで化けていると、記録の行には化けた名前で出るので、名前では探さない。
+  // 1ターンに技を出せるのは場の1匹だけで、交代で出てきたポケモンは技を出さない）
+  void foeActiveBefore;
+  const foeMoveLine = lines.find(l => l.startsWith(`|move|${them}a: `) && own(l));
   const sw = foe?.kind === 'switch' ? v.foeIdx[foe.to] : -1;
   const opp: TurnInput['opp'] = sw >= 0 ? { kind: 'switch', to: sw }
     : foeMoveLine ? { kind: 'move', move: foeMoveLine.split('|')[3], mega: lines.some(l => l.startsWith(`|-mega|${them}a`)) } : { kind: 'none' };
