@@ -24,9 +24,13 @@ export function makeCalc(PS: any, FORMAT: string) {
     const s = p.sides[oppSide];
     const m = s.mons[s.active];
     const set: MonSet = { species, item: toID(c.item), ability: toID(c.ability), nature: c.nature, evs: c.evs, moves: c.moves.length ? c.moves.map(toID) : ['splash'] };
-    // HP は割合で持っている（m.hp を「最大HPに対する%」として受け取り、実数に直す）
+    // 盤面の HP は、盤面を作ったときの型（m.set）の実数。候補の最大HPに対する同じ割合に直す（相手の HP は画面の % しか分からない）。
+    // 前は実数のまま（最大HPを超える分だけ切っていた）で、HP の少ない型で作った盤面だと、候補の HP の割合が低くなり、
+    // げきりゅう等（HP 1/3 以下で強くなる）が本当は働かないのに働いていた（2026-12-01 種45、アシレーヌのアクアジェット）
     const maxhp = dex.species.get(species).baseStats.hp + c.evs.hp + 75;
-    s.mons[s.active] = { ...m, set, hp: Math.min(m.hp, maxhp) };
+    const oldMax = dex.species.get(m.set.species).baseStats.hp + (m.set.evs?.hp ?? 0) + 75;
+    const hp = m.hp <= 0 ? 0 : Math.max(1, Math.min(maxhp, Math.round(m.hp * maxhp / oldMax)));
+    s.mons[s.active] = { ...m, set, hp };
     return p;
   }
 
@@ -125,12 +129,13 @@ export function makeCalc(PS: any, FORMAT: string) {
    * （相手がシェルアーマー・カブトアーマーなら急所にならない）。
    * 相手の本当のHPは分からないので、before% に当たるHPの値を等しくありうるとして数える。
    */
-  function clueDamageToOpp(pos: Position, ourSide: 0 | 1, species: string, ourMove: string, before: number, after: number, crit: boolean | undefined): Clue {
+  // heal：ダメージの後に、HPを受けた側が自分で回復する技（じこさいせい等。最大HP×heal[0]/heal[1]を四捨五入。Showdown の battle-actions と同じ）を出したとき
+  function clueDamageToOpp(pos: Position, ourSide: 0 | 1, species: string, ourMove: string, before: number, after: number, crit: boolean | undefined, heal?: [number, number]): Clue {
     const cache = new Map<string, number>();
     const oppSide = (1 - ourSide) as 0 | 1;
     const pc = crit === undefined ? critChance(pos, ourSide, ourMove) : 0;
     return {
-      label: `${ourMove} で相手のHPが ${before}% → ${after}%${crit ? '（急所）' : crit === undefined ? '（急所は不明）' : ''}`,
+      label: `${ourMove} で相手のHPが ${before}% → ${after}%${heal ? '（相手の回復の後）' : ''}${crit ? '（急所）' : crit === undefined ? '（急所は不明）' : ''}`,
       like: (c: SetCand) => {
         const key = JSON.stringify([c.item, c.ability, c.nature, c.evs]);
         let p = cache.get(key);
@@ -148,7 +153,8 @@ export function makeCalc(PS: any, FORMAT: string) {
             let rolls: number[] | null;
             try { rolls = damageRolls(p2, ourSide, ourMove, cr); } catch { return null; }
             if (!rolls) { total += 16; continue; }
-            for (const d0 of rolls) { const d = endure(h) ? Math.min(d0, h - 1) : d0; total++; if (shownPercent(h - d, maxhp) === after) hit++; }
+            const healed = (x: number) => !heal || x <= 0 || x >= maxhp ? x : Math.min(maxhp, x + Math.round(maxhp * heal[0] / heal[1]));
+            for (const d0 of rolls) { const d = endure(h) ? Math.min(d0, h - 1) : d0; total++; if (shownPercent(healed(h - d), maxhp) === after) hit++; }
           }
           return total ? hit / total : 0;
         };
@@ -166,12 +172,12 @@ export function makeCalc(PS: any, FORMAT: string) {
    * 手がかり：相手の技で、こちらのHPが before から after（実数）になった。crit は急所の表示があったか。
    * crit が undefined（入れていない＝分からない）なら、急所でない場合と急所の場合を、急所の確率で混ぜる（候補の持ち物・特性で確率が変わる）。
    */
-  function clueDamageFromOpp(pos: Position, ourSide: 0 | 1, species: string, oppMove: string, before: number, after: number, crit: boolean | undefined): Clue {
+  function clueDamageFromOpp(pos: Position, ourSide: 0 | 1, species: string, oppMove: string, before: number, after: number, crit: boolean | undefined, heal?: [number, number]): Clue {
     const cache = new Map<string, number>();
     const oppSide = (1 - ourSide) as 0 | 1;
     const mv = dex.moves.get(oppMove);
     return {
-      label: `相手の ${oppMove} でこちらのHPが ${before} → ${after}${crit ? '（急所）' : crit === false ? '（急所でない）' : ''}`,
+      label: `相手の ${oppMove} でこちらのHPが ${before} → ${after}${heal ? '（こちらの回復の後）' : ''}${crit ? '（急所）' : crit === false ? '（急所でない）' : ''}`,
       like: (c: SetCand) => {
         const key = JSON.stringify([c.item, c.ability, c.nature, c.evs]);
         let p = cache.get(key);
@@ -181,10 +187,28 @@ export function makeCalc(PS: any, FORMAT: string) {
         const ours = p2.sides[ourSide].mons[p2.sides[ourSide].active];
         const ourMax = dex.species.get(ours.set.species).baseStats.hp + ours.set.evs.hp + 75;
         const endure = before === ourMax && (ours.set.ability === 'sturdy' || (ours.set.item === 'focussash' && !ours.itemGone));
+        // 打つ側（相手）の HP は画面の % しか分からないので、その % に当たる HP の値を等しくありうるとして数える
+        // （げきりゅう・もうか等の HP 1/3 以下で強くなる特性や、ふんか等の HP で威力が変わる技は、HP の値で結果が変わる。2026-12-01 種45）
+        const om0 = pos.sides[oppSide].mons[pos.sides[oppSide].active];
+        const oldMax = dex.species.get(om0.set.species).baseStats.hp + (om0.set.evs?.hp ?? 0) + 75;
+        const candMax = dex.species.get(species).baseStats.hp + c.evs.hp + 75;
+        const pct = shownPercent(om0.hp, oldMax);
+        const hs: number[] = [];
+        if (om0.hp > 0) for (let h = 1; h <= candMax; h++) if (shownPercent(h, candMax) === pct) hs.push(h);
+        if (!hs.length) hs.push(p2.sides[oppSide].mons[p2.sides[oppSide].active].hp);
+        const rollsAt = (h: number, cr: boolean): number[] | null => {
+          const sd = p2.sides[oppSide]; sd.mons[sd.active].hp = h;
+          try { return damageRolls(p2, oppSide, oppMove, cr); } catch { return null; }
+        };
         const chance = (cr: boolean) => {
-          let rolls: number[] | null;
-          try { rolls = damageRolls(p2, oppSide, oppMove, cr); } catch { rolls = null; }
-          return rolls ? rolls.filter(d => Math.max(0, before - (endure ? Math.min(d, before - 1) : d)) === after).length / 16 : 0;
+          // 回復の技は、倒れていなければ（満タンなら失敗）ダメージの後に最大HP×割合を四捨五入して回復する
+          const healed = (x: number) => !heal || x <= 0 || x >= ourMax ? x : Math.min(ourMax, x + Math.round(ourMax * heal[0] / heal[1]));
+          const fit = (rolls: number[] | null) => rolls ? rolls.filter(d => healed(Math.max(0, before - (endure ? Math.min(d, before - 1) : d))) === after).length / 16 : 0;
+          // 両端の HP で同じダメージなら、間も同じとして1回だけ数える
+          const lo = rollsAt(hs[0], cr), hi = hs.length > 1 ? rollsAt(hs[hs.length - 1], cr) : lo;
+          if (JSON.stringify(lo) === JSON.stringify(hi)) return fit(lo);
+          let sum = 0; for (const h of hs) sum += fit(rollsAt(h, cr));
+          return sum / hs.length;
         };
         const armor = ['battlearmor', 'shellarmor'].includes(toID(ours.set.ability));
         if (crit !== undefined || armor) p = chance(!!crit && !armor);

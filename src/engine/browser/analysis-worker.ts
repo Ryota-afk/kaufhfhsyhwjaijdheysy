@@ -19,7 +19,8 @@ self.onmessage = async (ev: MessageEvent) => {
   const msg = ev.data;
   try {
     if (msg.type === 'load') {
-      const [priors, teams, selections] = await Promise.all([msg.priorsUrl, msg.teamsUrl, msg.selectionsUrl].map((u: string) => fetch(u).then(r => r.json())));
+      // 型の割合等は更新されるので、毎回サーバーに新しい版があるか確かめる（古い版のまま計算しないように。変わっていなければ中身は送られない）
+      const [priors, teams, selections] = await Promise.all([msg.priorsUrl, msg.teamsUrl, msg.selectionsUrl].map((u: string) => fetch(u, { cache: 'no-cache' }).then(r => r.json())));
       // 対戦記録から数えた割合（まだ記録がなければ、ないまま）
       const learned = msg.learnedUrl ? await fetch(msg.learnedUrl, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null) : null;
       AnalyzerClass = makeAnalyzer(PS, FORMAT, priors, teams, selections, learned);

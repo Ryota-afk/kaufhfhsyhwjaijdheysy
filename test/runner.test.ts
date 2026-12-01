@@ -182,3 +182,23 @@ test('ためる技と天気・反動（2026-11-30）：晴れのソーラービ�
     assert.ok(!r.toPosition().sides[0].mons[0].vol?.recharge, `${name}：止めは残らない`);
   }
 });
+
+test('特性の変化が盤面に残る（2026-12-01 種43）：トレースで写した特性は次のターンも同じ。変わっていない盤面では、組み立てのトレースで写し直さない', async () => {
+  const { makeRunner } = await import('../src/engine/runner.ts');
+  const PS = loadShowdown(); const Runner = makeRunner(PS, FORMAT);
+  const mk = (species: string, item: string, ability: string, moves: string[]) => ({ set: { species, item, ability, nature: 'Timid', evs: { hp: 0, atk: 0, def: 0, spa: 32, spd: 0, spe: 32 }, moves }, hp: 999, status: '' as any });
+  const pos: any = { sides: [{ mons: [mk('Excadrill', 'lifeorb', 'Sand Rush', ['swordsdance']), mk('Tyranitar', '', 'Sand Stream', ['crunch']), mk('Gyarados', '', 'Intimidate', ['waterfall'])], active: 0 },
+    { mons: [{ ...mk('Alakazam', 'alakazite', 'Magic Guard', ['nastyplot']), mega: true }, mk('Greninja', '', 'Protean', ['surf']), mk('Garchomp', '', 'Rough Skin', ['earthquake'])], active: 0, megaUsed: true }],
+    field: { weather: { id: 'sandstorm', turns: 4 } } };
+  for (const ability of ['sandstream', undefined]) {
+    pos.sides[1].mons[0].vol = ability ? { ability } : undefined;
+    const r = new Runner(pos, 1);
+    const p = r.battle.sides[1].active[0];
+    // 写した特性があればそれ、なければメガフーディンの元の特性（トレース）。組み立てで出たドリュウズのすなかきを写していない
+    assert.equal(p.ability, ability ?? 'trace');
+    r.play({ kind: 'move', slot: 0 } as any, { kind: 'move', slot: 0 } as any);
+    // すなあらしのすなかきで、ドリュウズが先に動く
+    assert.ok(r.battle.log.slice(r.logStart).find((l: string) => l.startsWith('|move|'))!.startsWith('|move|p1a: Excadrill'));
+    assert.equal(r.toPosition().sides[1].mons[0].vol?.ability, ability);
+  }
+});

@@ -183,3 +183,29 @@ test('控え：記事の選出の枠どおりに3匹の組ができ、見えた�
   const i0 = BenchModel.inclusion(dist, []);
   assert.equal(i0[2] > i0[0], rG > 0.5);
 });
+
+test('ダメージ（こちらの実数）：相手が先に打ち、こちらがじこさいせいで回復したターンも、回復の分を入れて打った型の候補が残る（2026-12-01 ドヒドイデの件）', () => {
+  const cands = expandPrior(priors.species.salamence).filter(c => !c.generic && c.moves.includes('Double-Edge'));
+  const c = cands[0];
+  const tox = { species: 'Toxapex', item: '', ability: 'Regenerator', nature: 'Bold', evs: { hp: 32, atk: 0, def: 32, spa: 0, spd: 2, spe: 0 }, moves: ['recover'] };
+  const p = pos(mon(tox), mon({ species: 'Salamence', item: c.item, ability: c.ability, nature: c.nature, evs: c.evs, moves: ['Double-Edge'] }));
+  let used = 0;
+  for (let s = 1; s <= 20; s++) {
+    const q: Position = JSON.parse(JSON.stringify(p));
+    q.sides[0].mons[0].hp = 120;
+    const r = new ShowdownRunner(q, s);
+    const before = r.battle.sides[0].active[0].hp;
+    r.play({ kind: 'move', slot: 0 }, { kind: 'move', slot: 0 });
+    const log: string[] = r.battle.log;
+    const mi = log.findIndex(l => l.startsWith('|move|p2a: Salamence|Double-Edge'));
+    if (mi < 0 || !log.some(l => l.startsWith('|-heal|p1a: Toxapex'))) continue;
+    const crit = log.slice(mi, mi + 8).some(l => l.startsWith('|-crit|p1a'));
+    const after = r.battle.sides[0].active[0].hp;
+    const heal = PS.Dex.forFormat(FORMAT).moves.get('recover').heal as [number, number];
+    assert.ok(calc.clueDamageFromOpp(q, 0, 'Salamence', 'Double-Edge', before, after, crit, heal).like(c) > 0, `種${s}：${before}→${after}`);
+    // 回復を入れないと、HPが増えて終わったターンは合わない（前の作りで捨てていた理由）
+    if (after >= before) assert.equal(calc.clueDamageFromOpp(q, 0, 'Salamence', 'Double-Edge', before, after, crit).like(c), 0);
+    used++;
+  }
+  assert.ok(used >= 10, `回復が入ったターン ${used}`);
+});

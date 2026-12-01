@@ -21,6 +21,9 @@ export function makeRunner(PS: any, FORMAT: string) {
 
   class ShowdownRunner {
     battle: any;
+    // 盤面を組み立て終えた時点の記録の行数。これより前の行（先発を出す・メガシンカの姿にする・ひでり等の「出たとき」の効果）は、
+    // 組み立てのための行で、そのターンに起きたことではない
+    logStart = 0;
     pos: Position;
     /** raw が true なら、対戦の始まり（先発が出た直後、特性の効果も入った状態）のまま、盤面の状態で上書きしない。 */
     constructor(pos: Position, seed: number, raw = false) {
@@ -36,6 +39,7 @@ export function makeRunner(PS: any, FORMAT: string) {
         b.choose(i === 0 ? 'p1' : 'p2', `team ${order}`);
       }
       if (!raw) this.applyState();
+      this.logStart = b.log.length;
     }
 
     /** 今の Showdown の状態を、盤面の形に戻す（相手の HP は実数のまま）。追う一時的な状態は PosVolatiles にあるものだけ。 */
@@ -89,6 +93,8 @@ export function makeRunner(PS: any, FORMAT: string) {
             // 「動けなかった」側を止めるために置いた反動（stall）は残さない
             if (vv.mustrecharge && !vv.mustrecharge.stallMarker) v.recharge = vv.mustrecharge.duration ?? 1;
             if (p.types.join('/') !== p.species.types.join('/')) v.types = [...p.types];
+            // 特性が変わっている（トレースで写した・スキルスワップ等）。場から下がると戻る（へんしん中は残さない）
+            if (!p.transformed && p.ability !== p.baseAbility) v.ability = p.ability;
             if (p.abilityState?.protean || p.abilityState?.libero) v.proteanUsed = true;
             if (vv.unburden) v.unburden = true;
             if (p.abilityState?.fallen) v.fallen = p.abilityState.fallen;
@@ -220,6 +226,12 @@ export function makeRunner(PS: any, FORMAT: string) {
             }
             if (v.recharge) vol('mustrecharge', { duration: v.recharge });
             if (v.types) p.setType(v.types, true);
+            // 特性：盤面の特性にする。組み立てで先発を出したときのトレース等で、本当とは違う特性を写していることがあるので、
+            // 変わっていない盤面なら元の特性に戻す（前は組み立ての相手を写し直し、メガフーディンがすなかきを写して素早さ2倍になっていた。2026-12-01 種43）
+            if (!p.transformed) {
+              const wantAbility = v.ability ? toID(v.ability) : p.baseAbility;
+              if (p.ability !== wantAbility) { p.ability = wantAbility; p.abilityState = b.initEffectState({ id: wantAbility, target: p }); }
+            }
             if (v.proteanUsed && p.abilityState) { p.abilityState.protean = true; p.abilityState.libero = true; }
             if (v.unburden) vol('unburden', {});
             if (v.glaiverush) vol('glaiverush', {});

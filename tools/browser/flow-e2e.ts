@@ -112,6 +112,8 @@ for (let g = 0; g < GAMES; g++) {
     const l0 = truth.legalActions(0), l1 = truth.legalActions(1);
     const foeBefore = b.sides[1].active[0];
     const from = b.log.length, turnBefore = b.turn;
+    // ターンの始めの相手の HP%（さいせいりょくで下がったポケモンの「下がる前に見えた HP%」を、そのターンに表示がなかったときに使う）
+    const startPct = new Map<number, number>(b.sides[1].pokemon.map((q: any) => [oppIdxOf(q), shownPercent(q.hp, q.maxhp)]));
     let a0: Action | null = null, a1: Action | null = null, pivotTurn = false, isPivot0 = false;
     const ourBefore = ourIdxOf(b.sides[0].active[0]);
     for (let tries = 0; tries < 8; tries++) {
@@ -188,7 +190,16 @@ for (let g = 0; g < GAMES; g++) {
         else { await clickRadio('t-opppivot', String(bi)); oppPivotPicks++; }
       }
     }
-    for (const el of await page.$$('input.t-oppother')) { const i = Number(await el.getAttribute('data-i')); const pct = pctOf(i); if (pct !== null) await setNum(`input.t-oppother[data-i="${i}"]`, pct); }
+    // 場から下がった相手のポケモンは、画面で見える「下がる前の HP%」を入れる（さいせいりょくの回復は画面に出ない。サイトが足す）。
+    // 前は本当の今の HP%（回復の後）を入れていて、サイトが回復を二重に足していた（2026-12-01、メガドラミドロのクイックターン）
+    const shownBeforeLeave = (i: number) => {
+      const p = b.sides[1].pokemon.find((q: any) => oppIdxOf(q) === i);
+      if (!p || p.fainted || p.baseAbility !== 'regenerator') return pctOf(i);
+      let v: number | null = null;
+      for (const l of lines) { const m = /^\|-(damage|heal)\|p2a: ([^|]*)\|(\d+)\/100/.exec(l); if (m && m[2] === p.name && !l.includes('[silent]')) v = Number(m[3]); }
+      return v ?? startPct.get(i) ?? pctOf(i);
+    };
+    for (const el of await page.$$('input.t-oppother')) { const i = Number(await el.getAttribute('data-i')); const pct = shownBeforeLeave(i); if (pct !== null) await setNum(`input.t-oppother[data-i="${i}"]`, pct); }
     // 場から下がった相手のポケモンの持ち物の表示（ドラゴンテールで出される前に食べたきのみ等）を、その欄に日本語名で入れる
     const otherItemsWant: Record<number, string> = {};
     for (const el of await page.$$('input.t-oppotheritem')) {

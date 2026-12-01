@@ -97,6 +97,37 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
   const FIELD_KINDS: FieldKind[] = ['weather', 'terrain', ...SCREENS];
   /** 使い切りの持ち物（発動が見えたら、その持ち物はなくなる）。ふうせんは出てきたときに表示されるだけなので含めない（割れたかは再現で決める）。 */
   const consumable = (item: string) => { const it = dex.items.get(item); return it.isBerry || ['focussash', 'whiteherb', 'mentalherb', 'powerherb', 'redcard', 'ejectbutton', 'ejectpack', 'weaknesspolicy', 'boosterenergy', 'roomservice', 'throatspray', 'adrenalineorb', 'blunderpolicy', 'mirrorherb', 'cellbattery', 'absorbbulb', 'snowball', 'luminousmoss'].includes(it.id); };
+  // 自分の最大HPの決まった割合を回復する技（じこさいせい・はねやすめ等。Showdown の move.heal を持ち、自分が対象）
+  const selfHeal = (m: string) => { const mv = dex.moves.get(m); return !!mv.heal && mv.target === 'self'; };
+  // 再現の記録で、who（'p1a' か 'p2a'）の技 moveName が相手にダメージを与えたか（効果なし・外れ・失敗・ためるターン・まもる等なら false）。
+  // 回復の技と同じターンは、HPが増えて終わることがあり「HPが減った」で当たったかを見分けられないので、こちらで見る
+  const moveDamaged = (log: string[], who: 'p1a' | 'p2a', moveName: string) => {
+    const other = who === 'p1a' ? 'p2a' : 'p1a';
+    const i = log.findIndex(l => l.startsWith(`|move|${who}: `) && l.split('|')[3] === moveName && !l.includes('[from]'));
+    if (i < 0) return false;
+    for (let k = i + 1; k < log.length && !/^\|(move|turn|upkeep)\|?/.test(log[k]); k++) if (log[k].startsWith(`|-damage|${other}: `) && !log[k].includes('[from]')) return true;
+    return false;
+  };
+  // ダメージが、打つ側の今のHPや前に受けたダメージ（Showdown の damageCallback）、行動の順やこのターン・前のターンの出来事（basePowerCallback が
+  // queue・hurtBy 等を見る）で決まる技。ダメージの手がかりは盤面だけで計算するので、これらは型の手がかりにしない
+  // （しっぺがえしは、計算では「相手がもう動いた」扱いになり、いつも2倍で数えていた。2026-12-01 種24で見つかった）
+  const STATE_DAMAGE = new Set(['finalgambit', 'endeavor', 'counter', 'mirrorcoat', 'metalburst', 'comeuppance', 'bide',
+    'payback', 'avalanche', 'revenge', 'assurance', 'ragefist', 'stompingtantrum', 'temperflare', 'round', 'spitup', 'beatup', 'boltbeak', 'fishiousrend', 'retaliate', 'lashout']);
+  // ターンの途中で天気・フィールドが変わった（交代で出たポケモンのすなおこし等）か。ターンの終わりにすなあらし等のダメージ・回復が入る
+  const fieldMoved = (a: Position, b: Position) => (a.field?.weather?.id ?? '') !== (b.field?.weather?.id ?? '') || (a.field?.terrain?.id ?? '') !== (b.field?.terrain?.id ?? '');
+  // 受けた側（'p1a' か 'p2a'）の HP が、技のダメージ以外でも動いたターンか：こんらんしていた（自分を攻撃することがある）、
+  // または再現の記録で受けた側に [from] つきのダメージ・回復（こんらんの自分への攻撃等）か HP の書き換えがある
+  const otherHpChange = (log: string[], who: 'p1a' | 'p2a', confused: boolean) => confused ||
+    log.some(l => (l.startsWith(`|-damage|${who}: `) || l.startsWith(`|-heal|${who}: `)) && l.includes('[from]')) || log.some(l => l.startsWith(`|-sethp|${who}: `));
+  // 出たときに天気・フィールドを変える特性（ひでり・すなおこし等。Showdown の onStart で setWeather・setTerrain を呼ぶもの）
+  const FIELD_SETTERS = new Set(dex.abilities.all().filter((a: any) => /setWeather|setTerrain/.test(String(a.onStart ?? ''))).map((a: any) => a.id));
+  // その持ち物でメガシンカした姿の特性（メガストーンでなければ ''）
+  const megaAbility = (species: string, item: string) => {
+    const st: any = dex.items.get(item).megaStone; if (!st) return '';
+    const base = dex.species.get(species).baseSpecies;
+    const forme = Object.entries(st).find(([k]) => dex.species.get(k).baseSpecies === base)?.[1] as string | undefined;
+    return forme ? toID(dex.species.get(forme).abilities[0]) : '';
+  };
   const selfHpMove = (m: string) => { const mv = dex.moves.get(m); return !!(mv.drain || mv.recoil || mv.heal || mv.selfdestruct || mv.hasCrashDamage || mv.mindBlownRecoil || SELF_HP.has(mv.id)); };
 
   return class Analyzer {
@@ -206,7 +237,9 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         if (prev) {
           if (prev.boosts) m.boosts = prev.boosts; if (prev.vol) m.vol = prev.vol;
           // へんげんじざい・リベロでのタイプの変化は、その特性の型だけに引き継ぐ（特性が違う型では起きていない）
-          if (prev.vol?.proteanUsed && !['protean', 'libero'].includes(toID(set.ability))) { const v: any = { ...prev.vol }; delete v.proteanUsed; delete v.types; if (Object.keys(v).length) m.vol = v; else delete m.vol; } if (prev.mega) m.mega = true; if (prev.forme) m.forme = prev.forme; if (prev.statusTime !== undefined) m.statusTime = prev.statusTime;
+          // トレースで写した特性は、トレースの型だけに引き継ぐ（作り直しで使った型がトレースで、今の型が違う特性なら、写していない）
+          if (prev.vol?.ability && toID(prev.set.ability) === 'trace' && toID(set.ability) !== 'trace' && !dex.items.get(set.item).megaStone) { const v: any = { ...(m.vol ?? prev.vol) }; delete v.ability; if (Object.keys(v).length) m.vol = v; else delete m.vol; }
+          if (prev.vol?.proteanUsed && !['protean', 'libero'].includes(toID(set.ability))) { const v: any = { ...(m.vol ?? {}) }; delete v.proteanUsed; delete v.types; if (Object.keys(v).length) m.vol = v; else delete m.vol; } if (prev.mega) m.mega = true; if (prev.forme) m.forme = prev.forme; if (prev.statusTime !== undefined) m.statusTime = prev.statusTime;
           // 最後に出した技・場に出てからの技の回数とターン数（アンコール・かなしばり・ねこだまし等に使う）
           if (prev.lastMove) m.lastMove = prev.lastMove; if (prev.moveActions !== undefined) m.moveActions = prev.moveActions; if (prev.activeTurns !== undefined) m.activeTurns = prev.activeTurns;
         }
@@ -359,10 +392,18 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       if (t.ours.kind === 'move' && t.opp.kind === 'move' && t.first) {
         const ourMove = this.ourMoveName(startPos, t.ours.slot);
         // こちらのアンコールが先に当たると、相手の技が差し替わるので、順番の手がかりにしない
-        if (ourMove && !transformer && !ourTransformer && !itemFrozen && !(toID(ourMove) === 'encore' && t.first === 'us')) os.add(calc.clueOrder(clueStart, 0, this.setup.oppSpecies[oppActiveIdx], ourMove, t.opp.move, t.first === 'them'));
+        // このターンのメガシンカで天気・フィールドが変わると（メガリザードンYのひでり等）、技より先に変わって素早さ（すなかき等）が変わる。
+        // 順番の計算はターンの始めの天気なので、その場合は手がかりにしない（相手は、その姿になる持ち物の型だけ除く。2026-12-01 種39で見つかった）
+        const ourSetNow = start.sides[0].mons[start.sides[0].active].set;
+        const ourMegaField = ourMega && FIELD_SETTERS.has(megaAbility(ourSetNow.species, ourSetNow.item));
+        const oppSpecies = this.setup.oppSpecies[oppActiveIdx];
+        if (ourMove && !ourMegaField && !transformer && !ourTransformer && !itemFrozen && !(toID(ourMove) === 'encore' && t.first === 'us')) {
+          const co = calc.clueOrder(clueStart, 0, oppSpecies, ourMove, t.opp.move, t.first === 'them');
+          os.add(oppMega ? { label: co.label, like: c => FIELD_SETTERS.has(megaAbility(oppSpecies, c.item)) ? 1 : co.like(c) } : co);
+        }
         // こちらのアンコールが先に当たったとき：画面の相手の技が優先度0以下なら、こちらが先に動いたことは確か（相手が選んだ技は分からないが、
         // 優先度の高い技なら先に動いている）。相手が優先度の低い技（ドラゴンテール等）を選んでいた可能性もあるので、0 にはせず強く下げる
-        else if (ourMove && toID(ourMove) === 'encore' && t.first === 'us' && !transformer && !ourTransformer && !itemFrozen && dex.moves.get(t.opp.move).priority <= 0) {
+        else if (ourMove && !ourMegaField && !oppMega && toID(ourMove) === 'encore' && t.first === 'us' && !transformer && !ourTransformer && !itemFrozen && dex.moves.get(t.opp.move).priority <= 0) {
           const c0 = calc.clueOrder(clueStart, 0, this.setup.oppSpecies[oppActiveIdx], ourMove, t.opp.move, false);
           os.add({ label: `${c0.label}（アンコール）`, like: c => 0.1 + 0.9 * c0.like(c) });
         }
@@ -381,8 +422,11 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       // tried：技を出そうとした（技を出した＝move、眠っていて出せなかった＝none）。交代したときは数えが減らないので変えない
       const fitSleep = (side: PosSide, acted: boolean, moveId: string, tried: boolean): PosSide => {
         const m = side.mons[side.active];
-        if (!m || m.status !== 'slp' || !tried) return side;
-        const sleepMove = ['sleeptalk', 'snore'].includes(toID(moveId));
+        if (!m || (m.status !== 'slp' && m.status !== 'frz') || !tried) return side;
+        // こおり（チャンピオンズ：凍ると数え3、技を出そうとするたびに1減り、0か1/4の確率でとける。とかす技（フレアドライブ等）なら数えを減らさずに出す）も同じように合わせる。
+        // 前はこおりを合わせず、数えが1のままだと、動けなかったターンも必ずとける再現になり、出していない技を「最後に出した技」にしていた（2026-12-01 種55で見つかった）
+        if (m.status === 'frz' && acted && dex.moves.get(moveId).flags?.defrost) return side;
+        const sleepMove = m.status === 'slp' && ['sleeptalk', 'snore'].includes(toID(moveId));
         const time = acted && !sleepMove ? 1 : Math.max(2, m.statusTime ?? 2);
         if (time === m.statusTime) return side;
         const mons = side.mons.map((x, k) => k === side.active ? { ...x, statusTime: time } : x);
@@ -411,20 +455,34 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         return { kind: 'move', slot: Math.max(0, k), mega: !!(t.opp.mega || t.oppMega) };
       };
       const runReplays = (rp: Position, seeds: number) => {
-      let best: { score: number; pos: Position; log: string[] } | null = null;
+      // turnLog：そのターンの行だけ（盤面の組み立ての行を除く）
+      let best: { score: number; pos: Position; log: string[]; turnLog: string[] } | null = null;
       for (let seed = 1; seed <= seeds; seed++) {
         let r;
         try { r = new Runner(rp, seed); } catch (e: any) { this.notes.push(`再現できない：${e.message}`); break; }
         const ours = t.ours.kind === 'none' ? null : t.ours as Action;
         // 「動けなかった」側は、本当に動けないようにする
-        if (t.ours.kind === 'none') r.stall(0);
-        if (t.opp.kind === 'none') r.stall(1);
+        // （相手のふいうち等で、こちらが動く前に倒れたターンも同じ。こちらは攻撃技を選んでいた）
+        const oppMvNow = t.opp.kind === 'move' ? toID(t.opp.move) : '';
+        const ourStartGone = t.after.ourActive === start.sides[0].active ? t.after.ourHp <= 0 : (t.after.ourHps?.[start.sides[0].active] ?? 0) <= 0;
+        const ourChoseAttack = t.ours.kind === 'none' && ['suckerpunch', 'thunderclap'].includes(oppMvNow) && ourStartGone;
+        if (t.ours.kind === 'none' && !ourChoseAttack) r.stall(0);
+        // ただし、こちらのふいうち等（相手が攻撃技を選んだときだけ成功する）で相手が動く前に倒れたターンは、相手は攻撃技を選んでいた。
+        // 止めると、ふいうちが失敗して倒れず、へんげんじざい・リベロのタイプの変化等も起きない再現になる（2026-12-01 種54で見つかった）
+        const ourMvNow = t.ours.kind === 'move' ? toID(this.ourMoveName(start, t.ours.slot)) : '';
+        const oppStartGone = t.after.oppActive === oppActiveIdx ? t.after.oppHpPct <= 0 : (t.after.oppHps?.[oppActiveIdx] ?? 0) <= 0;
+        const oppChoseAttack = t.opp.kind === 'none' && ['suckerpunch', 'thunderclap'].includes(ourMvNow) && oppStartGone;
+        if (t.opp.kind === 'none' && !oppChoseAttack) r.stall(1);
         const legal0 = r.legalActions(0), legal1 = r.legalActions(1);
         // 選べる行動の中から、入力と同じ行動（技の番号・メガシンカの有無、または交代先）を探す。
         // 形で比べる（文字列で比べると、画面の入力の「mega: false」の印があるだけで一致しなくなり、いつも1番目の技で作り直していた）
-        const a0 = ours ? legal0.find(x => sameAction(x, ours)) ?? legal0[0] ?? null : (legal0[0] ?? null);
+        const ourMoves = rp.sides[0].mons[rp.sides[0].active].set.moves;
+        const a0 = ourChoseAttack ? legal0.find(x => x.kind === 'move' && dex.moves.get(ourMoves[x.slot]).category !== 'Status') ?? legal0[0] ?? null :
+          ours ? legal0.find(x => sameAction(x, ours)) ?? legal0[0] ?? null : (legal0[0] ?? null);
         const want1 = oppAct(rp);
-        const a1 = want1 ? legal1.find(x => sameAction(x, want1)) ?? legal1.find(x => x.kind === 'move' && want1.kind === 'move' && x.slot === want1.slot) ?? legal1[0] ?? null : (legal1[0] ?? null);
+        const oppMoves = rp.sides[1].mons[rp.sides[1].active].set.moves;
+        const a1 = oppChoseAttack ? legal1.find(x => x.kind === 'move' && dex.moves.get(oppMoves[x.slot]).category !== 'Status') ?? legal1[0] ?? null :
+          want1 ? legal1.find(x => sameAction(x, want1)) ?? legal1.find(x => x.kind === 'move' && want1.kind === 'move' && x.slot === want1.slot) ?? legal1[0] ?? null : (legal1[0] ?? null);
         // 相手の交代技の交代先を入れたときは、その交代先を出す（その後のドラゴンテール等で戻されたポケモンは、乱数で決まり、入力と比べて選ぶ）
         try { r.play(a0, a1, 6, [t.after.ourActive, order.indexOf(t.oppPivotTo ?? t.after.oppActive)], [t.ourRevived ?? null, t.oppRevived !== undefined ? order.indexOf(t.oppRevived) : null], [t.after.ourHp <= 0, t.after.oppHpPct <= 0]); } catch { continue; }
         const log: string[] = r.battle.log;
@@ -434,7 +492,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
           // かなしばりにされたか（のろわれボディの30%等）も同じ
           + ((log.some(l => l.startsWith(`|-start|p${si + 1}a: `) && l.includes('|Disable|')) !== !!t.disabled?.[si]) ? 1 : 0), 0);
         const score = this.mismatch(t, p, log, order) + subPenalty(p) + confPenalty;
-        if (!best || score < best.score) best = { score, pos: p, log };
+        if (!best || score < best.score) best = { score, pos: p, log, turnLog: log.slice(r.logStart) };
         if (score === 0) break;
       }
       return best;
@@ -454,7 +512,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
           if (best.score < 1) break;
         }
       }
-      if (!best) { this.notes.push('このターンを Showdown で再現できませんでした。盤面は入力の値だけで作ります。'); best = { score: 99, pos: replayPos, log: [] }; }
+      if (!best) { this.notes.push('このターンを Showdown で再現できませんでした。盤面は入力の値だけで作ります。'); best = { score: 99, pos: replayPos, log: [], turnLog: [] }; }
       // HP の少しの違いは、相手の型を推定で置いているので起きる。場のポケモン・状態異常・順番・急所が合わないときだけ知らせる
       if (best.score >= 1) this.notes.push(`入力と合う再現が見つかりませんでした（ずれの点数 ${best.score.toFixed(2)}）。能力ランクや場の状態を確かめてください。`);
       // 見えた値で上書き
@@ -542,7 +600,9 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       for (const si of [0, 1] as const) {
         const sd = pos.sides[si], m = sd.mons[sd.active], m0 = start.sides[si].mons[start.sides[si].active];
         if (!m || m.hp <= 0) continue;
-        const sameMon = sd.active === start.sides[si].active && (si === 0 || order[sd.active] === oppActiveIdx);
+        // 同じポケモンが場にいるか：相手は6匹の番号で比べる（ターンの始めの盤面と再現の盤面では、相手の3匹の並びが違うことがある。
+        // 前は場の位置で比べていて、並びが違うとこんらん・げきりん等の固定が消えていた。2026-12-01 種37で見つかった）
+        const sameMon = si === 0 ? sd.active === start.sides[0].active : order[sd.active] === oppActiveIdx;
         const v: any = { ...(m.vol ?? {}) };
         if (v.lockedmove && (!sameMon || !m0?.vol?.lockedmove) && !t.confused?.[si]) v.lockedmove = { ...v.lockedmove, trueDuration: Math.max(v.lockedmove.trueDuration, 2) };
         if (t.confused?.[si]) { if (!v.confusion) v.confusion = 3; if (sameMon && m0?.vol?.lockedmove) delete v.lockedmove; }
@@ -559,7 +619,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       const residualHappened = (pos.sides[0].mons.some(m => m.hp > 0) && this.opp.filter(o => o.fainted).length < 3) || best.log.some(l => l === '|upkeep' || l.includes('[upkeep]'));
       if (residualHappened) for (const si of [0, 1] as const) {
         const sd = pos.sides[si], m = sd.mons[sd.active], m0 = start.sides[si].mons[start.sides[si].active];
-        const same = sd.active === start.sides[si].active && (si === 0 || order[sd.active] === oppActiveIdx) && (si === 0 ? t.ours.kind !== 'switch' : t.opp.kind !== 'switch');
+        const same = (si === 0 ? sd.active === start.sides[0].active : order[sd.active] === oppActiveIdx) && (si === 0 ? t.ours.kind !== 'switch' : t.opp.kind !== 'switch');
         if (same && m && m0 && m.hp > 0 && m.status === 'tox' && m0.status === 'tox') m.statusTime = Math.min(15, (m0.statusTime ?? 0) + 1);
       }
       // しめつけ（うずしお等）：続くターン数は乱数（Showdown の partiallytrapped は 5 か 6、ねばりのかぎづめなら 8）。
@@ -569,7 +629,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         const sd = pos.sides[si], m = sd.mons[sd.active], m0 = start.sides[si].mons[start.sides[si].active];
         if (!m?.vol?.bound) continue;
         if (t.boundEnded?.[si]) { const v = { ...m.vol }; delete v.bound; if (Object.keys(v).length) m.vol = v; else delete m.vol; continue; }
-        const isNew = !m0?.vol?.bound || sd.active !== start.sides[si].active;
+        const isNew = !m0?.vol?.bound || !(si === 0 ? sd.active === start.sides[0].active : order[sd.active] === oppActiveIdx);
         const trapper = pos.sides[1 - si].mons[pos.sides[1 - si].active];
         const longest = (trapper && !trapper.itemGone && toID(trapper.heldItem ?? trapper.set.item) === 'gripclaw') ? 7 : 5;
         if (isNew && m.vol.bound.turns < longest) m.vol = { ...m.vol, bound: { ...m.vol.bound, turns: longest } };
@@ -615,12 +675,14 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       // ターンの終わりの数え（天気の残りが減る）は、決着したターンにはない。作り直しの記録の |upkeep で見る
       // このターンにどちらかのポケモンが倒れたら、ターンの終わりの後に死に出しがある（交代で出てすぐ倒れたポケモンも含む）
       const faintedNow = this.opp.filter(o => o.fainted).length > oppFaintedBefore || pos.sides[0].mons.some((m, k) => m.hp <= 0 && start.sides[0].mons[k].hp > 0);
-      this.trackWeather(pos, best.log, order, residualHappened, true, faintedNow);
+      // 天気等の起き始めは、そのターンの行だけで見る（前は最初の |turn| の後で区切っていたが、メガシンカの姿にする組み立ては |turn| の後で、
+      // ひでり等の行がそのターンに起きたように見えていた。2026-12-01 種38で見つかった）
+      this.trackWeather(pos, best.turnLog, order, residualHappened, false, faintedNow);
       if (t.visible) this.applyVisible(pos, t.visible);
       this.pos = pos;
       // ダメージの手がかり（相手の%）：相手がそのターンに自分のHPを動かすことがない、と言えるときだけ
       // 相手が先に動いた技（おにび・リフレクター等）で状態が変わってから当たることがあるので、こちらが先に動いたか、相手が動かなかったときだけ使う
-      if (t.ours.kind === 'move' && t.after.oppActive === oppActiveIdx && t.opp.kind !== 'switch' && (t.first === 'us' || t.opp.kind === 'none')) {
+      if (t.ours.kind === 'move' && !t.ourMissed && t.after.oppActive === oppActiveIdx && t.opp.kind !== 'switch' && (t.first === 'us' || t.opp.kind === 'none')) {
         const ourSet = startPos.sides[0].mons[startPos.sides[0].active].set;
         const mv = dex.moves.get(this.ourMoveName(startPos, t.ours.slot));
         const before = beforePct;
@@ -630,7 +692,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         // メガシンカした（ひでり等で天気が変わる）、またはターンの終わりの天気・フィールドが始めと違うときも使わない
         const fieldChanged = oppMega || ourMega || (t.visible?.weather !== undefined && (t.visible.weather || '') !== (start.field?.weather?.id ?? '')) || (t.visible?.terrain !== undefined && (t.visible.terrain || '') !== (start.field?.terrain?.id ?? ''));
         const quiet = !fieldChanged && !ourStartMon.vol?.leechseed && !(contact && (ourA.item === 'rockyhelmet' || ['roughskin', 'ironbarbs'].includes(ourA.ability))) && !t.oppItem && !this.opp[oppActiveIdx].status && !start.field?.weather && !start.field?.terrain && !start.sides[1].mons[start.sides[1].active].vol?.leechseed &&
-          !(oppMove && selfHpMove(oppMove));
+          !(oppMove && selfHpMove(oppMove) && !selfHeal(oppMove));
         const oppStartMon = start.sides[1].mons[start.sides[1].active];
         // みがわりがあるとき、ばけのかわ・アイスフェイスがはがれていないときは、HPの減り方が技のダメージにならない
         const shielded = !!oppStartMon.vol?.substitute || (['Mimikyu', 'Eiscue'].includes(dex.species.get(this.setup.oppSpecies[oppActiveIdx]).baseSpecies) && !oppStartMon.forme);
@@ -639,8 +701,12 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         const binding = mv.volatileStatus === 'partiallytrapped' || !!oppStartMon.vol?.bound || !!oppStartMon.vol?.curse ||
           // 相手がとんぼがえり等で下がった・こちらのドラゴンテール等で入れ替えた・ほかの相手が場に出たターンは、同じポケモンが戻ってステルスロック等を受けていることがある
           (!!oppMove && !!dex.moves.get(oppMove).selfSwitch) || !!mv.forceSwitch || Object.keys(t.after.oppHps ?? {}).length > 0;
-        if (quiet && !shielded && !binding && !transformer && !ourTransformer && !typeShifter && !itemFrozen && mv.category !== 'Status' && !mv.multihit && t.after.oppHpPct < before) {
-          os.add(calc.clueDamageToOpp(clueStart, 0, this.setup.oppSpecies[oppActiveIdx], mv.name, before, t.after.oppHpPct, t.critOnOpp));
+        // 相手が後から回復した（じこさいせい等）ときは、HPが増えて終わることもある
+        const oppConfused = !!oppStartMon.vol?.confusion || !!t.confused?.[1] || !!pos.sides[1].mons[pos.sides[1].active]?.vol?.confusion;
+        // 再現の記録で、こちらが実際に出した技が入れた技と違う（PP が切れてわるあがき等）か、技を出していない（ひるみ等）なら使わない
+        const ourUsed = best.turnLog.find(l => l.startsWith('|move|p1a: ') && !l.includes('[from]'))?.split('|')[3];
+        if (quiet && ourUsed === mv.name && !fieldMoved(start, pos) && !otherHpChange(best.turnLog, 'p2a', oppConfused) && !STATE_DAMAGE.has(mv.id) && !shielded && !binding && !transformer && !ourTransformer && !typeShifter && !itemFrozen && mv.category !== 'Status' && !mv.multihit && (t.after.oppHpPct < before || (!!oppMove && selfHeal(oppMove) && before < 100 && moveDamaged(best.turnLog, 'p1a', mv.name)))) {
+          os.add(calc.clueDamageToOpp(clueStart, 0, this.setup.oppSpecies[oppActiveIdx], mv.name, before, t.after.oppHpPct, t.critOnOpp, oppMove && selfHeal(oppMove) ? dex.moves.get(oppMove).heal as [number, number] : undefined));
         }
       }
       // ダメージの手がかり（こちらの実数）：相手の技でこちらの HP が減った。こちらの HP を相手の技のダメージ以外で動かすものがないときだけ。
@@ -653,15 +719,20 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         const HP_ITEMS = ['leftovers', 'blacksludge', 'shellbell', 'lifeorb', 'sitrusberry', 'oranberry', 'figyberry', 'wikiberry', 'magoberry', 'aguavberry', 'iapapaberry', 'enigmaberry', 'berryjuice'];
         const ourMoveName = t.ours.kind === 'move' ? this.ourMoveName(start, t.ours.slot) || undefined : undefined;
         const ourMv = ourMoveName ? dex.moves.get(ourMoveName) : null;
-        const quietUs = !oppMega && !ourMega && !start.field?.weather && !start.field?.terrain && !us0.status && !t.after.ourStatus &&
+        // まひ・ねむり・こおりは HP を動かさないので、どく・もうどく・やけどのときだけ使わない
+        const hpStatus = (s?: string) => ['psn', 'tox', 'brn'].includes(s ?? '');
+        const quietUs = !oppMega && !ourMega && !start.field?.weather && !start.field?.terrain && !hpStatus(us0.status) && !hpStatus(t.after.ourStatus) &&
           !us0.vol?.leechseed && !us0.vol?.substitute && !HP_ITEMS.includes(ourItem) &&
           // 相手にやどりぎのタネを植えていると、ターンの終わりにこちらが回復する
           !start.sides[1].mons[start.sides[1].active].vol?.leechseed &&
-          !(ourMv && (selfHpMove(ourMv.id) || ourMv.flags?.contact)) && !t.oppItem;
+          !(ourMv && ((selfHpMove(ourMv.id) && !selfHeal(ourMv.id)) || ourMv.flags?.contact)) && !t.oppItem;
         // こちらのばけのかわ・アイスフェイスがはがれていないときは、HP の減りが技のダメージにならない（はがれると最大HPの1/8）
         const shieldedUs = ['Mimikyu', 'Eiscue'].includes(dex.species.get(us0.set.species).baseSpecies) && !us0.forme;
-        if (quietUs && !shieldedUs && om.volatileStatus !== 'partiallytrapped' && !us0.vol?.bound && !us0.vol?.curse && !transformer && !ourTransformer && !typeShifter && !itemFrozen && om.category !== 'Status' && !om.multihit && ourAfter < ourBefore) {
-          os.add(calc.clueDamageFromOpp(clueStart, 0, this.setup.oppSpecies[oppActiveIdx], om.name, ourBefore, ourAfter, t.critOnUs));
+        // こちらが後から回復した（じこさいせい等）ときは、HPが増えて終わることもある。満タンのままなら回復は失敗で、ダメージがなかったことになるので使わない
+        const ourHeal = ourMv && selfHeal(ourMv.id) ? ourMv.heal as [number, number] : undefined;
+        const usConfused = !!us0.vol?.confusion || !!t.confused?.[0] || !!pos.sides[0].mons[pos.sides[0].active]?.vol?.confusion;
+        if (quietUs && !fieldMoved(start, pos) && !otherHpChange(best.turnLog, 'p1a', usConfused) && !STATE_DAMAGE.has(om.id) && !shieldedUs && om.volatileStatus !== 'partiallytrapped' && !us0.vol?.bound && !us0.vol?.curse && !transformer && !ourTransformer && !typeShifter && !itemFrozen && om.category !== 'Status' && !om.multihit && (ourAfter < ourBefore || (!!ourHeal && ourBefore < maxhpOf(us0.set) && moveDamaged(best.turnLog, 'p2a', om.name)))) {
+          os.add(calc.clueDamageFromOpp(clueStart, 0, this.setup.oppSpecies[oppActiveIdx], om.name, ourBefore, ourAfter, t.critOnUs, ourHeal));
         }
       }
       if (this.knockedPending !== null) { this.itemGone[this.knockedPending] = true; this.knockedPending = null; }
@@ -721,8 +792,10 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       const screenName: Record<string, string> = { reflect: 'Reflect', lightscreen: 'Light Screen', auroraveil: 'Aurora Veil' };
       const isStart = (l: string) => screen ? l.startsWith('|-sidestart|p2') && l.endsWith(`move: ${screenName[kind]}`) :
         kind === 'weather' ? l.startsWith('|-weather|') && !l.includes('[upkeep]') && !l.startsWith('|-weather|none') : l.startsWith('|-fieldstart|') && l.includes('Terrain');
+      // 起き始めの行の天気・フィールドが、今の天気・フィールドと同じものだけを見る（ひでりの後にあめふらしで上書きされた等）
+      const startId = (l: string) => screen ? kind : toID((l.split('|')[2] ?? '').replace(/^move: /, ''));
       let startIdx = -1;
-      log.forEach((l, k) => { if (isStart(l)) startIdx = k; });
+      log.forEach((l, k) => { if (isStart(l) && startId(l) === w) startIdx = k; });
       // 起き始めの行があれば新しいもの（同じものが続いている間は起こし直せないので、同じものでも一度終わってから起き直したもの）
       if (w && startIdx >= 0) {
         const l = log[startIdx];
@@ -812,7 +885,14 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
             orderLike = c => clue.like(c);
           }
         }
-        const pos: Position = { ...start, sides: [start.sides[0], this.oppSide(order, start, i => this.mapSet(i, i === oppActiveIdx ? oppMove : undefined, i === oppActiveIdx ? orderLike : undefined))] };
+        // 交代せずに前のターンと違う技を出す予想なら、こだわり系の持ち物ではない（記録の手がかりと同じ。こだわりの型のままだと、入れた技を出せず前の技が出る予想になる）
+        const oppStartMon = start.sides[1].mons[start.sides[1].active];
+        const NOT_LOCK = ['struggle', 'sleeptalk'];
+        const unlocked = !!oppMove && !!oppStartMon?.lastMove && toID(oppMove) !== toID(oppStartMon.lastMove) && !this.itemGone[oppActiveIdx] && !oppStartMon.itemGone &&
+          !NOT_LOCK.includes(toID(oppMove)) && !NOT_LOCK.includes(toID(oppStartMon.lastMove));
+        const CHOICE = ['choiceband', 'choicespecs', 'choicescarf'];
+        const nowLike = orderLike || unlocked ? (c: SetCand) => (orderLike ? orderLike(c) : 1) * (unlocked && CHOICE.includes(toID(c.item)) ? 0 : 1) : undefined;
+        const pos: Position = { ...start, sides: [start.sides[0], this.oppSide(order, start, i => this.mapSet(i, i === oppActiveIdx ? oppMove : undefined, i === oppActiveIdx ? nowLike : undefined))] };
         const firsts: string[] = [], ourActs: number[] = [], oppActs: number[] = [], ourSt: string[] = [], oppSt: string[] = [];
         const ourHps: number[][] = start.sides[0].mons.map(() => []), oppPcts: number[] = [];
         const oppPctsBy = new Map<number, number[]>();   // 相手の6匹の番号 → 各乱数での HP%
@@ -968,7 +1048,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
           }
         }
         this.oppOrder = order;
-        this.trackWeather(p, run.battle.log, order, false, true, true);
+        this.trackWeather(p, run.battle.log.slice(run.logStart), order, false, false, true);
         this.pos = p;
         return pred;
       } finally {
