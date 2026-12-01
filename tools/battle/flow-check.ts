@@ -122,7 +122,9 @@ for (let g = 0; g < GAMES; g++) {
         for (const k of Object.keys(tp.volatiles)) if (!PERSIST.includes(k) && !TRANSIENT.has(k) && tp.volatiles.twoturnmove?.move !== k) note(`盤面に残せない状態：${k}`, `${where} ${who}`);
         // タイプの変化（へんげんじざい等）と、へんげんじざいを使ったか
         if (tp.types.join('/') !== (am.vol?.types ?? tp.species.types).join('/')) note('タイプの変化', `${where} ${who} 記録係 ${(am.vol?.types ?? tp.species.types).join('/')} ／ 本当 ${tp.types.join('/')}`);
-        if (!!tp.abilityState?.protean !== !!am.vol?.proteanUsed) note('へんげんじざいを使ったか', `${where} ${who} 記録係 ${!!am.vol?.proteanUsed} ／ 本当 ${!!tp.abilityState?.protean}`);
+        // リベロの印は abilityState.libero（へんげんじざいは protean）
+        const tProtean = !!(tp.abilityState?.protean || tp.abilityState?.libero);
+        if (tProtean !== !!am.vol?.proteanUsed) note('へんげんじざいを使ったか', `${where} ${who} 記録係 ${!!am.vol?.proteanUsed} ／ 本当 ${tProtean}`);
         // 姿（メガシンカ・ばけのかわ等）
         const tForme = tp.species.name, aForme = am.forme ?? (am.mega ? '(メガ)' : '');
         const tIsMega = !!tp.species.isMega, tAlt = !tIsMega && tp.species.id !== toID(am.set.species) && tp.species.baseSpecies === dex.species.get(am.set.species).baseSpecies;
@@ -157,7 +159,7 @@ for (let g = 0; g < GAMES; g++) {
       for (const p of b.sides[1].pokemon) {
         const i = oppIdxOf(p); if (i < 0 || !an.opp[i].seen || p.fainted) continue;
         if ((p.status || '') !== (an.opp[i].status || '')) note('相手の状態異常（見えたポケモン）', `${where} ${oppSpecies[i]} 記録係 ${an.opp[i].status} ／ 本当 ${p.status}`);
-        if (!p.item !== !!an.itemGone[i] && (an.itemGone[i] || p.itemKnockedOff || p.lastItem)) note('相手の持ち物がなくなったか', `${where} ${oppSpecies[i]} 記録係 ${!!an.itemGone[i]} ／ 本当 ${!p.item}`);
+        if (!p.item !== !!an.itemGone[i] && (an.itemGone[i] || p.itemKnockedOff || p.lastItem)) note('相手の持ち物がなくなったか', `${where} ${oppSpecies[i]} 記録係 ${!!an.itemGone[i]} ／ 本当 ${!p.item}（最後の持ち物 ${p.lastItem || 'なし'}${p.itemKnockedOff ? '、はたきおとされた' : ''}）`);
       }
     }
     const oa = an.oppOrder[an.pos.sides[1].active], toa = oppIdxOf(b.sides[1].active[0]);
@@ -203,7 +205,7 @@ for (let g = 0; g < GAMES; g++) {
     const input = sideTurnInput(dex, b, view, lines, a0, a1, foeBefore);
     // 画面で「今の状態」を直さない使い方：見えている状態の本当の値は渡さない。こちらの行動は画面と同じ形（mega の印つき）にする
     if (process.env.NOVIS) { delete input.visible; if (input.ours.kind === 'move') input.ours = { ...input.ours, mega: !!input.ours.mega }; }
-    if (process.env.DUMP === `${g}:${t}`) { console.log(lines.filter(l => process.env.DUMPALL ? !/^\|(t:|split|upkeep|)$/.test(l) && !/^\|(t:|split)\|/.test(l) : /switch|drag|faint|move|damage|-heal|boost|unboost|clearboost|-ability/.test(l)).join('\n')); console.log('入力', JSON.stringify({ ours: input.ours, opp: input.opp, after: input.after })); }
+    if ((process.env.DUMP ?? "").split(",").includes(`${g}:${t}`)) { console.log(lines.filter(l => process.env.DUMPALL ? !/^\|(t:|split|upkeep|)$/.test(l) && !/^\|(t:|split)\|/.test(l) : /switch|drag|faint|move|damage|-heal|boost|unboost|clearboost|-ability/.test(l)).join('\n')); console.log('入力', JSON.stringify({ ours: input.ours, opp: input.opp, after: input.after })); }
     // 結果の予想（画面が先に入れる値）：こちらの HP が「前のまま」と予想して、本当は変わった欄を数える
     if (process.env.PRED) {
       const before = an.pos.sides[0].mons.map(m => m.hp);
@@ -212,12 +214,12 @@ for (let g = 0; g < GAMES; g++) {
       if (!pr) predNull++;
       else { predTurns++; const miss = [0, 1, 2].filter(k => (pr.ourHps[k] === before[k]) !== (th[k] === before[k])); if (miss.length) { predMiss++; if (predSamples.length < 12) predSamples.push(`試合${g} ターン${t} ${JSON.stringify(input.ours)} ${JSON.stringify(input.opp)} 前 ${JSON.stringify(before)} 予想 ${JSON.stringify(pr.ourHps)} 本当 ${JSON.stringify(th)}`); } }
     }
-    if (process.env.DUMP === `${g}:${t}` && process.env.DUMPNAME) console.log((b.log as string[]).filter(l => l.includes(process.env.DUMPNAME!)).slice(-8).join('\n'));
-    if (process.env.DUMP === `${g}:${t}`) console.log('持ち物', JSON.stringify(an.pos.sides.map(sd => sd.mons.map(m => [m.set.species, m.set.item, m.heldItem, m.itemGone]))), JSON.stringify(an.itemChanged), JSON.stringify(an.itemGone));
-    if (process.env.DUMP === `${g}:${t}`) console.log('前の相手', JSON.stringify(an.oppOrder), JSON.stringify(an.pos.sides[1].mons.map(m => [m.set.species, m.hp])), JSON.stringify(an.opp.map((o: any) => [o.seen, o.hpPct, o.fainted])));
+    if ((process.env.DUMP ?? "").split(",").includes(`${g}:${t}`) && process.env.DUMPNAME) console.log((b.log as string[]).filter(l => l.includes(process.env.DUMPNAME!)).slice(-8).join('\n'));
+    if ((process.env.DUMP ?? "").split(",").includes(`${g}:${t}`)) console.log('持ち物', JSON.stringify(an.pos.sides.map(sd => sd.mons.map(m => [m.set.species, m.set.item, m.heldItem, m.itemGone]))), JSON.stringify(an.itemChanged), JSON.stringify(an.itemGone));
+    if ((process.env.DUMP ?? "").split(",").includes(`${g}:${t}`)) console.log('前の相手', JSON.stringify(an.oppOrder), JSON.stringify(an.pos.sides[1].mons.map(m => [m.set.species, m.hp])), JSON.stringify(an.opp.map((o: any) => [o.seen, o.hpPct, o.fainted])));
     an.record(input);
-    if (process.env.DUMP === `${g}:${t}`) console.log('型', JSON.stringify(an.summary(an.oppOrder[an.pos.sides[1].active])), JSON.stringify(an.pos.sides[1].mons[an.pos.sides[1].active].vol), JSON.stringify(an.pos.sides[1].mons[an.pos.sides[1].active].boosts));
-    if (process.env.DUMP === `${g}:${t}`) console.log('後の相手', JSON.stringify(an.oppOrder), JSON.stringify(an.pos.sides[1].mons.map(m => [m.set.species, m.hp])), JSON.stringify(an.opp.map((o: any) => [o.seen, o.hpPct, o.fainted])), an.notes.slice(-2));
+    if ((process.env.DUMP ?? "").split(",").includes(`${g}:${t}`)) console.log('型', JSON.stringify(an.summary(an.oppOrder[an.pos.sides[1].active])), JSON.stringify(an.pos.sides[1].mons[an.pos.sides[1].active].vol), JSON.stringify(an.pos.sides[1].mons[an.pos.sides[1].active].boosts));
+    if ((process.env.DUMP ?? "").split(",").includes(`${g}:${t}`)) console.log('後の相手', JSON.stringify(an.oppOrder), JSON.stringify(an.pos.sides[1].mons.map(m => [m.set.species, m.hp])), JSON.stringify(an.opp.map((o: any) => [o.seen, o.hpPct, o.fainted])), an.notes.slice(-2));
     steps++;
     compare(`試合${g} ターン${t}`);
     if (b.ended) {

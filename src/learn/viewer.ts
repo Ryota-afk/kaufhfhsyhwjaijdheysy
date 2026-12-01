@@ -102,6 +102,15 @@ export function sideTurnInput(dex: any, b: any, v: SideView, lines: string[], mi
     if (bi >= 0 && bi !== oppActive) others[bi] = p.hp <= 0 ? 0 : (lastShown(p) ?? shownPercent(p.hp, p.maxhp));
   }
   if (Object.keys(others).length) input.after.oppHps = others;
+  // 場から下がった相手のポケモンの持ち物の表示（ドラゴンテールで出される前に食べたきのみ等）
+  const otherItems: Record<number, string> = {};
+  for (const p of onField) {
+    if (!p || p === fa) continue;
+    const bi = v.foeSpecies.findIndex(n => dex.species.get(n).baseSpecies === p.baseSpecies.baseSpecies);
+    const it = revealFoe(dex, lines, s, p.species.name).item;
+    if (bi >= 0 && bi !== oppActive && it) otherItems[bi] = it;
+  }
+  if (Object.keys(otherItems).length) input.oppItems = otherItems;
   // 追加効果で下がった能力（画面に「○○が下がった」と出る）：確率で起きる追加効果の能力ダウンだけ（技そのものの効果は除く）
   const drops: [string[], string[]] = [[], []];
   let lastMv: any = null;
