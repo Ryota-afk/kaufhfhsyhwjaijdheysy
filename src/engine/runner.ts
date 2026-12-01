@@ -86,6 +86,11 @@ export function makeRunner(PS: any, FORMAT: string) {
             if (vv.twoturnmove?.move) v.twoturn = { move: vv.twoturnmove.move, turns: vv.twoturnmove.duration ?? 2 };
             // 「動けなかった」側を止めるために置いた反動（stall）は残さない
             if (vv.mustrecharge && !vv.mustrecharge.stallMarker) v.recharge = vv.mustrecharge.duration ?? 1;
+            if (p.types.join('/') !== p.species.types.join('/')) v.types = [...p.types];
+            if (p.abilityState?.protean || p.abilityState?.libero) v.proteanUsed = true;
+            if (vv.unburden) v.unburden = true;
+            if (p.abilityState?.fallen) v.fallen = p.abilityState.fallen;
+            if (vv.glaiverush) v.glaiverush = true;
             if (Object.keys(v).length) m.vol = v;
           }
           mons[i] = m;
@@ -99,6 +104,7 @@ export function makeRunner(PS: any, FORMAT: string) {
         // ねがいごとは場所の状態（slotConditions）。ターンの終わりに残っているものは、次のターンの終わりに回復する
         const wish = side.slotConditions?.[0]?.wish;
         if (wish) cond.wish = wish.hp;
+        if (side.slotConditions?.[0]?.healingwish) cond.healingwish = true;
         const megaUsed = side.pokemon.some((p: any) => p.species.isMega) || side.pokemon.every((p: any) => !p.canMegaEvo) && ps.mons.some((m: any) => dex.items.get(m.set.item).megaStone);
         return { mons, active, megaUsed, cond };
       }) as [PosSide, PosSide];
@@ -156,7 +162,8 @@ export function makeRunner(PS: any, FORMAT: string) {
         if (c.lightscreen) put('lightscreen', { duration: c.lightscreen });
         if (c.auroraveil) put('auroraveil', { duration: c.auroraveil });
         if (c.tailwind) put('tailwind', { duration: c.tailwind });
-        if (side.slotConditions?.[0]) delete side.slotConditions[0].wish;
+        if (side.slotConditions?.[0]) { delete side.slotConditions[0].wish; delete side.slotConditions[0].healingwish; }
+        if (c.healingwish && side.active[0]) side.slotConditions[0].healingwish = b.initEffectState({ id: 'healingwish', target: side, isSlotCondition: true, source: side.active[0], sourceSlot: side.active[0].getSlot() });
         // ねがいごと：次のターンの終わりに働くように、始めたターンを「今のターンの1つ前」にする（Showdown の wish の onResidual）
         if (c.wish && side.active[0]) side.slotConditions[0].wish = b.initEffectState({ id: 'wish', target: side, isSlotCondition: true, source: side.active[0], sourceSlot: side.active[0].getSlot(), hp: c.wish, startingTurn: b.getOverflowedTurnCount() - 1 });
 
@@ -166,7 +173,7 @@ export function makeRunner(PS: any, FORMAT: string) {
           if (m.itemGone) { p.item = ''; p.itemState = b.initEffectState({ id: '', target: p }); }
           else if (m.heldItem && m.heldItem !== p.item) { p.item = m.heldItem; p.itemState = b.initEffectState({ id: m.heldItem, target: p }); }
           p.hp = Math.min(m.hp, p.maxhp);
-          if (p.hp <= 0) { p.hp = 0; p.fainted = true; p.status = 'fnt'; side.pokemonLeft--; }
+          if (p.hp <= 0) { p.hp = 0; p.fainted = true; p.status = 'fnt'; side.pokemonLeft--; side.totalFainted++; }
           else {
             p.status = m.status;
             const st: any = { id: m.status, target: p };
@@ -210,6 +217,11 @@ export function makeRunner(PS: any, FORMAT: string) {
               vol(mv.id, { duration: dex.conditions.get(mv.id).duration, targetLoc: mv.target === 'self' ? p.getLocOf(p) : 1 });
             }
             if (v.recharge) vol('mustrecharge', { duration: v.recharge });
+            if (v.types) p.setType(v.types, true);
+            if (v.proteanUsed && p.abilityState) { p.abilityState.protean = true; p.abilityState.libero = true; }
+            if (v.unburden) vol('unburden', {});
+            if (v.glaiverush) vol('glaiverush', {});
+            if (p.abilityState) p.abilityState.fallen = v.fallen ?? 0;
           }
         }
       }

@@ -105,7 +105,7 @@ for (let g = 0; g < GAMES; g++) {
     }
     // 監査（AUDIT=1）：盤面に残すべき状態を、本当の対戦と広く比べる。画面の「今の状態」を直さない使い方（NOVIS）と合わせて使う
     if (process.env.AUDIT) {
-      const PERSIST = ['substitute', 'confusion', 'leechseed', 'taunt', 'encore', 'disable', 'choicelock', 'lockedmove', 'partiallytrapped', 'yawn', 'focusenergy', 'curse', 'stall', 'healblock', 'perishsong', 'flashfire', 'twoturnmove', 'mustrecharge'];
+      const PERSIST = ['substitute', 'confusion', 'leechseed', 'taunt', 'encore', 'disable', 'choicelock', 'lockedmove', 'partiallytrapped', 'yawn', 'focusenergy', 'curse', 'stall', 'healblock', 'perishsong', 'flashfire', 'twoturnmove', 'mustrecharge', 'unburden', 'glaiverush'];
       // 1ターンで消える状態（ターンの終わりの時点では残らない、または毎ターン作り直す）は数えない
       const TRANSIENT = new Set(['roost', 'protect', 'flinch', 'mustrecharge', 'endure', 'detect', 'banefulbunker', 'kingsshield', 'spikyshield', 'silktrap', 'burningbulwark', 'obstruct', 'helpinghand', 'magiccoat', 'snatch', 'followme', 'ragepowder', 'destinybond', 'grudge', 'focuspunch', 'beakblast', 'shelltrap', 'quash', 'electrify', 'powder', 'laserfocus', 'dynamax', 'gem', 'stall', 'choicelock', 'lockedmove', 'rage', 'charge', 'attract']);
       for (const si of [0, 1] as const) {
@@ -120,6 +120,9 @@ for (let g = 0; g < GAMES; g++) {
         }
         // 盤面に残す仕組みがない状態
         for (const k of Object.keys(tp.volatiles)) if (!PERSIST.includes(k) && !TRANSIENT.has(k) && tp.volatiles.twoturnmove?.move !== k) note(`盤面に残せない状態：${k}`, `${where} ${who}`);
+        // タイプの変化（へんげんじざい等）と、へんげんじざいを使ったか
+        if (tp.types.join('/') !== (am.vol?.types ?? tp.species.types).join('/')) note('タイプの変化', `${where} ${who} 記録係 ${(am.vol?.types ?? tp.species.types).join('/')} ／ 本当 ${tp.types.join('/')}`);
+        if (!!tp.abilityState?.protean !== !!am.vol?.proteanUsed) note('へんげんじざいを使ったか', `${where} ${who} 記録係 ${!!am.vol?.proteanUsed} ／ 本当 ${!!tp.abilityState?.protean}`);
         // 姿（メガシンカ・ばけのかわ等）
         const tForme = tp.species.name, aForme = am.forme ?? (am.mega ? '(メガ)' : '');
         const tIsMega = !!tp.species.isMega, tAlt = !tIsMega && tp.species.id !== toID(am.set.species) && tp.species.baseSpecies === dex.species.get(am.set.species).baseSpecies;
@@ -135,7 +138,7 @@ for (let g = 0; g < GAMES; g++) {
         }
         // 盤面に残す仕組みがない場の状態（しんぴのまもり等）・その場所の状態（ねがいごと等）
         for (const k of Object.keys(b.sides[si].sideConditions)) if (!['stealthrock', 'spikes', 'toxicspikes', 'stickyweb', 'reflect', 'lightscreen', 'auroraveil', 'tailwind'].includes(k)) note(`盤面に残せない場の状態：${k}`, `${where} ${who}`);
-        for (const k of Object.keys(b.sides[si].slotConditions?.[0] ?? {})) if (k !== 'wish') note(`盤面に残せない場所の状態：${k}`, `${where} ${who}`);
+        for (const k of Object.keys(b.sides[si].slotConditions?.[0] ?? {})) if (k !== 'wish' && k !== 'healingwish') note(`盤面に残せない場所の状態：${k}`, `${where} ${who}`);
         if (!!b.sides[si].slotConditions?.[0]?.wish !== !!(ps.cond as any)?.wish) note('ねがいごと', `${where} ${who} 記録係 ${(ps.cond as any)?.wish} ／ 本当 ${b.sides[si].slotConditions?.[0]?.wish?.hp}`);
       }
       // 天気・フィールド・トリックルームの残り（同じものがあるとき）、残す仕組みがないもの

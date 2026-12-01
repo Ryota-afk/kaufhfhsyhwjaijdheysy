@@ -77,6 +77,13 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
   const dex = PS.Dex.forFormat(FORMAT);
   const calc = makeCalc(PS, FORMAT);
   const bench = new BenchModel(teams, selections, learned?.bench);
+  /** 今の特性：メガシンカしていればメガシンカ後の姿の特性（Showdown のメガストーンの megaStone から姿を引く）。 */
+  const abilityNow = (m: { set: MonSet; mega?: boolean }): string => {
+    if (!m.mega) return m.set.ability;
+    const st: any = dex.items.get(m.set.item).megaStone;
+    const forme = st ? (typeof st === 'string' ? st : st[dex.species.get(m.set.species).name] ?? Object.values(st)[0]) : null;
+    return forme ? dex.species.get(forme).abilities['0'] : m.set.ability;
+  };
   const maxhpOf = (set: MonSet) => dex.species.get(set.species).baseStats.hp + set.evs.hp + 75;
 
   // 使った側のHPがそのターンのうちに動く技（回復・吸い取り・反動・やどりぎのタネ・みがわり等）
@@ -180,7 +187,9 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
           else { const it = prev.heldItem ?? toID(prev.set.item); if (it !== toID(set.item)) m.heldItem = it; }
         }
         if (prev) {
-          if (prev.boosts) m.boosts = prev.boosts; if (prev.vol) m.vol = prev.vol; if (prev.mega) m.mega = true; if (prev.forme) m.forme = prev.forme; if (prev.statusTime !== undefined) m.statusTime = prev.statusTime;
+          if (prev.boosts) m.boosts = prev.boosts; if (prev.vol) m.vol = prev.vol;
+          // へんげんじざい・リベロでのタイプの変化は、その特性の型だけに引き継ぐ（特性が違う型では起きていない）
+          if (prev.vol?.proteanUsed && !['protean', 'libero'].includes(toID(set.ability))) { const v: any = { ...prev.vol }; delete v.proteanUsed; delete v.types; if (Object.keys(v).length) m.vol = v; else delete m.vol; } if (prev.mega) m.mega = true; if (prev.forme) m.forme = prev.forme; if (prev.statusTime !== undefined) m.statusTime = prev.statusTime;
           // 最後に出した技・場に出てからの技の回数とターン数（アンコール・かなしばり・ねこだまし等に使う）
           if (prev.lastMove) m.lastMove = prev.lastMove; if (prev.moveActions !== undefined) m.moveActions = prev.moveActions; if (prev.activeTurns !== undefined) m.activeTurns = prev.activeTurns;
         }
@@ -210,7 +219,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       //  前からあって「壊れた」が押されていなければ残る。みがわりを張って HP が25%前後減ったら、ある（HP が足りず失敗したときは減らない）
       const subExpect = ((): [boolean | null, boolean | null] => {
         const us0 = start.sides[0].mons[start.sides[0].active], th0 = start.sides[1].mons[start.sides[1].active];
-        const ourMv = t.ours.kind === 'move' ? toID(us0.set.moves[t.ours.slot] ?? '') : '';
+        const ourMv = t.ours.kind === 'move' ? toID(this.ourMoveName(start, t.ours.slot)) : '';
         const ourStay = t.ours.kind !== 'switch' && t.after.ourActive === start.sides[0].active && t.after.ourHp > 0;
         const oppStay = t.opp.kind !== 'switch' && t.after.oppActive === oppActiveIdx && t.after.oppHpPct > 0;
         // 張った HP の減り：1/4（その後のたべのこし等の回復1回分（1/16）は引く）
@@ -220,7 +229,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         const oppMade = oppTried && beforePct - t.after.oppHpPct >= 25 - 7;
         // 張った側より先に相手の攻撃が当たると、HP の減りが攻撃のぶんか、みがわりのぶんか分からない（失敗もありうる）。そのときは決めない
         const ourDamagingFoe = t.opp.kind === 'move' && dex.moves.get(t.opp.move).category !== 'Status';
-        const oppDamagingFoe = t.ours.kind === 'move' && dex.moves.get(us0.set.moves[t.ours.slot] ?? '').category !== 'Status';
+        const oppDamagingFoe = t.ours.kind === 'move' && dex.moves.get(this.ourMoveName(start, t.ours.slot)).category !== 'Status';
         const ourUnclear = ourTried && ourDamagingFoe && t.first !== 'us';
         const oppUnclear = oppTried && oppDamagingFoe && t.first !== 'them';
         // 壊れた後に張り直した：張る側が後に動き（相手の攻撃で壊れてから張った）、HP が 1/4 減った
@@ -246,6 +255,8 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       const transformer = oppSp.baseSpecies === 'Ditto';
       // こちらのメタモン（かわりもので場に出るとへんしんする）は、能力が相手の写しになり、盤面の形では表せないので、順番・ダメージの手がかりにしない
       // （前は元のメタモンの能力で計算して、本当の型を消していた）
+      const oppStartMon0 = () => start.sides[1].mons[start.sides[1].active];
+      const oppFaintedBefore = this.opp.filter(o => o.fainted).length;
       const ourTransformer = dex.species.get(start.sides[0].mons[start.sides[0].active].set.species).baseSpecies === 'Ditto';
       // へんげんじざい・リベロでタイプが変わる（盤面の形がタイプの変化を持たない）ので、ダメージの手がかりにしない
       const typeShifter = Object.values(oppSp.abilities).some((a: any) => ['protean', 'libero'].includes(toID(a)));
@@ -253,19 +264,40 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       // トリック・すりかえ等で持ち物が入れ替わると、見える持ち物ももとの持ち物ではなくなり、素早さ・ダメージも変わるので、
       // そのポケモンについては、以後、持ち物・順番・ダメージの手がかりを使わない
       const SWAP = ['trick', 'switcheroo', 'thief', 'covet', 'bestow'];
-      const ourMoveId = t.ours.kind === 'move' ? start.sides[0].mons[start.sides[0].active].set.moves[t.ours.slot] : '';
+      const ourMoveId = t.ours.kind === 'move' ? this.ourMoveName(start, t.ours.slot) : '';
       const swapNow = (oppMove && SWAP.includes(toID(oppMove))) || SWAP.includes(toID(ourMoveId ?? ''));
       const itemFrozen = this.itemChanged[oppActiveIdx] || swapNow;
-      if (swapNow) this.itemChanged[oppActiveIdx] = true;
-      if (t.oppItem && !this.itemChanged[t.after.oppActive] && !(t.after.oppActive === oppActiveIdx && itemFrozen)) this.revealItem(t.after.oppActive, t.oppItem);
+      // 入れ替えが起きた相手：相手が交代していれば交代先（交代は技より先）。前はターンの始めの場のポケモンにしていて、
+      // 交代先がトリックで受け取った持ち物を、交代先の元の持ち物として扱っていた
+      const swapTarget = t.opp.kind === 'switch' ? t.opp.to : oppActiveIdx;
+      // このターンに使い切った・投げた持ち物は、ターンの終わりになくなる。このターンの作り直しと手がかりは持っている状態で計算するので、
+      // 記録の最後に反映する（前はすぐに反映して、くろいてっきゅうの素早さやきあいのタスキを計算に入れていなかった）
+      const goneAtEnd: number[] = [];
+      this.pendingSwap = null;
+      if (swapNow) {
+        const us0 = start.sides[0].mons[start.sides[0].active];
+        this.pendingSwap = { target: swapTarget, before: us0.itemGone ? '' : toID(us0.heldItem ?? us0.set.item), wasChanged: this.itemChanged[swapTarget], ourActive: start.sides[0].active };
+        this.itemChanged[swapTarget] = true;
+      }
+      // 入れ替えのあったターンに見えた相手の持ち物は、受け取った持ち物かもしれないので手がかりにしない
+      if (t.oppItem && !swapNow && !this.itemChanged[t.after.oppActive] && !(t.after.oppActive === oppActiveIdx && itemFrozen)) this.revealItem(t.after.oppActive, t.oppItem);
       // 使い切りの持ち物の発動が見えたら、そのポケモンの持ち物はなくなった（トリック等で受け取った持ち物が表示されたときは除く）
-      if (t.oppItem && !this.itemChanged[t.after.oppActive] && !(t.after.oppActive === oppActiveIdx && itemFrozen)) {
+      if (t.oppItem && !swapNow && !this.itemChanged[t.after.oppActive] && !(t.after.oppActive === oppActiveIdx && itemFrozen)) {
         const it = dex.items.get(t.oppItem);
         // ふうせんは出てきたときに表示されるだけで、割れるまでは持っている（割れたかは下の再現で決める）
-        if (it.isBerry || ['focussash', 'whiteherb', 'mentalherb', 'powerherb', 'redcard', 'ejectbutton', 'ejectpack', 'weaknesspolicy', 'boosterenergy', 'roomservice', 'throatspray', 'adrenalineorb', 'blunderpolicy', 'mirrorherb', 'cellbattery', 'absorbbulb', 'snowball', 'luminousmoss'].includes(it.id)) this.itemGone[t.after.oppActive] = true;
+        if (it.isBerry || ['focussash', 'whiteherb', 'mentalherb', 'powerherb', 'redcard', 'ejectbutton', 'ejectpack', 'weaknesspolicy', 'boosterenergy', 'roomservice', 'throatspray', 'adrenalineorb', 'blunderpolicy', 'mirrorherb', 'cellbattery', 'absorbbulb', 'snowball', 'luminousmoss'].includes(it.id)) goneAtEnd.push(t.after.oppActive);
       }
       // なげつけるを出した（外れても投げた持ち物はなくなる。Showdown の fling は技を出した時点で持ち物を使う）
-      if (oppMove && toID(oppMove) === 'fling' && t.after.oppActive === oppActiveIdx) this.itemGone[oppActiveIdx] = true;
+      if (oppMove && toID(oppMove) === 'fling' && t.after.oppActive === oppActiveIdx) goneAtEnd.push(oppActiveIdx);
+      // 自分と違うタイプの技を当てたのに、へんげんじざい・リベロの表示（タイプが変わった）がなければ、その特性ではない
+      // （入れ忘れもありうるので、0 にはせず強く下げる）
+      if (oppMove && !transformer && t.opp.kind === 'move' && !oppStartMon0().vol?.proteanUsed && !oppStartMon0().mega &&
+          !(t.oppAbility && ['protean', 'libero'].includes(toID(t.oppAbility))) && t.ours.kind !== 'switch' && t.after.ourActive === start.sides[0].active &&
+          t.after.ourHp < start.sides[0].mons[start.sides[0].active].hp) {
+        const om = dex.moves.get(oppMove);
+        const curTypes: string[] = oppStartMon0().vol?.types ?? dex.species.get(oppStartMon0().forme ?? oppSp.name).types;
+        if (om.category !== 'Status' && om.type && !curTypes.includes(om.type)) os.add({ label: `${om.name}（${om.type}）でタイプが変わらなかった（へんげんじざい・リベロではない）`, like: c => ['protean', 'libero'].includes(toID(c.ability)) ? 0.05 : 1 });
+      }
       // 交代せずに前のターンと違う技を出したら、こだわり系の持ち物ではない（持ち物が変わった・なくなったときは使わない）
       const oppStart = start.sides[1].mons[start.sides[1].active];
       const prevMove = oppStart.lastMove;
@@ -301,7 +333,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       if (oppMega) { const s1 = clueStart.sides[1]; s1.mons[s1.active].mega = true; s1.megaUsed = true; }
       if (ourMega) { const s0 = clueStart.sides[0]; s0.mons[s0.active].mega = true; s0.megaUsed = true; }
       if (t.ours.kind === 'move' && t.opp.kind === 'move' && t.first) {
-        const ourMove = startPos.sides[0].mons[startPos.sides[0].active].set.moves[t.ours.slot];
+        const ourMove = this.ourMoveName(startPos, t.ours.slot);
         // こちらのアンコールが先に当たると、相手の技が差し替わるので、順番の手がかりにしない
         if (ourMove && !transformer && !ourTransformer && !itemFrozen && !(toID(ourMove) === 'encore' && t.first === 'us')) os.add(calc.clueOrder(clueStart, 0, this.setup.oppSpecies[oppActiveIdx], ourMove, t.opp.move, t.first === 'them'));
       }
@@ -316,7 +348,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         // こちらのアンコールが先に当たったとき、画面に出た相手の技は「アンコールされた技」で、相手が選んだ技ではない。
         // その技が優先度の高い技（まもる等）なら、選んだのは別の技（そうでないと、アンコールより先に動く）。
         // 優先度0以下の別の技を選んだことにする（Showdown がアンコールされた技に差し替える）
-        const ourMv = t.ours.kind === 'move' ? start.sides[0].mons[start.sides[0].active].set.moves[t.ours.slot] : '';
+        const ourMv = t.ours.kind === 'move' ? this.ourMoveName(start, t.ours.slot) : '';
         if (toID(ourMv ?? '') === 'encore' && t.first === 'us' && dex.moves.get((t.opp as any).move).priority > 0) {
           const alt = set.moves.findIndex(m => toID(m) !== toID((t.opp as any).move) && dex.moves.get(m).priority <= 0);
           if (alt >= 0) k = alt;
@@ -418,7 +450,8 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       // 推定の特性がさいせいりょくなら、下がったときの回復（最大HPの1/3）を足す（画面には出ないため）
       for (const [is, seenPct] of Object.entries(t.after.oppHps ?? {})) { const i = Number(is); if (i === t.after.oppActive) continue;
         let pct = seenPct;
-        if (pct > 0) { const ms = this.mapSet(i); if (toID(ms.ability) === 'regenerator') { const mx = maxhpOf(ms); pct = shownPercent(Math.min(mx, Math.max(1, Math.round(mx * pct / 100)) + Math.floor(mx / 3)), mx); } }
+        // メガシンカした後の特性（メガドラミドロのさいせいりょく等）で見る
+        if (pct > 0) { const ms = this.mapSet(i); const pm = pos.sides[1].mons[order.indexOf(i)]; if (toID(abilityNow(pm ?? { set: ms, hp: 1, status: '' })) === 'regenerator') { const mx = maxhpOf(ms); pct = shownPercent(Math.min(mx, Math.max(1, Math.round(mx * pct / 100)) + Math.floor(mx / 3)), mx); } }
         this.opp[i].seen = true; this.opp[i].hpPct = pct; this.opp[i].fainted = pct <= 0; const k = order.indexOf(i); if (k >= 0) { const m = pos.sides[1].mons[k]; m.hp = pct <= 0 ? 0 : Math.max(1, Math.round(maxhpOf(m.set) * pct / 100)); if (pct <= 0) m.status = ''; } }
       pos.sides[1].active = Math.max(0, order.indexOf(t.after.oppActive));
       pos.sides[1].mons[pos.sides[1].active].status = t.after.oppStatus;
@@ -492,16 +525,18 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
           m.boosts = { ...(m.boosts ?? {}), [k]: Math.max(-6, ((m.boosts as any)?.[k] ?? 0) - 1) };
         }
       });
-      if (t.ours.kind === 'move' && t.after.ourActive === start.sides[0].active) selfBoost(0, start.sides[0].mons[start.sides[0].active].set.moves[t.ours.slot], t.after.ourHp > 0);
+      if (t.ours.kind === 'move' && t.after.ourActive === start.sides[0].active) selfBoost(0, this.ourMoveName(start, t.ours.slot), t.after.ourHp > 0);
       // ターンの終わりの数え（天気の残りが減る）は、決着したターンにはない。作り直しの記録の |upkeep で見る
-      this.trackWeather(pos, best.log, order, best.log.includes('|upkeep'));
+      // このターンにどちらかのポケモンが倒れたら、ターンの終わりの後に死に出しがある（交代で出てすぐ倒れたポケモンも含む）
+      const faintedNow = this.opp.filter(o => o.fainted).length > oppFaintedBefore || pos.sides[0].mons.some((m, k) => m.hp <= 0 && start.sides[0].mons[k].hp > 0);
+      this.trackWeather(pos, best.log, order, best.log.includes('|upkeep'), true, faintedNow);
       if (t.visible) this.applyVisible(pos, t.visible);
       this.pos = pos;
       // ダメージの手がかり（相手の%）：相手がそのターンに自分のHPを動かすことがない、と言えるときだけ
       // 相手が先に動いた技（おにび・リフレクター等）で状態が変わってから当たることがあるので、こちらが先に動いたか、相手が動かなかったときだけ使う
       if (t.ours.kind === 'move' && t.after.oppActive === oppActiveIdx && t.opp.kind !== 'switch' && (t.first === 'us' || t.opp.kind === 'none')) {
         const ourSet = startPos.sides[0].mons[startPos.sides[0].active].set;
-        const mv = dex.moves.get(ourSet.moves[t.ours.slot]);
+        const mv = dex.moves.get(this.ourMoveName(startPos, t.ours.slot));
         const before = beforePct;
         const ourA = startPos.sides[0].mons[startPos.sides[0].active].set;
         const contact = oppMove ? !!dex.moves.get(oppMove).flags?.contact : false;
@@ -513,7 +548,12 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         const oppStartMon = start.sides[1].mons[start.sides[1].active];
         // みがわりがあるとき、ばけのかわ・アイスフェイスがはがれていないときは、HPの減り方が技のダメージにならない
         const shielded = !!oppStartMon.vol?.substitute || (['Mimikyu', 'Eiscue'].includes(dex.species.get(this.setup.oppSpecies[oppActiveIdx]).baseSpecies) && !oppStartMon.forme);
-        if (quiet && !shielded && !transformer && !ourTransformer && !typeShifter && !itemFrozen && mv.category !== 'Status' && !mv.multihit && t.after.oppHpPct < before) {
+        // しめつける技（まとわりつく等）は、そのターンの終わりにしめつけのダメージも入るので使わない。しめつけられている間も同じ
+        // のろい（ゴースト）も、ターンの終わりに最大HPの1/4が減る
+        const binding = mv.volatileStatus === 'partiallytrapped' || !!oppStartMon.vol?.bound || !!oppStartMon.vol?.curse ||
+          // 相手がとんぼがえり等で下がった・こちらのドラゴンテール等で入れ替えた・ほかの相手が場に出たターンは、同じポケモンが戻ってステルスロック等を受けていることがある
+          (!!oppMove && !!dex.moves.get(oppMove).selfSwitch) || !!mv.forceSwitch || Object.keys(t.after.oppHps ?? {}).length > 0;
+        if (quiet && !shielded && !binding && !transformer && !ourTransformer && !typeShifter && !itemFrozen && mv.category !== 'Status' && !mv.multihit && t.after.oppHpPct < before) {
           os.add(calc.clueDamageToOpp(clueStart, 0, this.setup.oppSpecies[oppActiveIdx], mv.name, before, t.after.oppHpPct, t.critOnOpp));
         }
       }
@@ -525,25 +565,40 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         const ourBefore = us0.hp, ourAfter = t.after.ourHp;
         const ourItem = us0.itemGone ? '' : toID(us0.heldItem ?? us0.set.item);
         const HP_ITEMS = ['leftovers', 'blacksludge', 'shellbell', 'lifeorb', 'sitrusberry', 'oranberry', 'figyberry', 'wikiberry', 'magoberry', 'aguavberry', 'iapapaberry', 'enigmaberry', 'berryjuice'];
-        const ourMoveName = t.ours.kind === 'move' ? us0.set.moves[t.ours.slot] : undefined;
+        const ourMoveName = t.ours.kind === 'move' ? this.ourMoveName(start, t.ours.slot) || undefined : undefined;
         const ourMv = ourMoveName ? dex.moves.get(ourMoveName) : null;
         const quietUs = !oppMega && !ourMega && !start.field?.weather && !start.field?.terrain && !us0.status && !t.after.ourStatus &&
           !us0.vol?.leechseed && !us0.vol?.substitute && !HP_ITEMS.includes(ourItem) &&
+          // 相手にやどりぎのタネを植えていると、ターンの終わりにこちらが回復する
+          !start.sides[1].mons[start.sides[1].active].vol?.leechseed &&
           !(ourMv && (selfHpMove(ourMv.id) || ourMv.flags?.contact)) && !t.oppItem;
-        if (quietUs && !transformer && !ourTransformer && !typeShifter && !itemFrozen && om.category !== 'Status' && !om.multihit && ourAfter < ourBefore) {
+        // こちらのばけのかわ・アイスフェイスがはがれていないときは、HP の減りが技のダメージにならない（はがれると最大HPの1/8）
+        const shieldedUs = ['Mimikyu', 'Eiscue'].includes(dex.species.get(us0.set.species).baseSpecies) && !us0.forme;
+        if (quietUs && !shieldedUs && om.volatileStatus !== 'partiallytrapped' && !us0.vol?.bound && !us0.vol?.curse && !transformer && !ourTransformer && !typeShifter && !itemFrozen && om.category !== 'Status' && !om.multihit && ourAfter < ourBefore) {
           os.add(calc.clueDamageFromOpp(clueStart, 0, this.setup.oppSpecies[oppActiveIdx], om.name, ourBefore, ourAfter, t.critOnUs));
         }
       }
       if (this.knockedPending !== null) { this.itemGone[this.knockedPending] = true; this.knockedPending = null; }
+      for (const i of goneAtEnd) this.itemGone[i] = true;
       return { notes: this.notes, score: best.score };
     }
     knockedPending: number | null = null;
+    /**
+     * こちらが出した技（ターンの始めの盤面 pos と、入力の技の番号 slot から）。げきりん等・ためた技で固定されているときは、
+     * 選べる手が「1番目の技」だけになり、番号が本当の技を指さないので、固定された技にする（反動で動けないときは ''）。
+     */
+    ourMoveName(pos: Position, slot: number): string {
+      const m = pos.sides[0].mons[pos.sides[0].active];
+      const v = m?.vol;
+      if (v?.recharge) return '';
+      return v?.twoturn?.move ?? v?.lockedmove?.move ?? m?.set.moves[slot] ?? '';
+    }
     /**
      * 今の天気と、降らせたポケモン（相手の6匹の番号、'us' はこちら、null は分からない）、降ってから過ぎたターンの終わりの数（used）。
      * 天気は5ターン、降らせたポケモンが「いわ」系の持ち物（しめったいわ等）なら8ターン（Showdown の各天気の durationCallback）。
      * 5ターンを過ぎても続けば持っている、ちょうど5ターンで終われば持っていない、という手がかりにする（2026-11-30）。
      */
-    weatherInfo: { id: string; setter: number | 'us' | null; used: number; told?: boolean } | null = null;
+    weatherInfo: { id: string; setter: number | 'us' | null; used: number; told?: boolean; unsure?: boolean } | null = null;
     static ROCK: Record<string, string> = { raindance: 'damprock', sunnyday: 'heatrock', sandstorm: 'smoothrock', snowscape: 'icyrock' };
     /** 天気の長さ（降らせたポケモンの持ち物から）。setItem は相手の型の持ち物（探索で引いた型など）。 */
     weatherTotal(id: string, setter: number | 'us' | null, setItem?: string): number | null {
@@ -555,7 +610,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       return toID(item) === rock ? 8 : 5;
     }
     /** 作り直しの記録の行から、新しく降り始めた天気と降らせたポケモンを覚える。residual：このターンの終わりの数えがあったか。 */
-    private trackWeather(pos: Position, fullLog: string[], order: number[], residual: boolean, built = true) {
+    private trackWeather(pos: Position, fullLog: string[], order: number[], residual: boolean, built = true, faintSwitch = false) {
       // 作り直しの対戦は、組み立てるときに先頭のポケモンを出す（すなおこし等の行が出る）。そのターンの行は、組み立ての後（最初の |turn| の後）だけ
       const first = built ? fullLog.findIndex(l => l.startsWith('|turn|')) : -1;
       const log = fullLog.slice(first + 1);
@@ -581,10 +636,14 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         return;
       }
       if (info && residual) info.used++;
+      // ちょうど5ターン目の終わりに死に出しがあると、5ターンで止んで出てきたポケモンが降らせ直したのか、続いているのか見分けられない
+      if (info && info.used === 5 && faintSwitch) info.unsure = true;
       // 作り直しでは止んだ（その型の長さで終わった）が、本当はまだ続いているかもしれないので、「今の状態」を見るまで覚えておく
       if (info && w && info.id !== w) this.weatherInfo = null;
     }
-    revealedItem: (string | undefined)[] = [];   // 画面で見えた相手の持ち物（ポケモンごと）
+    revealedItem: (string | undefined)[] = [];
+    /** このターンに持ち物の入れ替え（トリック等）があった：相手、こちらの入れ替え前の持ち物、相手の持ち物がそれより前に入れ替わっていたか。 */
+    pendingSwap: { target: number; before: string; wasChanged: boolean; ourActive: number } | null = null;   // 画面で見えた相手の持ち物（ポケモンごと）
 
     /**
      * このターンの結果の予想（入力の欄に先に入れるため）。記録係の今の盤面から、相手の型を「いちばんありそうな型」にして、
@@ -611,7 +670,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         // 先に動いた側を決めたときは、場の相手の型を、その順になる型の中からいちばんありそうなものにする（記録の手がかりと同じ計算）
         let orderLike: ((c: SetCand) => number) | undefined;
         if (how.first && t.ours.kind === 'move' && oppMove) {
-          const ourMove = start.sides[0].mons[start.sides[0].active].set.moves[t.ours.slot];
+          const ourMove = this.ourMoveName(start, t.ours.slot);
           if (ourMove) {
             const base: Position = { ...start, sides: [start.sides[0], this.oppSide(order, start, i => this.mapSet(i, i === oppActiveIdx ? oppMove : undefined))] };
             const cp: Position = JSON.parse(JSON.stringify(base));
@@ -697,7 +756,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
             const i = order[k]; if (!oppPctsBy.has(i)) oppPctsBy.set(i, []);
             let hp = m.hp;
             const left = i !== finalOpp && hp > 0 && (i === oppActiveIdx || i === sw || i === to);
-            if (left && toID(m.set.ability) === 'regenerator') hp = Math.max(1, hp - Math.floor(maxhpOf(m.set) / 3));
+            if (left && toID(abilityNow(m)) === 'regenerator') hp = Math.max(1, hp - Math.floor(maxhpOf(m.set) / 3));
             oppPctsBy.get(i)!.push(shownPercent(hp, maxhpOf(m.set)));
           });
         }
@@ -773,7 +832,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
           if (r.oppItem) this.revealItem(r.oppTo, r.oppItem);
         }
         this.oppOrder = order;
-        this.trackWeather(p, run.battle.log, order, false);
+        this.trackWeather(p, run.battle.log, order, false, true, true);
         this.pos = p;
         return pred;
       } finally {
@@ -792,12 +851,12 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         if (info && info.id === v.weather && typeof info.setter === 'number') {
           // 5ターンを過ぎても続いている：降らせた相手は「いわ」系の持ち物を持っている（1回だけ手がかりにする）
           const rock = (this.constructor as any).ROCK[info.id];
-          if (rock && info.used >= 5 && !info.told) { const it = rock; this.sets[info.setter].add({ label: `天気が5ターンを過ぎても続いた（${it}）`, like: c => toID(c.item) === it ? 1 : 0 }); info.told = true; }
+          if (rock && info.used >= 5 && !info.told && !info.unsure) { const it = rock; this.sets[info.setter].add({ label: `天気が5ターンを過ぎても続いた（${it}）`, like: c => toID(c.item) === it ? 1 : 0 }); info.told = true; }
         }
         if (info && v.weather !== info.id) {
           // ちょうど5ターンで止んだ：降らせた相手は「いわ」系の持ち物を持っていない
           const rock = (this.constructor as any).ROCK[info.id];
-          if (rock && !v.weather && info.used === 5 && typeof info.setter === 'number' && !info.told) this.sets[info.setter].add({ label: `天気が5ターンで止んだ（${rock}ではない）`, like: c => toID(c.item) === rock ? 0 : 1 });
+          if (rock && !v.weather && info.used === 5 && typeof info.setter === 'number' && !info.told && !info.unsure) this.sets[info.setter].add({ label: `天気が5ターンで止んだ（${rock}ではない）`, like: c => toID(c.item) === rock ? 0 : 1 });
           this.weatherInfo = null;
         }
         // 残りターン：入れたときはその値。降らせた相手が分かっていれば「その持ち物の長さ − 過ぎた数」、そうでなければ今の値（なければ5）
@@ -809,6 +868,11 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       if (v.terrain !== undefined) f.terrain = v.terrain ? { id: v.terrain, turns: ft.terrain || (f.terrain?.id === v.terrain ? f.terrain.turns : 5) } : undefined;
       if (v.trickroom !== undefined) f.trickroom = v.trickroom ? (ft.trickroom || f.trickroom || 5) : undefined;
       if (v.ourItem !== undefined) {
+        // 入れ替えでこちらが受け取った持ち物は、相手の元の持ち物（相手の持ち物がそれより前に入れ替わっていなければ）
+        const sw = this.pendingSwap;
+        // 「今の状態」の持ち物は、ターンの終わりの場のポケモンのもの。入れ替えたポケモンが場に残っているときだけ使う
+        if (sw && pos.sides[0].active === sw.ourActive && pos.sides[0].mons[sw.ourActive]?.hp > 0 && toID(v.ourItem) && toID(v.ourItem) !== sw.before && !sw.wasChanged) this.revealItem(sw.target, v.ourItem);
+        this.pendingSwap = null;
         const m = pos.sides[0].mons[pos.sides[0].active];
         delete m.heldItem; delete m.itemGone;
         if (!v.ourItem) m.itemGone = true; else if (toID(v.ourItem) !== toID(m.set.item)) m.heldItem = toID(v.ourItem);
@@ -825,6 +889,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         for (const [k, x] of Object.entries(c)) if (x) nc[k] = ['stealthrock', 'stickyweb'].includes(k) ? true : ['spikes', 'toxicspikes'].includes(k) ? x : (v.condTurns?.[si]?.[k] || old[k] || 5);
         // ねがいごとは「今の状態」の欄にないので、再現の値を残す
         if (old.wish) nc.wish = old.wish;
+        if (old.healingwish) nc.healingwish = true;
         pos.sides[si].cond = nc;
       });
     }

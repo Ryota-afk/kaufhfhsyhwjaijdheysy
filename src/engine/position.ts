@@ -51,6 +51,11 @@ export interface PosVolatiles {
   flashfire?: boolean;        // もらいびでほのお技が強くなっている
   twoturn?: { move: string; turns: number };   // ためる技（エレクトロビーム・ソーラービーム等）をためている：次のターンはその技しか出せない
   recharge?: number;          // はかいこうせん等の反動：次のターンは動けない（残りの数え）
+  types?: string[];           // タイプが変わっている（へんげんじざい・リベロ・みずびたし等）。場から下がると戻る
+  proteanUsed?: boolean;      // へんげんじざい・リベロを、場に出てから使った（第9世代は場に出て1回だけ）
+  unburden?: boolean;         // かるわざが発動した（持ち物がなくなって素早さ2倍）
+  fallen?: number;            // そうだいしょう：場に出たときに倒れていた味方の数（技の威力が上がる）
+  glaiverush?: boolean;       // 直前にグレイブラッシュを使った：次に技を出すまで、受けるダメージが2倍・必ず当たる
 }
 
 export interface PosSide {
@@ -61,6 +66,7 @@ export interface PosSide {
     stealthrock?: boolean; spikes?: number; toxicspikes?: number; stickyweb?: boolean;
     reflect?: number; lightscreen?: number; auroraveil?: number; tailwind?: number;  // 残りターン
     wish?: number;            // ねがいごと：次のターンの終わりに、場のポケモンが回復する量
+    healingwish?: boolean;    // いやしのねがい：次に出てきたポケモンが全回復する（Showdown の場所の状態）
   };
 }
 

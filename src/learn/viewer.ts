@@ -36,8 +36,10 @@ export function revealFoe(dex: any, lines: string[], side: 0 | 1, foeActiveSpeci
     } else if (fromAb) {
       if (isFoe(of ?? subject)) ability = fromAb;
     }
+    // トリック・すりかえ・どろぼう等で「手に入れた」持ち物は、そのポケモンの元の持ち物ではないので拾わない
+    const gotByMove = /\[from\] move: (Trick|Switcheroo|Thief|Covet|Bestow)/.test(l);
     if (kind === '-item' || kind === '-enditem') {
-      if (isFoe(subject) && !fromItem) item = f[3];
+      if (isFoe(subject) && !fromItem && !gotByMove) item = f[3];
     }
     if (fromItem && isFoe(of ?? subject)) item = fromItem;
   }
