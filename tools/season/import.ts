@@ -36,6 +36,9 @@ const conv = convertSeason(raw, ja);
 if (conv.unresolved.length) console.log('直せなかった名前（そのポケモンは取り込まない）：', conv.unresolved);
 const smogonFile = testSeason !== null || process.env.SEASON_DRYRUN ? current.smogon : await fetchLatestSmogon();
 const smogon = loadSmogon(smogonFile);
+// M-D で増えた種族（今の統計にいない）の補い：SV のバトルスタジアムの統計（data/season/current.json の smogonSV）、それもなければ第9世代のランダムバトルの型データ（2026-12-02）
+const svStats = current.smogonSV && existsSync(current.smogonSV) ? loadSmogon(current.smogonSV) : new Map<string, SmogonSpecies>();
+const gen9Sets = JSON.parse(readFileSync('vendor/showdown/data/random-battles/gen9/sets.json', 'utf8'));
 console.log(`${conv.season}：構築 ${conv.teams.length}。Smogon の統計 ${smogonFile}`);
 
 const nameOf = { species: (id: string) => dex.species.get(id).name, item: (id: string) => id ? dex.items.get(id).name : '', ability: (id: string) => dex.abilities.get(id).name, move: (id: string) => dex.moves.get(id).name };
@@ -63,14 +66,27 @@ function fill(speciesId: string, itemId: string, exclude: { file: string; rank: 
     const spread = parseSpread(topKeys(part.spreads, 1)[0] ?? 'Hardy:0/0/0/0/0/0');
     return { ability, nature: spread.nature, evs: spread.evs, moves: topKeys(part.moves, 4), src: 'smogon' as const, n: Math.round(s.count) };
   }
-  // ③ Showdown の型データ（最初の役割の技の候補の先頭4つ）
+  // ②' SV の統計（覚えられて使える技だけ。能力ポイントは努力値から直したもの）
+  const learn = new Set([...dex.species.getMovePool(sp.id)]);
+  const usable = (m: string) => { const mv = dex.moves.get(m); return mv.exists && !mv.isNonstandard && learn.has(mv.id); };
+  const v = svStats.get(speciesId) ?? svStats.get(toID(sp.baseSpecies));
+  if (v && v.raw >= 100) {
+    const legalAb = new Set((Object.values(sp.abilities) as string[]).map(toID));
+    const moves = topKeys(v.moves, 20).filter(usable).slice(0, 4);
+    if (moves.length === 4) {
+      const spread = parseSpread(topKeys(v.spreads, 1)[0] ?? 'Hardy:0/0/0/0/0/0');
+      return { ability: topKeys(v.abilities, 5).find(a => legalAb.has(a)) ?? toID(sp.abilities['0']), nature: spread.nature, evs: spread.evs, moves, src: 'sv' as const, n: v.raw };
+    }
+  }
+  // ③ Showdown の型データ（最初の役割の技の候補の先頭4つ）。チャンピオンズの型データになければ第9世代のもの（覚えられて使える技だけ）
   const rs = randomSets[speciesId] ?? randomSets[toID(sp.baseSpecies)];
-  const role = rs?.sets?.[0];
+  const rs9 = gen9Sets[speciesId] ?? gen9Sets[toID(sp.baseSpecies)];
+  const role = rs?.sets?.[0] ?? (rs9 ? { ...rs9.sets[0], movepool: rs9.sets[0].movepool.filter(usable) } : undefined);
   return { ability: toID(role?.abilities?.[0] ?? sp.abilities['0']), nature: 'Hardy', evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }, moves: (role?.movepool ?? []).slice(0, 4).map(toID), src: 'showdown' as const, n: 0 };
 }
 
 const teamsOut: any[] = [];
-const srcCount = { prev: 0, smogon: 0, showdown: 0 };
+const srcCount = { prev: 0, smogon: 0, sv: 0, showdown: 0 };
 let invalid = 0; const invalidSamples: string[] = [];
 const seedFile = `data/seed/teams_m${seasonNo}.json`;
 for (const t of conv.teams) {
@@ -89,8 +105,8 @@ for (const t of conv.teams) {
   if (problems) { invalid++; if (invalidSamples.length < 5) invalidSamples.push(`${t.rank}位：${problems.slice(0, 2).join(' / ')}`); }
   teamsOut.push({ rank: t.rank, season: conv.season, rating: t.rating, article_url: '', source: 'champs.pokedb.tokyo 公開データ＋補い', mons });
 }
-const total = srcCount.prev + srcCount.smogon + srcCount.showdown;
-console.log(`補いの出どころ：①前のシーズンの実際の型 ${srcCount.prev}、②Smogon ${srcCount.smogon}、③Showdown の型データ ${srcCount.showdown}（計 ${total} 匹）`);
+const total = srcCount.prev + srcCount.smogon + srcCount.sv + srcCount.showdown;
+console.log(`補いの出どころ：①前のシーズンの実際の型 ${srcCount.prev}、②Smogon ${srcCount.smogon}、②' SV の統計 ${srcCount.sv}、③Showdown の型データ ${srcCount.showdown}（計 ${total} 匹）`);
 console.log(`Showdown の検査を通らない構築 ${invalid}/${teamsOut.length}`, invalidSamples);
 
 if (testSeason !== null) {

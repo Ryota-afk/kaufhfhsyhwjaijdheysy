@@ -4,6 +4,8 @@
 // 図鑑のデータかどうかは、クラスの名前ではなく実物のクラス（prototype）で見分ける。
 // サイトの組み立てでプログラムが縮められると、クラスの名前が変わるため。
 
+import { FORMAT } from '../format.ts';
+
 export function makeCloner(dex: any, PokemonClass: any) {
   // 図鑑のデータのクラス（実物から取り出す）
   const staticProtos = new Set<object>();
@@ -15,7 +17,7 @@ export function makeCloner(dex: any, PokemonClass: any) {
   add(dex.conditions.get('brn'));             // Condition
   add(dex.natures.get('adamant'));            // Nature
   add(dex.types.get('Fire'));                 // TypeInfo
-  const format = dex.formats.get('gen9championsbssregmc');
+  const format = dex.formats.get(FORMAT);
   add(format);                                // Format
   add(dex.formats.getRuleTable(format));      // RuleTable
   for (const k of Object.keys(dex)) {         // DexSpecies、DexMoves などの入れ物

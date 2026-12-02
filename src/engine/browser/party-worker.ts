@@ -1,7 +1,7 @@
 // パーティの入力画面用の Worker：覚えられる技の表とチームの検査を含む Showdown を読み込み、画面に必要な情報を返す。
 import { PS } from '@showdown-full';
 
-const FORMAT = 'gen9championsbssregmc';
+import { FORMAT } from '../../format.ts';
 const dex = PS.Dex.forFormat(FORMAT);
 const validator = PS.TeamValidator.get(FORMAT);
 const legal = (x: any) => x.exists && !x.isNonstandard;

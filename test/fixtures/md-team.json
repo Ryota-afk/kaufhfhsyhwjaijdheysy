@@ -1,0 +1,12 @@
+{
+ "note": "M-D の確かめ用のチーム（M-D で増えたポケモン・メガストーンと、M-C で禁止だった持ち物）。test/format.test.ts・tools/browser/md-e2e.ts・battle-e2e.ts（OPP_TEAM）で使う",
+ "rank": 0,
+ "mons": [
+  { "species": "Heatran", "item": "Heatranite", "ability": "Flash Fire", "nature": "Modest", "evs": { "hp": 32, "atk": 0, "def": 0, "spa": 32, "spd": 2, "spe": 0 }, "moves": ["Magma Storm", "Earth Power", "Flash Cannon", "Protect"] },
+  { "species": "Latios", "item": "Choice Specs", "ability": "Levitate", "nature": "Timid", "evs": { "hp": 2, "atk": 0, "def": 0, "spa": 32, "spd": 0, "spe": 32 }, "moves": ["Draco Meteor", "Psychic", "Shadow Ball", "Thunderbolt"] },
+  { "species": "Dondozo", "item": "Leftovers", "ability": "Unaware", "nature": "Impish", "evs": { "hp": 32, "atk": 0, "def": 32, "spa": 0, "spd": 2, "spe": 0 }, "moves": ["Wave Crash", "Rest", "Protect", "Curse"] },
+  { "species": "Garchomp", "item": "Choice Band", "ability": "Rough Skin", "nature": "Jolly", "evs": { "hp": 2, "atk": 32, "def": 0, "spa": 0, "spd": 0, "spe": 32 }, "moves": ["Earthquake", "Dragon Claw", "Rock Slide", "Iron Head"] },
+  { "species": "Kingambit", "item": "Assault Vest", "ability": "Defiant", "nature": "Adamant", "evs": { "hp": 32, "atk": 32, "def": 0, "spa": 0, "spd": 2, "spe": 0 }, "moves": ["Kowtow Cleave", "Iron Head", "Sucker Punch", "Low Kick"] },
+  { "species": "Regieleki", "item": "Weakness Policy", "ability": "Transistor", "nature": "Timid", "evs": { "hp": 2, "atk": 0, "def": 0, "spa": 32, "spd": 0, "spe": 32 }, "moves": ["Thunderbolt", "Volt Switch", "Extreme Speed", "Protect"] }
+ ]
+}

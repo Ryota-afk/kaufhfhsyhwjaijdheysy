@@ -2,7 +2,7 @@
 import { PS } from '@showdown';
 import { makeAnalyzer, type Analyzer } from '../../battle/analyze.ts';
 
-const FORMAT = 'gen9championsbssregmc';
+import { FORMAT } from '../../format.ts';
 let AnalyzerClass: ReturnType<typeof makeAnalyzer> | null = null;
 let an: Analyzer | null = null;
 

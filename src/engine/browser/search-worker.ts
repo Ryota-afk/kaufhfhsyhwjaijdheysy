@@ -5,7 +5,7 @@ import { makeCloner } from '../clone.ts';
 import { makeRunner } from '../runner.ts';
 import { search } from '../../search/mcts.ts';
 
-const FORMAT = 'gen9championsbssregmc';
+import { FORMAT } from '../../format.ts';
 applySpeedLayer(PS, PS.Battle, FORMAT);
 const clone = makeCloner(PS.Dex.forFormat(FORMAT), PS.Pokemon);
 const Runner = makeRunner(PS, FORMAT);

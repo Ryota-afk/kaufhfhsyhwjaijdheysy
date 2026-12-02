@@ -1,9 +1,14 @@
 {
  "season": "M-7",
  "seasonNumber": 7,
+ "format": "gen9championsbssregmd",
+ "formatName": "レギュレーションM-D",
  "teams": "data/seed/teams_m7.json",
  "previous": [],
  "selections": "data/seed/selections_m7.json",
  "smogon": "data/season/raw/smogon_2026-10_gen9championsbssregmc-1760.json",
- "note": "今のシーズンの上位構築。M-7 は記事から取った実際の型（指示文 5.）。新しいシーズンは tools/season/import.ts が作る"
+ "note": "今のシーズンの上位構築。M-7 は記事から取った実際の型（指示文 5.）。新しいシーズンは tools/season/import.ts が作る",
+ "formatNote": "format：Showdown の形式の名前。M-C（gen9championsbssregmc）と M-D は対戦の処理が同じで、違いは使えるポケモン・持ち物の検査だけ（2026-12-02、Showdown の master で確認）",
+ "smogonSV": "data/season/raw/smogon_2025-09_gen9bssregj-1760.json",
+ "smogonSVNote": "SV のバトルスタジアム（レギュレーションJ、2025年9月、レート1760以上、42921試合）の統計。M-D で増えたポケモン（M-C の統計にないもの）の型と、M-D で使えるようになった持ち物の割合の見込みに使う。M-D の統計が出たら使わなくなる（tools/gen-priors.ts）"
 }

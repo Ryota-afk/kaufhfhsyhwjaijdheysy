@@ -7,7 +7,7 @@ import { makeRunner } from '../runner.ts';
 import { runJobWith, type Job } from '../play.ts';
 import { runBench, runIterBench } from '../bench-core.ts';
 
-const FORMAT = 'gen9championsbssregmc';
+import { FORMAT } from '../../format.ts';
 let layer = false;
 let clone: (b: any) => any = (b: any) => b;
 let Runner: any = null;

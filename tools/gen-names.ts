@@ -2,7 +2,7 @@
 // もと：PokeAPI（https://github.com/PokeAPI/pokeapi、BSD 3条項ライセンス）の CSV の、言語番号1（ja-hrkt、ゲーム画面と同じかな表記）。
 //       決めたコミットに固定して取得する（.build/pokeapi に置く。リポジトリには入れない）。
 // 足りない名前：data/names/manual.json（根拠つきで手で足したもの）。推測では足さない。
-// 対象：Showdown の図鑑で、チャンピオンズ（gen9championsbssregmc）で使えるもの。
+// 対象：Showdown の図鑑で、チャンピオンズ（今の形式。src/format.ts）で使えるもの。
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { loadShowdown, FORMAT, ROOT } from './showdown/load.ts';

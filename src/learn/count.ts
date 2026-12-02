@@ -9,7 +9,8 @@ import { seedKey, itemKey, spreadKey, emptyLearned, type Learned } from './merge
 const toID = (s: string) => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
 /** 当て直した記録係 an から、1件分を learned に足す。 */
-export function addAnalyzer(learned: Learned, an: any, teams: any[], dex: any, priors: { species: Record<string, unknown> }) {
+// setWeight：型の割合に足す重み。前の形式（M-C）の記録は下げる（指示文「シーズンが変わったとき」。2026-12-02）
+export function addAnalyzer(learned: Learned, an: any, teams: any[], dex: any, priors: { species: Record<string, unknown> }, setWeight = 1) {
   const species: string[] = an.setup.oppSpecies;
   const seen: number[] = an.opp.map((o: any, i: number) => o.seen ? i : -1).filter((i: number) => i >= 0);
   // 型
@@ -20,9 +21,9 @@ export function addAnalyzer(learned: Learned, an: any, teams: any[], dex: any, p
     // 記録係と同じく、種族の候補がなければ、もとの種族（姿違いの前）の候補を使っている
     const id = priors.species[toID(species[i])] ? toID(species[i]) : toID(dex.species.get(species[i]).baseSpecies);
     const l = learned.sets[id] ?? (learned.sets[id] = { obs: 0, seed: {}, generic: 0, items: {}, spreads: {} });
-    l.obs++;
+    l.obs += setWeight;
     set.cands.forEach((c: any, k: number) => {
-      const p = post[k]; if (!p) return;
+      const p = post[k] * setWeight; if (!p) return;
       if (!c.generic) { const key = seedKey(c); l.seed[key] = (l.seed[key] ?? 0) + p; return; }
       l.generic += p;
       const ik = itemKey(c.role, c.item), sk = spreadKey(c.role, c.nature, c.evs);

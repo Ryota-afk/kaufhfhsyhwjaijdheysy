@@ -28,7 +28,8 @@ const J = (kind: string, n: string) => ja[kind][toID(n)] ?? n;
 let st = SEED * 101 + 3; const rand = () => { st = (st * 16807) % 2147483647; return st / 2147483647; };
 
 // 本当の対戦
-const team = teams.find((t: any) => t.rank === 4);   // 4位の構築
+// 相手：4位の構築。OPP_TEAM にファイルを渡すとその構築（M-D の確かめは test/fixtures/md-team.json）
+const team = process.env.OPP_TEAM ? JSON.parse(readFileSync(process.env.OPP_TEAM, 'utf8')) : teams.find((t: any) => t.rank === 4);
 const ourIdx = [0, 1, 2], oppIdx = [0, 1, 2];
 const setOf = (m: any) => ({ species: m.species, item: toID(m.item), ability: toID(m.ability), nature: m.nature, evs: m.evs, moves: m.moves.map(toID) });
 const truthPos: Position = { sides: [

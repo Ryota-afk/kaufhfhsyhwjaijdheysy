@@ -8,14 +8,15 @@
 //   技の候補（movepool）と特性。持ち物・性格・能力ポイントは、上位構築で同じ組み方の型がよく使うものを、出てきた割合で当てる。
 //   メガストーンは、上位構築で「メガシンカできる種族がメガストーンを持っていた割合」で当てる。
 // ここでの割合はデータからの推定で、仕組みの事実ではない。
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { loadShowdown, FORMAT, ROOT, showdownCommit } from './showdown/load.ts';
 
 const PS = loadShowdown();
 const dex = PS.Dex.forFormat(FORMAT);
 const toID = (s: string) => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-import { loadSmogon, topKeys, parseSpread } from './season/smogon.ts';
+import { loadSmogon, topKeys, parseSpread, smogonFormatOf } from './season/smogon.ts';
+import { LEGACY_FORMAT } from '../src/format.ts';
 // 今のシーズン（data/season/current.json）。今のシーズンの構築は重み1、前のシーズンの実際の型（補った型は除く）は重み0.5（利用者の決め事、2026-11-28）
 const season = JSON.parse(readFileSync(resolve(ROOT, 'data/season/current.json'), 'utf8'));
 /** よく使われる型（Smogon の統計から作る型）の重み。上位構築の型は 1 − これ。 */
@@ -26,6 +27,54 @@ const teams: any[] = [
   ...season.previous.flatMap((f: string) => JSON.parse(readFileSync(resolve(ROOT, f), 'utf8')).map((t: any) => ({ ...t, _w: PREV_WEIGHT, mons: t.mons.filter((m: any) => !m.fill) }))),
 ];
 const smogon = season.smogon ? loadSmogon(resolve(ROOT, season.smogon)) : new Map();
+// M-D への対応（2026-12-02）。M-D の統計が出るまでは、SV のバトルスタジアムの統計（season.smogonSV）で次の2つを補う：
+//  (a) M-C の統計にも上位構築にもいない種族（M-D で増えたヒードラン等）の「それ以外の型」
+//  (b) M-C で禁止で M-D で使える持ち物（こだわりハチマキ・こだわりメガネ・とつげきチョッキ等）の割合
+const statsFormat = season.smogon ? smogonFormatOf(resolve(ROOT, season.smogon)) : null;
+const sv = season.smogonSV && existsSync(resolve(ROOT, season.smogonSV)) ? loadSmogon(resolve(ROOT, season.smogonSV)) : new Map();
+const SV_MIN_RAW = 100;   // SV の統計を種族ごとに使う最低の出現数（統計の Raw count）
+const legacyBans = new Set(PS.Dex.formats.get(LEGACY_FORMAT).banlist.map(toID));
+// M-C で禁止で、今の形式で使える持ち物（メガストーンは megaOf で扱うので除く）
+const NEW_ITEMS = FORMAT === LEGACY_FORMAT ? [] : dex.items.all().filter((it: any) => it.exists && !it.isNonstandard && !it.megaStone && legacyBans.has(it.id)).map((it: any) => it.id as string);
+// 今の統計に新しい持ち物が入っていない（統計が前の形式のもの）ときだけ補う
+const NEED_NEW_ITEMS = NEW_ITEMS.length > 0 && statsFormat !== FORMAT;
+const legalItem = (k: string) => { const it = dex.items.get(k); return it.exists && !it.isNonstandard; };
+const ORB_ABILITIES = ['guts', 'poisonheal', 'toxicboost', 'flareboost', 'marvelscale', 'quickfeet'];
+const ORBS = ['flameorb', 'toxicorb'];
+// SV の統計全体での、新しい持ち物の割合（物理・特殊の別）。種族の統計が少ないときに使う
+const isPhys = (moves: Record<string, number>) => {
+  let p = 0, s = 0;
+  for (const [k, v] of Object.entries(moves)) { const mv = dex.moves.get(k); if (!mv.exists) continue; if (mv.category === 'Physical') p += v; else if (mv.category === 'Special') s += v; }
+  return p >= s;
+};
+const svClass: Record<'phys' | 'spec', { q: number; share: Record<string, number> }> = { phys: { q: 0, share: {} }, spec: { q: 0, share: {} } };
+{
+  const acc = { phys: { tot: 0, nw: 0, items: {} as Record<string, number> }, spec: { tot: 0, nw: 0, items: {} as Record<string, number> } };
+  for (const s of sv.values()) {
+    const c = acc[isPhys(s.moves) ? 'phys' : 'spec'];
+    for (const [k, v] of Object.entries(s.items as Record<string, number>)) { if (!k || !legalItem(k)) continue; c.tot += v; if (NEW_ITEMS.includes(k)) { c.nw += v; c.items[k] = (c.items[k] ?? 0) + v; } }
+  }
+  for (const k of ['phys', 'spec'] as const) { const c = acc[k]; svClass[k] = { q: c.tot ? c.nw / c.tot : 0, share: Object.fromEntries(Object.entries(c.items).map(([i, v]) => [i, v / c.nw])) }; }
+}
+/** 持ち物の候補に、M-D で使えるようになった持ち物を足す。SV の統計全体の、物理・特殊の別の割合 q を、メガストーン以外の持ち物の分に掛ける
+ *  （かえんだま・どくどくだまは、根性等の特性を持てる種族だけ）。種族ごとの SV の割合は使わない：SV だけの事情（テラスタル等）で偏る
+ *  （例：カイリューのこだわりハチマキが7割になった。2026-12-02） */
+function withNewItems(list: { item: string; w: number }[], phys: boolean, abilities: string[]): { item: string; w: number }[] {
+  if (!NEED_NEW_ITEMS) return list;
+  const c = svClass[phys ? 'phys' : 'spec'];
+  const canOrb = abilities.some(a => ORB_ABILITIES.includes(toID(a)));
+  const ent = Object.entries(c.share).filter(([i]) => canOrb || !ORBS.includes(i));
+  const t = ent.reduce((a, x) => a + x[1], 0);
+  const q = c.q * t;
+  if (!(q > 0)) return list;
+  const isStone = (name: string) => !!dex.items.get(name).megaStone;
+  const rest = list.filter(x => !isStone(x.item)).reduce((a, x) => a + x.w, 0);
+  const out = list.map(x => isStone(x.item) ? x : { ...x, w: x.w * (1 - q) });
+  for (const [i, v] of ent) if (rest * q * v / t >= 0.003) out.push({ item: dex.items.get(i).name, w: rest * q * v / t });
+  const tot = out.reduce((a, x) => a + x.w, 0);
+  return out.map(x => ({ ...x, w: x.w / tot }));
+}
+let fromSV = 0, newItemSpecies = 0;
 // 性格と能力ポイントの配分：使われ方の多い順に、合計がこの割合に届くまで取り込む（最大 SPREAD_MAX 通り）
 const SPREAD_COVER = Number(process.env.SPREAD_COVER ?? 1), SPREAD_MAX = Number(process.env.SPREAD_MAX ?? 6);
 function coverKeys(m: Record<string, number>, cover: number, max: number): string[] {
@@ -35,6 +84,7 @@ function coverKeys(m: Record<string, number>, cover: number, max: number): strin
   return out;
 }
 const randomSets = JSON.parse(readFileSync(resolve(ROOT, 'vendor/showdown/data/random-battles/champions/sets.json'), 'utf8'));
+const gen9Sets = JSON.parse(readFileSync(resolve(ROOT, 'vendor/showdown/data/random-battles/gen9/sets.json'), 'utf8'));
 type Stats = Record<'hp' | 'atk' | 'def' | 'spa' | 'spd' | 'spe', number>;
 
 // 組み方の分類（能力ポイントの形）
@@ -97,9 +147,15 @@ for (const sp of legalSpecies) {
   const n = seedCount.get(sp.id) ?? 0;
   const seed = seedMap ? [...seedMap.values()].map(x => ({ w: x.w, ...x.set })) : [];
   // 技の候補と特性（Showdown の型データ。なければ上位構築に出た技、それもなければ覚える技すべて）
-  const rs = randomSets[sp.id] ?? randomSets[toID(sp.baseSpecies)];
+  // チャンピオンズの型データにない種族（M-D で増えた種族）は、第9世代のランダムバトルの型データ（チャンピオンズで覚えられて使える技・特性だけ）を使う（2026-12-02）
+  const rsC = randomSets[sp.id] ?? randomSets[toID(sp.baseSpecies)];
+  const rs9 = rsC ? null : gen9Sets[sp.id] ?? gen9Sets[toID(sp.baseSpecies)];
+  const learn9 = rs9 ? new Set([...dex.species.getMovePool(sp.id)]) : null;
+  const rs = rsC ?? (rs9 ? { sets: rs9.sets.map((r: any) => ({ ...r,
+    movepool: r.movepool.filter((x: string) => { const mv = dex.moves.get(x); return mv.exists && !mv.isNonstandard && learn9!.has(mv.id); }),
+    abilities: r.abilities.filter((a: string) => (Object.values(sp.abilities) as string[]).includes(a)) })).filter((r: any) => r.movepool.length >= 4) } : null);
   let roles: { role: string; pool: string[]; abilities: string[] }[];
-  if (rs) roles = rs.sets.map((r: any) => ({ role: r.role, pool: r.movepool.map((x: string) => dex.moves.get(x).name), abilities: r.abilities }));
+  if (rs && rs.sets.length) roles = rs.sets.map((r: any) => ({ role: r.role, pool: r.movepool.map((x: string) => dex.moves.get(x).name), abilities: r.abilities.length ? r.abilities : [...new Set(Object.values(sp.abilities) as string[])] }));
   else {
     noRandom++;
     const pool = seed.length ? [...new Set(seed.flatMap((s: any) => s.moves))] as string[] : [...dex.species.getMovePool(sp.id)].map((id: string) => dex.moves.get(id).name);
@@ -126,10 +182,35 @@ for (const sp of legalSpecies) {
       // 上位構築を信じすぎると、今の環境で増えた型（わるだくみゲンガー等）を見込めないため）。上位構築にない種族はよく使われる型だけ
       out[sp.id] = { name: sp.name, seedCount: n, otherWeight: n ? USAGE_WEIGHT : 1, seed, generic: [{
         role: 'Smogon', pool, poolW, abilities,
-        items: items.map(k => ({ item: dex.items.get(k).name, w: sm.items[k] / itemTotal })),
+        items: withNewItems(items.map(k => ({ item: dex.items.get(k).name, w: sm.items[k] / itemTotal })), isPhys(sm.moves), abilities),
         spreads: spreads.map(k => { const p = parseSpread(k); return { nature: dex.natures.get(p.nature).name, evs: p.evs, w: sm.spreads[k] / spTotal }; }),
       }] };
-      fromSmogon++;
+      fromSmogon++; if (NEED_NEW_ITEMS) newItemSpecies++;
+      continue;
+    }
+  }
+  // 今の統計にも上位構築にもいない種族（M-D で増えた種族）：SV のバトルスタジアムの統計から作る（技・特性・持ち物はチャンピオンズで使えるものだけ。
+  // 能力ポイントは努力値から直したもの。メガストーンを持てる種族は、上位構築のメガストーンを持つ割合 megaRate で足す）
+  const svs = sv.get(sp.id) ?? sv.get(toID(sp.baseSpecies));
+  if (!seed.length && svs && svs.raw >= SV_MIN_RAW) {
+    const learn = new Set([...dex.species.getMovePool(sp.id)]);
+    const legalAb = (Object.values(sp.abilities) as string[]);
+    const abW = Object.entries(svs.abilities as Record<string, number>).filter(([k]) => legalAb.some(a => toID(a) === k));
+    const abilities = abW.length ? abW.sort((a, b) => b[1] - a[1]).filter(([, v]) => v >= 0.1 * abW[0][1]).map(([k]) => dex.abilities.get(k).name) : [...new Set(legalAb)];
+    const pool = Object.entries(svs.moves as Record<string, number>).filter(([k, v]) => k && learn.has(k) && !dex.moves.get(k).isNonstandard && v / svs.count >= 0.1).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k]) => dex.moves.get(k).name);
+    const items = topKeys(svs.items, 8).filter(legalItem);
+    const itemTotal = items.reduce((a, k) => a + svs.items[k], 0);
+    const spreads = topKeys(svs.spreads, SPREAD_MAX);
+    const spTotal = spreads.reduce((a, k) => a + svs.spreads[k], 0);
+    if (pool.length >= 4 && items.length && spreads.length) {
+      const poolW = pool.map(name => +((svs.moves as Record<string, number>)[toID(name)] / svs.count).toFixed(4));
+      const itemList = items.map(k => ({ item: dex.items.get(k).name, w: (megas.length ? 1 - megaRate : 1) * svs.items[k] / itemTotal }));
+      for (const ms of megas) itemList.push({ item: ms, w: megaRate / megas.length });
+      out[sp.id] = { name: sp.name, seedCount: 0, otherWeight: 1, seed, generic: [{
+        role: 'SV', pool, poolW, abilities, items: itemList,
+        spreads: spreads.map(k => { const p = parseSpread(k); return { nature: dex.natures.get(p.nature).name, evs: p.evs, w: svs.spreads[k] / spTotal }; }),
+      }] };
+      fromSV++;
       continue;
     }
   }
@@ -145,8 +226,9 @@ for (const sp of legalSpecies) {
     }
     // 割合にそろえる。メガストーンは別枠で megaRate
     const itemTotal = [...items.values()].reduce((a, b) => a + b, 0);
-    const itemList = [...items.entries()].map(([item, v]) => ({ item, w: (megas.length ? 1 - megaRate : 1) * v / itemTotal }));
+    let itemList = [...items.entries()].map(([item, v]) => ({ item, w: (megas.length ? 1 - megaRate : 1) * v / itemTotal }));
     for (const ms of megas) itemList.push({ item: ms, w: megaRate / megas.length });
+    itemList = withNewItems(itemList, phys, r.abilities);
     const spreadTotal = [...spreads.values()].reduce((a, b) => a + b, 0);
     return {
       role: r.role, pool: r.pool, abilities: r.abilities,
@@ -155,10 +237,12 @@ for (const sp of legalSpecies) {
     };
   });
   out[sp.id] = { name: sp.name, seedCount: n, otherWeight: 1 / (n + 1), seed, generic };
+  if (NEED_NEW_ITEMS) newItemSpecies++;
 }
 mkdirSync(resolve(ROOT, 'data/priors'), { recursive: true });
-writeFileSync(resolve(ROOT, 'data/priors/sets.json'), JSON.stringify({
-  source: `${season.teams}（重み1）${season.previous.length ? `、${season.previous.join('、')}（実際の型、重み${PREV_WEIGHT}）` : ''}、Smogon の統計 ${season.smogon ?? 'なし'}、Showdown ${showdownCommit()} の data/random-battles/champions/sets.json から tools/gen-priors.ts で作成`,
+writeFileSync(resolve(ROOT, process.env.PRIORS_OUT ?? 'data/priors/sets.json'), JSON.stringify({
+  source: `${season.teams}（重み1）${season.previous.length ? `、${season.previous.join('、')}（実際の型、重み${PREV_WEIGHT}）` : ''}、Smogon の統計 ${season.smogon ?? 'なし'}${sv.size ? `、SV の統計 ${season.smogonSV}（M-D で増えた種族と、M-D で使えるようになった持ち物の割合${NEED_NEW_ITEMS ? '' : '。今は使っていない'}）` : ''}、形式 ${FORMAT}、Showdown ${showdownCommit()} の data/random-battles/champions/sets.json から tools/gen-priors.ts で作成`,
   megaRate, species: out,
 }));
-console.log(`種族 ${legalSpecies.length}（上位構築に出る ${seedBySpecies.size}、それ以外の型を Smogon の統計から作った ${fromSmogon}、Showdown の型データがない ${noRandom}）、メガストーンを持つ割合 ${megaRate.toFixed(3)}`);
+console.log(`種族 ${legalSpecies.length}（上位構築に出る ${seedBySpecies.size}、それ以外の型を Smogon の統計から作った ${fromSmogon}、SV の統計から作った ${fromSV}、Showdown の型データがない ${noRandom}）、メガストーンを持つ割合 ${megaRate.toFixed(3)}`);
+if (NEED_NEW_ITEMS) console.log(`M-D で使えるようになった持ち物 ${NEW_ITEMS.join('、')} を足した種族 ${newItemSpecies}。全体の割合：物理 ${svClass.phys.q.toFixed(3)}、特殊 ${svClass.spec.q.toFixed(3)}`);

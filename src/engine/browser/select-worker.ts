@@ -4,7 +4,7 @@ import { applySpeedLayer } from '../fast.ts';
 import { makeCloner } from '../clone.ts';
 import { playCell } from '../../select/cell.ts';
 
-const FORMAT = 'gen9championsbssregmc';
+import { FORMAT } from '../../format.ts';
 applySpeedLayer(PS, PS.Battle, FORMAT);
 const clone = makeCloner(PS.Dex.forFormat(FORMAT), PS.Pokemon);
 

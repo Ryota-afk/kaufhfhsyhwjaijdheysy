@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 export const ROOT = resolve(import.meta.dirname, '../..');
-export const FORMAT = 'gen9championsbssregmc';
+export { FORMAT } from '../../src/format.ts';
 const DIST = resolve(ROOT, 'vendor/showdown/dist');
 
 export function loadShowdown(): any {

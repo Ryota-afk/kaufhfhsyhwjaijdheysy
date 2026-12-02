@@ -16,6 +16,7 @@ import { mergePriors } from '../learn/merge.ts';
 import { DEFAULT_SETTINGS, type SearchSettings } from '../learn/decide.ts';
 import { top3 } from '../search/mcts.ts';
 import { remapIllusion } from '../battle/illusion.ts';
+import { FORMAT } from '../format.ts';
 
 const base = import.meta.env.BASE_URL;
 const app = document.getElementById('app')!;
@@ -41,7 +42,7 @@ const maxhp = (set: MonSet) => dex.species[toID(set.species)].baseStats.hp + set
 
 // ---- 対戦の記録 ----
 // shown：そのターンに画面が予想で入れた値の移り変わり（あとで「勝手に変わった」等を調べるため。当て直しには使わない）
-interface BattleDoc { id: string; partyName: string; setup: BattleSetup; start: StartInput; turns: { input: TurnInput; visible?: VisibleState; shown?: ShownLog[] }[]; startedAt: string; recs?: RecLog[] }
+interface BattleDoc { id: string; format?: string; partyName: string; setup: BattleSetup; start: StartInput; turns: { input: TurnInput; visible?: VisibleState; shown?: ShownLog[] }[]; startedAt: string; recs?: RecLog[] }
 /** 画面に出したおすすめ（上位3手と勝率）。step：記録の手順（turns）がいくつの時点か（その後のターン、または死に出しのおすすめ）。同じ時点で計算し直したら置き換える */
 interface RecLog { step: number; turn: number; faint: boolean; top: { choice: string; label: string; winRate: number; se: number; n: number; closeToNext?: boolean }[]; iters: number; ms: number; budget: number; at: string }
 interface ShownLog { ms: number; acts?: any; how?: any; pred: { ourHps: number[]; ourActive: number; oppActive: number; oppHpPct: number; oppHps?: Record<number, number>; first?: string } | null; fields?: { ourHps: Record<number, string>; ourActive: string; oppActive: string; oppHp: string } }
@@ -130,6 +131,8 @@ function renderSetup() {
     const oppItem = resolve('items', (document.getElementById('s-oppitem') as HTMLInputElement).value);
     doc = {
       id: 'b' + new Date().toISOString().replace(/[-:TZ.]/g, '').slice(0, 14),
+      // どの形式（レギュレーション）で戦ったか。学習で、前の形式の記録の重みを下げるのに使う（2026-12-02）
+      format: FORMAT,
       partyName: p.name,
       setup: { ours, ourLead: picks.indexOf(lead), oppSpecies: ids, ourTeamJa: p.mons.map((m: any) => jn('species', m.species)) },
       start: { oppLead, oppAbility: (document.getElementById('s-oppab') as HTMLSelectElement).value || undefined, oppItem: oppItem || undefined },
