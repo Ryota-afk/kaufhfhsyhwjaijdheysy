@@ -206,6 +206,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       this.setup = setup;
       this.opp = setup.oppSpecies.map(() => ({ seen: false, hpPct: 100, status: '', fainted: false }));
       this.sets = setup.oppSpecies.map(sp => new OpponentSet(expandPrior(priors.species[toID(sp)] ?? priors.species[toID(dex.species.get(sp).baseSpecies)])));
+      this.applyTeamMatch();
       this.benchDist = bench.prior(setup.oppSpecies, setup.ourTeamJa);
     }
 
@@ -256,6 +257,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
 
     start(s: StartInput) {
       this.opp[s.oppLead].seen = true;
+      this.updateTeamItems();
       // その種族（とメガシンカ）が持てない特性は、トレース等で写したものなので、手がかりにしない（record と同じ）
       if (s.oppAbility && this.possibleAbilities(s.oppLead).has(toID(s.oppAbility))) this.sets[s.oppLead].add(clueAbility(s.oppAbility));
       if (s.oppItem) this.revealItem(s.oppLead, s.oppItem);
@@ -779,7 +781,9 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       const ourHpDependent = ['blaze', 'torrent', 'overgrow', 'swarm', 'defeatist'].includes(toID(abilityNow(us0q))) ||
         (t.ours.kind === 'move' && ['eruption', 'waterspout', 'flail', 'reversal', 'hardpress'].includes(toID(this.ourMoveName(startPos, t.ours.slot)))) ||
         (!us0q.itemGone && ['liechiberry', 'ganlonberry', 'salacberry', 'petayaberry', 'apicotberry', 'starfberry', 'micleberry', 'custapberry', 'lansatberry'].includes(toID(us0q.heldItem ?? us0q.set.item)));
-      const oppFirstQuiet = t.first === 'them' && t.opp.kind === 'move' && !ourHpDependent && quietBetween(best.turnLog, 'p2a', 'p1a', 'p1a');
+      // 相手の技の当たり外れは、再現と入力が合っているときだけ（再現で外れて、本当は当たっていると、間の能力ランクの変化等が見えない。2026-12-02）
+      const oppHitAgrees = t.opp.kind === 'move' && (dex.moves.get(t.opp.move).category === 'Status' || (t.oppMissed ? !moveDamaged(best.turnLog, 'p2a', dex.moves.get(t.opp.move).name) : moveDamaged(best.turnLog, 'p2a', dex.moves.get(t.opp.move).name)));
+      const oppFirstQuiet = t.first === 'them' && t.opp.kind === 'move' && oppHitAgrees && !ourHpDependent && quietBetween(best.turnLog, 'p2a', 'p1a', 'p1a');
       if (t.ours.kind === 'move' && !t.ourMissed && t.after.oppActive === oppActiveIdx && t.opp.kind !== 'switch' && (t.first === 'us' || t.opp.kind === 'none' || oppFirstQuiet)) {
         const ourSet = startPos.sides[0].mons[startPos.sides[0].active].set;
         const mv = dex.moves.get(this.ourMoveName(startPos, t.ours.slot));
@@ -840,7 +844,9 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       // こちらが先に動いても、再現の記録でこちらの技から相手の技までの間に相手へのダメージしかなく、相手の技の後に相手の HP が動いていなければ使う
       // （相手の HP は、こちらの技の後の値＝ターンの終わりの値にして計算する。げきりゅう等の HP で強さが変わる特性のため）（2026-12-02）
       // （相手の技の後の相手の HP の増減（たべのこし等）は、相手の技の強さに関係しないので見ない。2026-12-02）
-      const usFirstQuiet = t.first === 'us' && t.ours.kind === 'move' && quietBetween(best.turnLog, 'p1a', 'p2a', 'p2a') && t.after.oppActive === oppActiveIdx && t.after.oppHpPct > 0;
+      const ourMvQ = t.ours.kind === 'move' ? dex.moves.get(this.ourMoveName(startPos, t.ours.slot)) : null;
+      const ourHitAgrees = !!ourMvQ && (ourMvQ.category === 'Status' || (t.ourMissed ? !moveDamaged(best.turnLog, 'p1a', ourMvQ.name) : moveDamaged(best.turnLog, 'p1a', ourMvQ.name)));
+      const usFirstQuiet = t.first === 'us' && t.ours.kind === 'move' && ourHitAgrees && quietBetween(best.turnLog, 'p1a', 'p2a', 'p2a') && t.after.oppActive === oppActiveIdx && t.after.oppHpPct > 0;
       // 相手の技を出したときの相手の HP%：再現の記録で、こちらの技のダメージの後に見える値（なければターンの終わりの値）
       const oppPctAtAttack = (() => {
         const i = best.turnLog.findIndex(l => l.startsWith('|move|p1a: ') && !l.includes('[from]'));
@@ -881,7 +887,8 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         const ourAb = toID(abilityNow(us0));
         const ourHitAfter = t.first === 'them' && !!ourMv && ourMv.category !== 'Status' && moveDamaged(best.turnLog, 'p1a', ourMv.name);
         const contactAfter = ourHitAfter && !!ourMv?.flags?.contact && ourItem !== 'protectivepads';
-        const lifeOrbAfter = ourHitAfter && ourItem === 'lifeorb';
+        // このターンにこちらの持ち物がなくなった（相手のはたきおとす等）ときは、いのちのたまの反動はない
+        const lifeOrbAfter = ourHitAfter && ourItem === 'lifeorb' && !best.turnLog.some(l => l.startsWith('|-enditem|p1a: '));
         const sheerLifeOrb = lifeOrbAfter && ourAb === 'sheerforce';
         const oppStartMonH = start.sides[1].mons[start.sides[1].active];
         const ourAfterHit = (contactAfter || lifeOrbAfter) && ourAb !== 'magicguard' ? (c: SetCand, x: number, max: number) => {
@@ -917,9 +924,59 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       }
       if (this.knockedPending !== null) { this.itemGone[this.knockedPending] = true; this.knockedPending = null; }
       for (const i of goneAtEnd) this.itemGone[i] = true;
+      this.updateTeamItems();
       return { notes: this.notes, score: best.score };
     }
     knockedPending: number | null = null;
+    /**
+     * パーティの並び（2026-12-02 利用者の依頼「パーティ単位で相手の配分を考えて」）：相手の6匹が、上位構築のパーティと4匹以上同じ種族なら、
+     * そのパーティをまねた見込みがあるので、そのパーティにいた型（持ち物・性格・能力ポイント・技・特性が同じ候補）の最初の確率を重くする（4匹：2倍、5匹：4倍、6匹：8倍）。
+     */
+    applyTeamMatch() {
+      const base = (sp: string) => toID(dex.species.get(sp).baseSpecies);
+      const opp = this.setup.oppSpecies.map(base);
+      const MULT: Record<number, number> = { 4: 2, 5: 4, 6: 8 };
+      const mult = this.sets.map(s => s.cands.map(() => 1));
+      for (const t of teams) {
+        const k = t.mons.filter((m: any) => opp.includes(base(m.species))).length;
+        if (!MULT[k]) continue;
+        for (const m of t.mons) {
+          const i = opp.indexOf(base(m.species)); if (i < 0) continue;
+          const mv = [...m.moves].map(toID).sort().join();
+          this.sets[i].cands.forEach((c, k2) => {
+            if (c.generic || toID(c.item) !== toID(m.item) || c.nature !== m.nature || JSON.stringify(c.evs) !== JSON.stringify(m.evs)) return;
+            if (m.ability && toID(c.ability) !== toID(m.ability)) return;
+            if ([...c.moves].map(toID).sort().join() !== mv) return;
+            mult[i][k2] = Math.max(mult[i][k2], MULT[k]);
+          });
+        }
+      }
+      this.sets.forEach((s, i) => {
+        if (!mult[i].some(x => x > 1)) return;
+        s.cands.forEach((c, k) => { c.prior *= mult[i][k]; });
+        const tot = s.cands.reduce((a, c) => a + c.prior, 0);
+        s.cands.forEach(c => { c.prior /= tot; });
+      });
+    }
+    /**
+     * パーティ単位の持ち物（2026-12-02 利用者の依頼「イダイトウがいるからガブリアスはおそらくスカーフではない」）：同じ持ち物は1チーム1つまで（Item Clause）。
+     * 相手のポケモン i の持ち物 x の重みに、ほかの5匹が x を持っていない確率（1 − 仲間の x の確率）を掛ける。仲間の確率は、パーティ単位の重みを入れない推定から取る
+     * （まだ見えていないポケモンは最初の確率。見えた持ち物は 1 なので、ほかの5匹のその持ち物は 0 になる）。
+     */
+    updateTeamItems() {
+      const m = this.sets.map(s => s.itemMarginalBase());
+      this.sets.forEach((s, i) => {
+        const f = new Map<string, number>();
+        for (const x of m[i].keys()) {
+          if (!x) continue;
+          let v = 1;
+          // 仲間の確率は、持ち物が見えたときだけ 1。見えていなければ最大 0.95（最初の確率で、ある持ち物の候補しかない種族もあるため）
+          m.forEach((mj, j) => { if (j !== i) v *= 1 - (this.revealedItem[j] === x ? 1 : Math.min(0.95, mj.get(x) ?? 0)); });
+          if (v < 1) f.set(x, v);
+        }
+        s.setItemFactor(f);
+      });
+    }
     /** ダメージの手がかりの数え（確かめ用）：ダメージのある技が当たった回数（hit）と、手がかりに使った回数（used）。toOpp はこちら→相手、fromOpp は相手→こちら */
     clueCount = { toOpp: { hit: 0, used: 0 }, fromOpp: { hit: 0, used: 0 } };
     /**
@@ -1232,6 +1289,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         this.oppOrder = order;
         this.trackWeather(p, run.battle.log.slice(run.logStart), order, false, false, true);
         this.pos = p;
+        this.updateTeamItems();
         return pred;
       } finally {
         if (dryRun && r.oppTo !== undefined) this.opp[r.oppTo].seen = seenBefore;

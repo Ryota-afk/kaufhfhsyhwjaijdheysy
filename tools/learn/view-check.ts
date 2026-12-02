@@ -26,6 +26,24 @@ const setOf = (m: any) => ({ species: m.species, item: toID(m.item), ability: to
 // SMOGONSPREAD=1：各ポケモンの性格と能力ポイントを、Smogon の統計の使われ方の割合（全部の配分）で選び直す（上位構築にない雑多な型の相手で、
 // 配分の推定の当たり具合を測るため。持ち物・技・特性は上位構築のまま）。このときは「本当の型が消えたか」は数えない（本当の型が上位構築の型ではないため）
 const SMOGON_SPREAD = !!process.env.SMOGONSPREAD;
+// MIXTEAMS=1：各パーティを、上位構築のポケモンを1匹ずつ寄せ集めて作る（種族も持ち物も重ならない。規則の検査を通るまで作り直す）。
+// 上位構築をそのまままねていない相手で、パーティ単位の推定（持ち物は1チーム1つまで等）が効くか・悪くならないかを測るため（2026-12-02）
+const MIX_TEAMS = !!process.env.MIXTEAMS;
+function mixTeam(): any {
+  for (let tries = 0; tries < 200; tries++) {
+    const mons: any[] = [];
+    for (let k = 0; k < 60 && mons.length < 6; k++) {
+      const t = okTeams[Math.floor(rand() * okTeams.length)], m = t.mons[Math.floor(rand() * t.mons.length)];
+      const base = dex.species.get(m.species).baseSpecies;
+      if (mons.some(x => dex.species.get(x.species).baseSpecies === base || toID(x.item) === toID(m.item))) continue;
+      mons.push(m);
+    }
+    if (mons.length < 6) continue;
+    if (validator.validateTeam(mons.map((m: any) => ({ ...m, name: '', level: 50, ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 } })))) continue;
+    return { rank: -1, mons };
+  }
+  throw new Error('寄せ集めのパーティを作れなかった');
+}
 const smogonStats: Map<string, any> = SMOGON_SPREAD ? loadSmogon(JSON.parse(readFileSync('data/season/current.json', 'utf8')).smogon) : new Map();
 const resample = (m: any) => {
   const sm = smogonStats.get(toID(dex.species.get(m.species).name)) ?? smogonStats.get(toID(dex.species.get(m.species).baseSpecies));
@@ -42,6 +60,7 @@ const statsOf = (species: string, nature: string, evs: any) => { const sp = dex.
 const clue = { toOpp: { hit: 0, used: 0 }, fromOpp: { hit: 0, used: 0 } };
 for (let g = 0; g < GAMES; g++) {
   let T = [okTeams[Math.floor(rand() * okTeams.length)], okTeams[Math.floor(rand() * okTeams.length)]];
+  if (MIX_TEAMS) T = [mixTeam(), mixTeam()];
   if (SMOGON_SPREAD) T = T.map((t: any) => ({ ...t, mons: t.mons.map(resample) }));
   const idx = [pick3(), pick3()];
   const sets = [0, 1].map(s => idx[s].map(i => setOf(T[s].mons[i])));

@@ -77,12 +77,28 @@ export class OpponentSet {
   moves: string[] = [];
   clues: Clue[] = [];
   private cache: number[] | null = null;
+  private baseCache: number[] | null = null;
+  /** パーティ単位の持ち物の重み（持ち物の ID → 掛ける値）。同じ持ち物は1チーム1つまでなので、仲間が持っていそうな持ち物ほど小さい（2026-12-02） */
+  private itemFactor: Map<string, number> | null = null;
   constructor(cands: SetCand[]) { this.cands = cands; }
-  revealMove(m: string) { if (!this.moves.some(x => toID(x) === toID(m))) { this.moves.push(m); this.cache = null; } }
-  add(clue: Clue) { this.clues.push(clue); this.cache = null; }
-  /** 候補ごとの今の確率（合計1）。どの候補とも合わないときは null。 */
+  revealMove(m: string) { if (!this.moves.some(x => toID(x) === toID(m))) { this.moves.push(m); this.cache = null; this.baseCache = null; } }
+  add(clue: Clue) { this.clues.push(clue); this.cache = null; this.baseCache = null; }
+  setItemFactor(f: Map<string, number> | null) { this.itemFactor = f; this.cache = null; }
+  /** 候補ごとの今の確率（合計1）。パーティ単位の持ち物の重みも入れる。どの候補とも合わないときは null。 */
   posterior(): number[] | null {
     if (this.cache) return this.cache;
+    const base = this.posteriorBase(); if (!base) return null;
+    const f = this.itemFactor;
+    if (!f || !f.size) { this.cache = base; return base; }
+    const w = base.map((p, k) => p * (f.get(toID(this.cands[k].item)) ?? 1));
+    const total = w.reduce((a, b) => a + b, 0);
+    // 仲間の見込みで全部の候補が0になるときは（見込みが食い違う）、パーティ単位の重みを使わない
+    this.cache = total > 0 ? w.map(x => x / total) : base;
+    return this.cache;
+  }
+  /** パーティ単位の持ち物の重みを入れない確率（仲間の重みを作るときに使う） */
+  posteriorBase(): number[] | null {
+    if (this.baseCache) return this.baseCache;
     const weigh = (lenient: boolean) => this.cands.map(c => {
       let p = c.prior * movesLikelihood(c, this.moves, lenient);
       for (const cl of this.clues) { if (!p) break; p *= cl.like(c); }
@@ -93,8 +109,15 @@ export class OpponentSet {
     // 全部の候補が0になったときだけ、候補にない技を少しの確率で認めて計算し直す
     if (!(total > 0)) { w = weigh(true); total = w.reduce((a, b) => a + b, 0); }
     if (!(total > 0)) return null;
-    this.cache = w.map(x => x / total);
-    return this.cache;
+    this.baseCache = w.map(x => x / total);
+    return this.baseCache;
+  }
+  /** 持ち物ごとの確率（パーティ単位の重みを入れない）。仲間の重みを作るため */
+  itemMarginalBase(): Map<string, number> {
+    const post = this.posteriorBase(); const m = new Map<string, number>();
+    if (!post) return m;
+    this.cands.forEach((c, i) => { if (post[i]) { const k = toID(c.item); m.set(k, (m.get(k) ?? 0) + post[i]); } });
+    return m;
   }
   /** 項目ごとの確率（持ち物、特性、性格など）。key で値を取り出す。 */
   marginal(key: (c: SetCand) => string): Map<string, number> {
