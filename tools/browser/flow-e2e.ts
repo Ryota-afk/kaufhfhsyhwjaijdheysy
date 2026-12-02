@@ -37,7 +37,7 @@ const pickAct = (b: any, si: number, xs: Action[]) => {
   if (REVIVE && rv.length && b.sides[si].pokemon.some((p: any) => p.fainted)) return rv[0];
   const pv = xs.filter(a => isPivot(b, si, a)); return pv.length && rand() < PIVOT ? pick(pv) : pick(xs);
 };
-let oppPivotPicks = 0, otherItemFills = 0, downClicks = 0, pivotButtons = 0, pivots = 0, pivotFixes = 0, pivotWrong = 0, plain = 0, plainFixes = 0, plainWrong = 0;
+let pivotRows = 0, noEffectRows = 0, oppPivotPicks = 0, otherItemFills = 0, downClicks = 0, pivotButtons = 0, pivots = 0, pivotFixes = 0, pivotWrong = 0, plain = 0, plainFixes = 0, plainWrong = 0;
 const setOf = (m: any) => ({ species: m.species, item: toID(m.item), ability: toID(m.ability), nature: m.nature, evs: m.evs, moves: m.moves.map(toID) });
 
 const server = spawn('npx', ['vite', 'preview', '--port', '4181', '--strictPort'], { stdio: 'ignore', detached: true });
@@ -233,6 +233,9 @@ for (let g = 0; g < GAMES; g++) {
     const msg = await page.$eval('#t-msg', (x: any) => x.textContent).catch(() => '');
     if (msg) { note('記録できない', `試合${g} ターン${t}：${msg}`); break; }
     await waitIdle();
+    // おすすめの表：交代技の交代先つきの手（「とんぼがえり→○○」）と、効果なしの印が出た回数
+    const rows: string[] = await page.$$eval('#result tr', (xs: any[]) => xs.map(x => x.textContent ?? ''));
+    for (const r of rows) { if (/→/.test(r) && !/交代→/.test(r)) { pivotRows++; if (process.env.SHOWTOP) console.log(`試合${g} ターン${t}：${r}`); } if (/効果なし/.test(r)) noEffectRows++; }
     opsTotal += ops; opsTurns++; turns++;
     const v = await compare(`試合${g} ターン${t}`);
     if (b.ended) {
@@ -272,6 +275,7 @@ await browser.close();
 try { process.kill(-server.pid!); } catch { /* もう止まっている */ }
 console.log(`試合 ${GAMES}、ターン ${turns}、死に出し ${replaces}、決着 ${ends}。1ターンの操作の平均 ${(opsTotal / Math.max(1, opsTurns)).toFixed(1)}回`);
 console.log(`「倒れた」のボタンを押した回数 ${downClicks}、交代先のボタンで入れたターン ${pivotButtons}、相手の復活のボタンを押したターン ${revives}、下がったポケモンの持ち物を入れた回数 ${otherItemFills}、相手の交代先を選んだ回数 ${oppPivotPicks}`);
+console.log(`おすすめの表：交代技の交代先つきの手 ${pivotRows} 行、効果なしの印 ${noEffectRows} 行`);
 console.log(`こちらの HP の予想（場のポケモンを直して予想し直した後）：交代技のターン ${pivots}：直した欄 ${pivotFixes}、うち別のポケモンを外した欄 ${pivotWrong}／ほかのターン ${plain}：直した欄 ${plainFixes}、うち別のポケモンを外した欄 ${plainWrong}`);
 console.log(Object.keys(bad).length ? `ずれ：${JSON.stringify(bad)}` : 'ずれ：なし');
 for (const x of samples) console.log('  ' + x);

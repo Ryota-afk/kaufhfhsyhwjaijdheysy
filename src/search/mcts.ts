@@ -22,7 +22,11 @@ interface Node {
 }
 const newNode = (): Node => ({ n: 0, acts: null, stats: [new Map(), new Map()], children: new Map() });
 
-/** 今の要求に対して選べる行動（Showdown の選び方の文字列）。待つだけなら [''] */
+/**
+ * 今の要求に対して選べる行動（Showdown の選び方の文字列）。待つだけなら ['']。
+ * 交代技（ボルトチェンジ・とんぼがえり等。Showdown の selfSwitch を持つ技）は、控えに戦えるポケモンが2匹以上いれば、
+ * 交代先ごとに別の手にする：「move 2>switch 3」（技の後の交代で switch 3 を選ぶ）。交代先も含めて勝率を出すため（2026-12-02 利用者の依頼）
+ */
 export function legalChoices(side: any): string[] {
   const req = side.activeRequest;
   if (!req || req.wait) return [''];
@@ -37,27 +41,46 @@ export function legalChoices(side: any): string[] {
     return out.length ? out : ['pass'];
   }
   const act = req.active[0];
+  const bench: string[] = [];
+  side.pokemon.forEach((p: any, k: number) => { if (k >= 1 && !p.fainted) bench.push(`switch ${k + 1}`); });
   act.moves.forEach((m: any, k: number) => {
     if (m.disabled) return;
-    out.push(`move ${k + 1}`);
-    if (act.canMegaEvo) out.push(`move ${k + 1} mega`);
+    const pivot = bench.length >= 2 && !!side.battle?.dex?.moves.get(m.id)?.selfSwitch;
+    for (const base of [`move ${k + 1}`, ...(act.canMegaEvo ? [`move ${k + 1} mega`] : [])]) {
+      if (pivot) for (const to of bench) out.push(`${base}>${to}`);
+      else out.push(base);
+    }
   });
   // かげふみ等の交代禁止は要求に出ない（maybeTrapped）ので、ポケモンの本当の状態でも見る（runner.ts の legalActions と同じ）
   if (!act.trapped && !side.active[0]?.trapped) side.pokemon.forEach((p: any, k: number) => { if (k >= 1 && !p.fainted) out.push(`switch ${k + 1}`); });
   return out.length ? out : ['default'];
 }
 
-/** 両者の行動を打ち、途中の交代（倒れた後など）は rand で選んで、次のターンの選択か決着まで進める。 */
-export function step(b: any, c0: string, c1: string, rand: () => number) {
+/**
+ * 両者の行動を打ち、次のターンの選択か決着まで進める。
+ * 交代技の手（「move 2>switch 3」）は、技の後の交代でその交代先を選ぶ（選べなければ rand）。ほかの途中の交代は rand で選ぶ。
+ * stopAtFaint：倒れた後の交代（死に出し）は選ばずに止める（探索では、交代先も両者の手として木に入れる）。
+ */
+export function step(b: any, c0: string, c1: string, rand: () => number, stopAtFaint = false) {
+  const plan: (string | null)[] = [null, null];
+  const split = (c: string, si: number) => { const k = c.indexOf('>'); if (k < 0) return c; plan[si] = c.slice(k + 1); return c.slice(0, k); };
+  c0 = split(c0, 0); c1 = split(c1, 1);
   if (c0) b.choose('p1', c0);
   if (c1) b.choose('p2', c1);
   for (let guard = 0; guard < 6 && !b.ended && b.requestState === 'switch'; guard++) {
-    for (const side of b.sides) {
+    let chose = false;
+    for (const [si, side] of b.sides.entries()) {
       const req = side.activeRequest;
       if (!req || req.wait || !req.forceSwitch) continue;
+      const fainted = !side.active[0] || side.active[0].fainted;
+      if (fainted && stopAtFaint) continue;
       const opts = legalChoices(side);
-      b.choose(side.id, opts[Math.floor(rand() * opts.length)]);
+      const want = !fainted && plan[si] && opts.includes(plan[si]!) ? plan[si]! : null;
+      if (want) plan[si] = null;
+      b.choose(side.id, want ?? opts[Math.floor(rand() * opts.length)]);
+      chose = true;
     }
+    if (!chose) break;
   }
 }
 
@@ -111,13 +134,16 @@ export function search(roots: any[], clone: (b: any) => any, opt: SearchOptions)
     let node = trees[r];
     const path: [Node, string, string][] = [];
     let value: number | null = null;
-    for (let d = 0; ; d++) {
+    // 先読みの数えはターンだけ。倒れた後の交代先を選ぶ節（両者の手の木に入れる）は数えない
+    for (let d = 0; ;) {
       if (b.ended || d >= depth) { value = evaluate(b, boostW); break; }
+      const switchNode = b.requestState === 'switch';
       if (!node.acts) node.acts = [legalChoices(b.sides[0]), legalChoices(b.sides[1])];
       const a0 = select(node, 0, c, rand), a1 = select(node, 1, c, rand);
       // p2 は自分の勝ち（1 - p1 の勝ち）で選ぶので、統計は p1 から見た値のまま持ち、選ぶときに反転する
       path.push([node, a0, a1]);
-      step(b, a0, a1, rand);
+      step(b, a0, a1, rand, true);
+      if (!switchNode) d++;
       const key = a0 + '|' + a1;
       let child = node.children.get(key);
       if (!child) { child = newNode(); node.children.set(key, child); node = child; value = evaluate(b, boostW); break; }

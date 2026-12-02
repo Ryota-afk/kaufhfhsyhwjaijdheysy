@@ -14,6 +14,7 @@ import { predictCell } from '../select/model.ts';
 import { likelySet } from '../select/likely.ts';
 import { mergePriors } from '../learn/merge.ts';
 import { DEFAULT_SETTINGS, type SearchSettings } from '../learn/decide.ts';
+import { top3 } from '../search/mcts.ts';
 
 const base = import.meta.env.BASE_URL;
 const app = document.getElementById('app')!;
@@ -259,8 +260,34 @@ async function computeSelection(p: any, ids: string[]) {
 const ourSide = () => view.pos.sides[0], oppSide = () => view.pos.sides[1];
 const ourActive = () => ourSide().active as number;
 const oppActiveIdx = () => view.oppOrder[oppSide().active] as number;
+/**
+ * 今の相手の場のポケモンに、タイプの相性で当たらない技か（ゴーストにかくとう技・ノーマル技、ひこうにじめん技等。Showdown のタイプ表で「効果がない」）。
+ * 特性・持ち物による無効（ふゆう・ふうせん等）は見ない。こちらのきもったまは見る。
+ */
+function noEffect(choice: string): boolean {
+  const [kind, num] = choice.split('>')[0].split(' ');
+  if (kind !== 'move') return false;
+  const us = ourSide(), ua = us.mons[us.active];
+  const locked = ua.vol?.twoturn?.move ?? ua.vol?.lockedmove?.move;
+  const mv = dex.moves[toID(locked ?? ua.set.moves[Number(num) - 1] ?? '')];
+  if (!mv || mv.ignoreImmunity || (mv.category === 'Status' && toID(mv.name) !== 'thunderwave')) return false;
+  const them = oppSide(), om = them.mons[them.active];
+  let types: string[] | undefined = om.vol?.types;
+  if (!types) {
+    const st = om.mega ? dex.items[toID(om.set.item)]?.megaStone : null;
+    const forme = st ? Object.entries(st).find(([k]) => toID(dex.species[toID(k)]?.baseSpecies ?? k) === toID(dex.species[toID(om.set.species)]?.baseSpecies ?? om.set.species))?.[1] as string : om.forme;
+    types = dex.species[toID(forme ?? om.set.species)]?.types ?? [];
+  }
+  let ts: string[] = types ?? [];
+  if (['scrappy', 'mindseye'].includes(toID(ua.set.ability)) && ['Normal', 'Fighting'].includes(mv.type)) ts = ts.filter(t => t !== 'Ghost');
+  return ts.some(t => dex.types[t]?.[mv.type] === 3);
+}
 function choiceLabel(choice: string): string {
-  const us = ourSide(); const [kind, num, mega] = choice.split(' ');
+  const us = ourSide();
+  // 交代技の手（「move 2>switch 3」）は「ボルトチェンジ→カバルドン」のように交代先もつける
+  const [main, after] = choice.split('>');
+  if (after) return `${choiceLabel(main)}→${jn('species', us.mons[[us.active, ...[0, 1, 2].filter((x: number) => x !== us.active)][Number(after.split(' ')[1]) - 1]].set.species)}`;
+  const [kind, num, mega] = main.split(' ');
   if (kind === 'move') {
     // 技が固定されている（げきりん等・ためる技・反動）と、選べる手は「1番目の技」の1つだけになる（Showdown の要求）。名前は固定された技にする
     const v: any = us.mons[us.active].vol ?? {};
@@ -323,7 +350,9 @@ function renderBattle() {
   const oppSpId = toID(doc!.setup.oppSpecies[oaIdx]);
   const canMegaOpp = !them.megaUsed && !oaMon.mega && Object.values(dex.items).some((it: any) => it.megaStone && Object.keys(it.megaStone).some((k: string) => toID(k) === oppSpId || toID(k) === toID(dex.species[oppSpId]?.baseSpecies ?? '')));
   const oppAlive = view.opp.map((o: any, i: number) => ({ o, i })).filter((x: any) => !x.o.fainted);
-  const top = result?.top ?? [];
+  // タイプの相性で当たらない技（効果なし）は、ほかの手の後に並べる（2026-12-02。ゲンガーへのはどうだんが上に出ていた件）
+  const allStats: any[] = result?.ours ?? [];
+  const top = result ? (allStats.length ? [...top3(allStats.filter(x => !noEffect(x.choice))), ...top3(allStats.filter(x => noEffect(x.choice)))].slice(0, 3) : result.top ?? []) : [];
   const pend: number[] = view.pending ?? [];
   const ourAlive = us.mons.filter((m: any) => m.hp > 0).length, oppFaintedN = view.opp.filter((o: any) => o.fainted).length;
   const ended = ourAlive === 0 || oppFaintedN >= 3;
@@ -341,7 +370,7 @@ function renderBattle() {
   </section>
   <section class="box"><h2>おすすめ（上位3手）</h2>
     <div id="result">${searching ? '<p>計算中…</p>' : top.length ? `<table class="big-table"><tr><th></th><th>行動</th><th>勝率</th><th>誤差</th><th>試した回数</th></tr>${top.map((t: any, i: number) =>
-      `<tr><td>${i + 1}</td><td><strong>${esc(choiceLabel(t.choice))}</strong></td><td>${Math.round(t.winRate * 100)}%</td><td>±${Math.round(2 * t.se * 100)}</td><td>${t.n}</td></tr>`).join('')}</table>
+      `<tr><td>${i + 1}</td><td><strong>${esc(choiceLabel(t.choice))}</strong>${noEffect(t.choice) ? '<span class="warn">（効果なし）</span>' : ''}</td><td>${Math.round(t.winRate * 100)}%</td><td>±${Math.round(2 * t.se * 100)}</td><td>${t.n}</td></tr>`).join('')}</table>
       <p class="muted">並びは、探索で試した回数の多い順です（良さそうな手ほど何度も試すので、回数の多い手の勝率ほど確か）。勝率が下の手より低く見えることがあります。</p>
       ${top.some((t: any) => t.closeToNext) ? '<p class="warn">勝率の差が誤差より小さい手があります（どちらを選んでも大きくは変わらない見込み）。</p>' : ''}
       <p class="muted" id="r-time">再現 ${(result.prepMs / 1000).toFixed(1)}秒＋探索 ${(result.ms / 1000).toFixed(1)}秒（${result.iters}回）＝合計 ${(result.totalMs / 1000).toFixed(1)}秒</p>
@@ -446,7 +475,7 @@ function stateForm() {
     : ['spikes', 'toxicspikes'].includes(k)
     ? `${COND_JA[k]} <select class="v-cond" data-s="${si}" data-k="${k}">${[0, 1, 2, 3].slice(0, k === 'spikes' ? 4 : 3).map(v => `<option value="${v}" ${(c[k] ?? 0) === v ? 'selected' : ''}>${v}</option>`).join('')}</select>`
     : `<label><input type="checkbox" class="v-cond" data-s="${si}" data-k="${k}" ${c[k] ? 'checked' : ''}> ${COND_JA[k]}</label>`).join(' ');
-  const volRow = (si: number, mon: any) => `<label><input type="checkbox" class="v-vol" data-s="${si}" data-k="leechseed" ${mon.vol?.leechseed ? 'checked' : ''}> やどりぎのタネ</label> <label><input type="checkbox" class="v-vol" data-s="${si}" data-k="substitute" ${mon.vol?.substitute ? 'checked' : ''}> みがわり</label>`;
+  const volRow = (si: number, mon: any) => `<label><input type="checkbox" class="v-vol" data-s="${si}" data-k="leechseed" ${mon.vol?.leechseed ? 'checked' : ''}> やどりぎのタネ</label> <label><input type="checkbox" class="v-vol" data-s="${si}" data-k="substitute" ${mon.vol?.substitute ? 'checked' : ''}> みがわり</label> <label><input type="checkbox" class="v-vol" data-s="${si}" data-k="confusion" ${mon.vol?.confusion ? 'checked' : ''}> こんらん</label>`;
   const ua = us.mons[us.active];
   const curItem = ua.itemGone ? '' : (ua.heldItem ?? ua.set.item);
   return `<p>こちらの場の持ち物 <input id="v-ouritem" list="dl-items3" size="12" value="${esc(curItem ? jn('items', curItem) : '')}" placeholder="なし"><datalist id="dl-items3">${Object.values(ja.items).map(v => `<option value="${esc(v as string)}">`).join('')}</datalist></p>

@@ -63,7 +63,7 @@ export interface VisibleState {
   cond?: [Record<string, number>, Record<string, number>];                        // まきびし等（層の数か、ある=1）
   condTurns?: [Record<string, number>, Record<string, number>];                   // 壁・おいかぜの残りターン（入れたときだけ）
   fieldTurns?: { weather?: number; terrain?: number; trickroom?: number };        // 天気・フィールド・トリックルームの残りターン（入れたときだけ）
-  vol?: [{ leechseed?: boolean; substitute?: boolean }, { leechseed?: boolean; substitute?: boolean }];  // 場のポケモンのやどりぎのタネ・みがわり
+  vol?: [{ leechseed?: boolean; substitute?: boolean; confusion?: boolean }, { leechseed?: boolean; substitute?: boolean; confusion?: boolean }];  // 場のポケモンのやどりぎのタネ・みがわり・こんらん
   ourItem?: string;   // こちらの場のポケモンが今持っている持ち物（id、'' はなし）。トリック等で変わったとき用
 }
 export interface StartInput { oppLead: number; oppAbility?: string; oppItem?: string }
@@ -682,6 +682,10 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       this.pos = pos;
       // ダメージの手がかり（相手の%）：相手がそのターンに自分のHPを動かすことがない、と言えるときだけ
       // 相手が先に動いた技（おにび・リフレクター等）で状態が変わってから当たることがあるので、こちらが先に動いたか、相手が動かなかったときだけ使う
+      { const om0 = t.ours.kind === 'move' ? dex.moves.get(this.ourMoveName(startPos, t.ours.slot)) : null;
+        if (om0 && om0.category !== 'Status' && !t.ourMissed && t.after.oppActive === oppActiveIdx && t.opp.kind !== 'switch' && moveDamaged(best.turnLog, 'p1a', om0.name)) this.clueCount.toOpp.hit++; }
+      { const tm0 = t.opp.kind === 'move' ? dex.moves.get(t.opp.move) : null;
+        if (tm0 && tm0.category !== 'Status' && !t.oppMissed && t.ours.kind !== 'switch' && t.after.ourActive === start.sides[0].active && moveDamaged(best.turnLog, 'p2a', tm0.name)) this.clueCount.fromOpp.hit++; }
       if (t.ours.kind === 'move' && !t.ourMissed && t.after.oppActive === oppActiveIdx && t.opp.kind !== 'switch' && (t.first === 'us' || t.opp.kind === 'none')) {
         const ourSet = startPos.sides[0].mons[startPos.sides[0].active].set;
         const mv = dex.moves.get(this.ourMoveName(startPos, t.ours.slot));
@@ -706,6 +710,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         // 再現の記録で、こちらが実際に出した技が入れた技と違う（PP が切れてわるあがき等）か、技を出していない（ひるみ等）なら使わない
         const ourUsed = best.turnLog.find(l => l.startsWith('|move|p1a: ') && !l.includes('[from]'))?.split('|')[3];
         if (quiet && ourUsed === mv.name && !fieldMoved(start, pos) && !otherHpChange(best.turnLog, 'p2a', oppConfused) && !STATE_DAMAGE.has(mv.id) && !shielded && !binding && !transformer && !ourTransformer && !typeShifter && !itemFrozen && mv.category !== 'Status' && !mv.multihit && (t.after.oppHpPct < before || (!!oppMove && selfHeal(oppMove) && before < 100 && moveDamaged(best.turnLog, 'p1a', mv.name)))) {
+          this.clueCount.toOpp.used++;
           os.add(calc.clueDamageToOpp(clueStart, 0, this.setup.oppSpecies[oppActiveIdx], mv.name, before, t.after.oppHpPct, t.critOnOpp, oppMove && selfHeal(oppMove) ? dex.moves.get(oppMove).heal as [number, number] : undefined));
         }
       }
@@ -732,6 +737,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         const ourHeal = ourMv && selfHeal(ourMv.id) ? ourMv.heal as [number, number] : undefined;
         const usConfused = !!us0.vol?.confusion || !!t.confused?.[0] || !!pos.sides[0].mons[pos.sides[0].active]?.vol?.confusion;
         if (quietUs && !fieldMoved(start, pos) && !otherHpChange(best.turnLog, 'p1a', usConfused) && !STATE_DAMAGE.has(om.id) && !shieldedUs && om.volatileStatus !== 'partiallytrapped' && !us0.vol?.bound && !us0.vol?.curse && !transformer && !ourTransformer && !typeShifter && !itemFrozen && om.category !== 'Status' && !om.multihit && (ourAfter < ourBefore || (!!ourHeal && ourBefore < maxhpOf(us0.set) && moveDamaged(best.turnLog, 'p2a', om.name)))) {
+          this.clueCount.fromOpp.used++;
           os.add(calc.clueDamageFromOpp(clueStart, 0, this.setup.oppSpecies[oppActiveIdx], om.name, ourBefore, ourAfter, t.critOnUs, ourHeal));
         }
       }
@@ -740,6 +746,8 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       return { notes: this.notes, score: best.score };
     }
     knockedPending: number | null = null;
+    /** ダメージの手がかりの数え（確かめ用）：ダメージのある技が当たった回数（hit）と、手がかりに使った回数（used）。toOpp はこちら→相手、fromOpp は相手→こちら */
+    clueCount = { toOpp: { hit: 0, used: 0 }, fromOpp: { hit: 0, used: 0 } };
     /**
      * こちらが出した技（ターンの始めの盤面 pos と、入力の技の番号 slot から）。げきりん等・ためた技で固定されているときは、
      * 選べる手が「1番目の技」だけになり、番号が本当の技を指さないので、固定された技にする（反動で動けないときは ''）。
@@ -1078,6 +1086,8 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       if (v.vol) v.vol.forEach((x, si) => {
         const sd = pos.sides[si]; const m = sd.mons[sd.active]; const vol: any = { ...(m.vol ?? {}) };
         if (x.leechseed !== undefined) { if (x.leechseed) vol.leechseed = true; else delete vol.leechseed; }
+        // こんらん：残りの数えは分からないので、新しく入れたときは 3（「こんらんした」を押したときと同じ）
+        if (x.confusion !== undefined) { if (x.confusion) vol.confusion = vol.confusion || 3; else delete vol.confusion; }
         if (x.substitute !== undefined) { if (x.substitute) vol.substitute = vol.substitute || Math.floor(maxhpOf(m.set) / 4); else delete vol.substitute; }
         if (Object.keys(vol).length) m.vol = vol; else delete m.vol;
       });
@@ -1205,12 +1215,16 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       return { items: top(s.marginal(c => c.item), 4), abilities: top(s.marginal(c => c.ability), 3), moves: top(s.moveProbabilities(), 8), revealed: [...s.moves], ok: !!s.posterior() };
     }
 
-    /** こちらの選び方の文字列（探索の結果）を、表示用の行動にする。仮の盤面の並び：場のポケモン、残り（番号順）。 */
-    describe(choice: string): { kind: 'move'; slot: number; mega: boolean } | { kind: 'switch'; to: number } {
+    /**
+     * こちらの選び方の文字列（探索の結果）を、表示用の行動にする。仮の盤面の並び：場のポケモン、残り（番号順）。
+     * 交代技の手（「move 2>switch 3」）は、技の後の交代先（盤面の並びの番号）を pivotTo に入れる。
+     */
+    describe(choice: string): { kind: 'move'; slot: number; mega: boolean; pivotTo?: number } | { kind: 'switch'; to: number } {
       const us = this.pos.sides[0];
-      const [kind, num, mega] = choice.split(' ');
-      if (kind === 'move') return { kind: 'move', slot: Number(num) - 1, mega: mega === 'mega' };
       const order = [us.active, ...[0, 1, 2].filter(x => x !== us.active)];
+      const [main, after] = choice.split('>');
+      const [kind, num, mega] = main.split(' ');
+      if (kind === 'move') return { kind: 'move', slot: Number(num) - 1, mega: mega === 'mega', ...(after ? { pivotTo: order[Number(after.split(' ')[1]) - 1] } : {}) };
       return { kind: 'switch', to: order[Number(num) - 1] };
     }
   };
