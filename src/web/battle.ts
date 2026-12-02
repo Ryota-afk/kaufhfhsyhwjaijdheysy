@@ -15,6 +15,7 @@ import { likelySet } from '../select/likely.ts';
 import { mergePriors } from '../learn/merge.ts';
 import { DEFAULT_SETTINGS, type SearchSettings } from '../learn/decide.ts';
 import { top3 } from '../search/mcts.ts';
+import { remapIllusion } from '../battle/illusion.ts';
 
 const base = import.meta.env.BASE_URL;
 const app = document.getElementById('app')!;
@@ -260,6 +261,15 @@ async function computeSelection(p: any, ids: string[]) {
 const ourSide = () => view.pos.sides[0], oppSide = () => view.pos.sides[1];
 const ourActive = () => ourSide().active as number;
 const oppActiveIdx = () => view.oppOrder[oppSide().active] as number;
+/** 相手の6匹にイリュージョンを持てるポケモン（ゾロアーク等）がいて、倒れておらず、場のポケモンがそれ以外なら、「本当は○○だった」のボタン */
+function illusionButtons(): string {
+  if (!doc || !view) return '';
+  const d = oppActiveIdx();
+  const zs = doc.setup.oppSpecies.map((sp: string, i: number) => ({ sp, i })).filter(({ sp, i }: any) => i !== d && !view.opp[i]?.fainted &&
+    Object.values(dex.species[toID(sp)]?.abilities ?? {}).includes('Illusion'));
+  if (!zs.length) return '';
+  return `<p class="muted">イリュージョン：${zs.map(({ sp, i }: any) => `<button class="b-illusion" data-z="${i}">場の相手は本当は${esc(jn('species', sp))}だった</button>`).join(' ')}（化けていた技・持ち物・ダメージを、そのポケモンのものとして当て直す）</p>`;
+}
 /**
  * 今の相手の場のポケモンに、タイプの相性で当たらない技か（ゴーストにかくとう技・ノーマル技、ひこうにじめん技等。Showdown のタイプ表で「効果がない」）。
  * 特性・持ち物による無効（ふゆう・ふうせん等）は見ない。こちらのきもったまは見る。
@@ -460,6 +470,7 @@ function renderBattle() {
   <section class="box"><h2>記録</h2>
     <p class="muted">${esc(doc!.partyName)}、${doc!.turns.length} ターン記録済み。</p>
     <p><button id="b-search">計算し直す</button> <label class="muted">計算時間 <input id="b-time" type="number" min="2" max="40" value="${Math.round(searchBudget() / 1000)}" style="width:4em">秒</label></p>
+    ${illusionButtons()}
     <p><button id="b-undo">1ターン取り消す</button> <button id="b-end">対戦を終える（記録を保存）</button> <button id="b-discard">保存せずに終える</button> <span>${esc(message)}</span></p>
   </section>`;
   bindBattle();
@@ -520,6 +531,13 @@ function bindBattle() {
     try { view = (await ask({ type: 'edit', visible })).view; } finally { searching = false; }
     renderBattle(); runSearch();
   };
+  // イリュージョン：場の相手は、本当はゾロアークだった。今の場に出たときからの記録をゾロアークに書き換えて、最初から当て直す
+  document.querySelectorAll<HTMLButtonElement>('.b-illusion').forEach(btn => btn.onclick = async () => {
+    const z = Number(btn.dataset.z), d = oppActiveIdx();
+    if (!confirm(`相手の${jn('species', doc!.setup.oppSpecies[d])}は、本当は${jn('species', doc!.setup.oppSpecies[z])}（イリュージョン）でしたか？\n場に出たときからの記録を${jn('species', doc!.setup.oppSpecies[z])}に書き換えます。`)) return;
+    try { remapIllusion(doc as any, d, z); } catch (e: any) { alert(e.message); return; }
+    store(KEY_BATTLE, doc); await refresh();
+  });
   document.getElementById('b-undo')!.onclick = async () => {
     if (!doc!.turns.length) return;
     if (!confirm('最後のターンの記録を取り消しますか？')) return;

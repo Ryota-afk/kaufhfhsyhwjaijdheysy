@@ -1,0 +1,32 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { remapIllusion, oppActiveTrail } from '../src/battle/illusion.ts';
+
+const turn = (oppActive: number, opp: any, extra: any = {}) => ({ input: { ours: { kind: 'move', slot: 0 }, opp, after: { ourActive: 0, ourHp: 100, ourStatus: '', oppActive, oppHpPct: 50, oppStatus: '' }, ...extra } });
+
+test('イリュージョン：化けていたポケモンが場に出たときから今までだけ、ゾロアークの番号に書き換える', () => {
+  // 相手：先発0 → 1に交代（実はゾロアーク＝5）→ 技 → 技
+  const doc: any = { start: { oppLead: 0 }, turns: [
+    turn(0, { kind: 'move', move: 'tackle' }),
+    turn(1, { kind: 'switch', to: 1 }),
+    turn(1, { kind: 'move', move: 'nightdaze' }, { oppItems: { 1: 'Focus Sash' } }),
+    turn(1, { kind: 'move', move: 'uturn' }),
+  ] };
+  assert.deepEqual(oppActiveTrail(doc), [0, 0, 1, 1, 1]);
+  const n = remapIllusion(doc, 1, 5);
+  assert.equal(n, 3);
+  assert.equal(doc.turns[0].input.after.oppActive, 0);
+  assert.equal(doc.turns[1].input.opp.to, 5);
+  assert.deepEqual(doc.turns.slice(1).map((t: any) => t.input.after.oppActive), [5, 5, 5]);
+  assert.deepEqual(doc.turns[2].input.oppItems, { 5: 'Focus Sash' });
+  assert.equal(doc.start.oppLead, 0);
+});
+
+test('イリュージョン：先発から化けていたときは、先発の番号も書き換える。今の場のポケモンが違えばエラー', () => {
+  const doc: any = { start: { oppLead: 2 }, turns: [turn(2, { kind: 'move', move: 'tackle' }), { replace: { oppTo: 2 } }] };
+  remapIllusion(doc, 2, 4);
+  assert.equal(doc.start.oppLead, 4);
+  assert.equal(doc.turns[0].input.after.oppActive, 4);
+  assert.equal(doc.turns[1].replace.oppTo, 4);
+  assert.throws(() => remapIllusion({ start: { oppLead: 0 }, turns: [] } as any, 1, 5));
+});

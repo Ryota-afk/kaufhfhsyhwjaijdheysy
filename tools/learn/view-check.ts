@@ -6,6 +6,8 @@ import { loadShowdown, FORMAT } from '../showdown/load.ts';
 import { makeRunner } from '../../src/engine/runner.ts';
 import { makeAnalyzer } from '../../src/battle/analyze.ts';
 import { sideTurnInput, revealFoe, type SideView } from '../../src/learn/viewer.ts';
+import { loadSmogon, parseSpread } from '../season/smogon.ts';
+import { calcStat } from '../../src/party/model.ts';
 import type { Action, Position, StatusID } from '../../src/engine/position.ts';
 
 const GAMES = Number(process.argv[2] ?? 20), SEED = Number(process.argv[3] ?? 1);
@@ -20,12 +22,26 @@ const toID = (s: string) => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 let st = SEED * 977 + 5; const rand = () => { st = (st * 16807) % 2147483647; return st / 2147483647; };
 const pick3 = () => [0, 1, 2, 3, 4, 5].sort(() => rand() - 0.5).slice(0, 3);
 const setOf = (m: any) => ({ species: m.species, item: toID(m.item), ability: toID(m.ability), nature: m.nature, evs: m.evs, moves: m.moves.map(toID) });
+// SMOGONSPREAD=1：各ポケモンの性格と能力ポイントを、Smogon の統計の使われ方の割合（全部の配分）で選び直す（上位構築にない雑多な型の相手で、
+// 配分の推定の当たり具合を測るため。持ち物・技・特性は上位構築のまま）。このときは「本当の型が消えたか」は数えない（本当の型が上位構築の型ではないため）
+const SMOGON_SPREAD = !!process.env.SMOGONSPREAD;
+const smogonStats: Map<string, any> = SMOGON_SPREAD ? loadSmogon(JSON.parse(readFileSync('data/season/current.json', 'utf8')).smogon) : new Map();
+const resample = (m: any) => {
+  const sm = smogonStats.get(toID(dex.species.get(m.species).name)) ?? smogonStats.get(toID(dex.species.get(m.species).baseSpecies));
+  if (!sm) return m;
+  const ent = Object.entries(sm.spreads as Record<string, number>); const tot = ent.reduce((a, x) => a + x[1], 0);
+  let r = rand() * tot; for (const [k, w] of ent) { r -= w; if (r <= 0) { const p = parseSpread(k); return { ...m, nature: dex.natures.get(p.nature).name, evs: p.evs }; } }
+  return m;
+};
 let lost = [0, 0], errors = [0, 0], turns = 0;
 // 推定の当たり具合（試合の終わりに、見えた相手のポケモンごと）：本当の持ち物・本当の性格と能力ポイント・本当の技に乗っている確率の平均
-const acc = { n: 0, item: 0, spread: 0, move: 0, itemTop: 0, spreadTop: 0 };
+const acc = { n: 0, item: 0, spread: 0, move: 0, itemTop: 0, spreadTop: 0, statErr: 0, statN: 0 };
+// 能力の実数（レベル50）：配分の推定の「ずれ」を、6つの能力の実数の差（確率で重みをつけた平均）で測る（ダメージが同じになる配分は手がかりで見分けられないので、配分がぴったり同じかより意味がある）
+const statsOf = (species: string, nature: string, evs: any) => { const sp = dex.species.get(species); const n = dex.natures.get(nature); return (['hp', 'atk', 'def', 'spa', 'spd', 'spe'] as const).map(k => calcStat(k, sp.baseStats[k], evs[k] ?? 0, n.plus, n.minus)); };
 const clue = { toOpp: { hit: 0, used: 0 }, fromOpp: { hit: 0, used: 0 } };
 for (let g = 0; g < GAMES; g++) {
-  const T = [okTeams[Math.floor(rand() * okTeams.length)], okTeams[Math.floor(rand() * okTeams.length)]];
+  let T = [okTeams[Math.floor(rand() * okTeams.length)], okTeams[Math.floor(rand() * okTeams.length)]];
+  if (SMOGON_SPREAD) T = T.map((t: any) => ({ ...t, mons: t.mons.map(resample) }));
   const idx = [pick3(), pick3()];
   const sets = [0, 1].map(s => idx[s].map(i => setOf(T[s].mons[i])));
   const pos: Position = { sides: [0, 1].map(s => ({ mons: sets[s].map(x => ({ set: x, hp: 999, status: '' as StatusID })), active: 0 })) as any };
@@ -54,7 +70,7 @@ for (let g = 0; g < GAMES; g++) {
         const ts = T[1 - s].mons[i];
         const post = ans[s].sets[i].posterior();
         const ci = ans[s].sets[i].cands.findIndex((c: any) => !c.generic && toID(c.item) === toID(ts.item) && toID(c.nature) === toID(ts.nature) && JSON.stringify(c.evs) === JSON.stringify(ts.evs) && c.moves.every((m: string) => ts.moves.map(toID).includes(toID(m))));
-        if (!post || ci < 0 || post[ci] <= 0) { lost[s]++; if (lost[s] <= Number(process.env.SHOW ?? 3)) { const c = ci >= 0 ? ans[s].sets[i].cands[ci] : null; console.log(`試合${g} ターン${t} 側${s + 1}：${ts.species} の本当の型が消えた（${k}）：` + (c ? ans[s].sets[i].clues.map((cl: any) => `${cl.label}=${cl.like(c).toFixed(3)}`).join(' / ') : '候補にない')); } }
+        if (!SMOGON_SPREAD && (!post || ci < 0 || post[ci] <= 0)) { lost[s]++; if (lost[s] <= Number(process.env.SHOW ?? 3)) { const c = ci >= 0 ? ans[s].sets[i].cands[ci] : null; console.log(`試合${g} ターン${t} 側${s + 1}：${ts.species} の本当の型が消えた（${k}）：` + (c ? ans[s].sets[i].clues.map((cl: any) => `${cl.label}=${cl.like(c).toFixed(3)}`).join(' / ') : '候補にない')); } }
       }
     }
   }
@@ -70,6 +86,9 @@ for (let g = 0; g < GAMES; g++) {
       const top = (m: Map<string, number>) => [...m.entries()].sort((x, y) => y[1] - x[1])[0]?.[0];
       acc.n++; acc.item += items.get(tItem) ?? 0; acc.spread += spreads.get(tSpread) ?? 0;
       acc.itemTop += top(items) === tItem ? 1 : 0; acc.spreadTop += top(spreads) === tSpread ? 1 : 0;
+      { const post = set.posterior()!; const truthStats = statsOf(ts.species, ts.nature, ts.evs); let e = 0;
+        set.cands.forEach((c: any, k: number) => { if (!post[k]) return; const st = statsOf(ts.species, c.nature, c.evs); e += post[k] * st.reduce((a: number, v: number, j: number) => a + Math.abs(v - truthStats[j]), 0) / 6; });
+        acc.statErr += e; acc.statN++; }
       const mv = [...moves.entries()]; acc.move += ts.moves.reduce((a: number, m: string) => a + (mv.find(([k]) => toID(k) === toID(m))?.[1] ?? 0), 0) / ts.moves.length;
     }
   }

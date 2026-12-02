@@ -26,6 +26,14 @@ const teams: any[] = [
   ...season.previous.flatMap((f: string) => JSON.parse(readFileSync(resolve(ROOT, f), 'utf8')).map((t: any) => ({ ...t, _w: PREV_WEIGHT, mons: t.mons.filter((m: any) => !m.fill) }))),
 ];
 const smogon = season.smogon ? loadSmogon(resolve(ROOT, season.smogon)) : new Map();
+// 性格と能力ポイントの配分：使われ方の多い順に、合計がこの割合に届くまで取り込む（最大 SPREAD_MAX 通り）
+const SPREAD_COVER = Number(process.env.SPREAD_COVER ?? 1), SPREAD_MAX = Number(process.env.SPREAD_MAX ?? 6);
+function coverKeys(m: Record<string, number>, cover: number, max: number): string[] {
+  const ent = Object.entries(m).filter(([k]) => k).sort((a, b) => b[1] - a[1]);
+  const tot = ent.reduce((a, x) => a + x[1], 0); const out: string[] = []; let c = 0;
+  for (const [k, v] of ent) { if (out.length >= max || (out.length >= 1 && c >= cover * tot)) break; out.push(k); c += v; }
+  return out;
+}
 const randomSets = JSON.parse(readFileSync(resolve(ROOT, 'vendor/showdown/data/random-battles/champions/sets.json'), 'utf8'));
 type Stats = Record<'hp' | 'atk' | 'def' | 'spa' | 'spd' | 'spe', number>;
 
@@ -99,7 +107,8 @@ for (const sp of legalSpecies) {
   }
   const megas = megaOf(sp).map((it: any) => it.name);
   // Smogon の統計がある種族は、「それ以外の型」を統計から作る（M-7 の上位構築と比べて、Showdown の型データより現実に近かった。docs/season-import.md）
-  //  技の候補：採用率10%以上（多い順に最大10）。持ち物：上位8つ。性格と能力ポイント：上位6つ。特性：その種族が持てるもの
+  //  技の候補：採用率10%以上（多い順に最大10）。持ち物：上位8つ。性格と能力ポイント：使われ方の合計が SPREAD_COVER に届くまで（最大 SPREAD_MAX）。特性：その種族が持てるもの
+  //  （既定は上位6つ。2026-12-02 に9割まで（最大40）増やして比べたが、能力の実数のずれが小さくならなかったので6つのまま。docs/search.md）
   const sm = smogon.get(sp.id);
   if (sm && sm.count > 0) {
     const legalAb = (Object.values(sp.abilities) as string[]);
@@ -108,7 +117,7 @@ for (const sp of legalSpecies) {
     const pool = Object.entries(sm.moves as Record<string, number>).filter(([k, v]) => k && v / sm.count >= 0.1).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k]) => dex.moves.get(k).name);
     const items = topKeys(sm.items, 8).filter(k => dex.items.get(k).exists);
     const itemTotal = items.reduce((a, k) => a + sm.items[k], 0);
-    const spreads = topKeys(sm.spreads, 6);
+    const spreads = SPREAD_COVER >= 1 ? topKeys(sm.spreads, SPREAD_MAX) : coverKeys(sm.spreads, SPREAD_COVER, SPREAD_MAX);
     const spTotal = spreads.reduce((a, k) => a + sm.spreads[k], 0);
     if (pool.length >= 4 && items.length && spreads.length) {
       // 技ごとの採用率（Smogon の統計。技の選ばれやすさに使う）

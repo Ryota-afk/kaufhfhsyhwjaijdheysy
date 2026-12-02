@@ -128,12 +128,21 @@ export function makeCalc(PS: any, FORMAT: string) {
    * 手がかり：素早さの順番。こちらの技 ourMove と相手の技 oppMove で、相手が先に動いた（oppFirst）か。
    * pos はそのターンの初めの盤面（相手の場の1匹は候補で置き換える）。
    */
+  // 計算の使い回しの鍵：結果を決める能力（stat）の能力ポイントと、性格の上がり下がりだけで比べる（ほかの能力ポイントだけ違う候補は同じ結果）。
+  // 候補が多い（Smogon の配分を多く取り込んだ）ときの記録の時間を抑えるため（2026-12-02）
+  const natEff = (nature: string, stat: string) => { const n = dex.natures.get(nature); return n.plus === stat ? 1 : n.minus === stat ? -1 : 0; };
+  // 能力の使い方が変わる技（自分の防御・相手の攻撃・速さ等で決まる）は、鍵を細かくしない
+  const ODD_STAT_MOVES = new Set(['bodypress', 'foulplay', 'photongeyser', 'shellsidearm', 'terablast', 'gyroball', 'electroball', 'beatup', 'heavyslam', 'heatcrash']);
+  const attackStat = (mv: any): string | null => ODD_STAT_MOVES.has(mv.id) ? null : mv.category === 'Physical' ? 'atk' : mv.category === 'Special' ? 'spa' : null;
+  const defenseStat = (mv: any): string | null => ODD_STAT_MOVES.has(mv.id) ? null : ['psyshock', 'psystrike', 'secretsword'].includes(mv.id) || mv.category === 'Physical' ? 'def' : mv.category === 'Special' ? 'spd' : null;
+  const HP_SENSITIVE_AB = new Set(['blaze', 'torrent', 'overgrow', 'swarm', 'defeatist']);
+  const HP_POWER_MOVES = new Set(['eruption', 'waterspout', 'flail', 'reversal', 'hardpress']);
   function clueOrder(pos: Position, ourSide: 0 | 1, species: string, ourMove: string, oppMove: string, oppFirst: boolean): Clue {
     const cache = new Map<string, number>();
     return {
       label: `${oppFirst ? '相手が先' : 'こちらが先'}（${ourMove} と ${oppMove}）`,
       like: (c: SetCand) => {
-        const key = JSON.stringify([c.item, c.ability, c.nature, c.evs.spe]);
+        const key = JSON.stringify([c.item, c.ability, natEff(c.nature, 'spe'), c.evs.spe]);
         let p = cache.get(key);
         if (p === undefined) {
           try { p = oppFirstProb(withCandidate(pos, (1 - ourSide) as 0 | 1, species, { ...c, moves: [oppMove] }), ourSide, ourMove, oppMove); } catch (e: any) { if ((globalThis as any).process?.env?.DEBUG_CALC) console.log("順番の計算の失敗", species, c.item, e.message); p = oppFirst ? 0 : 1; }
@@ -175,7 +184,8 @@ export function makeCalc(PS: any, FORMAT: string) {
     return {
       label: `${ourMove} で相手のHPが ${before}% → ${after}%${heal ? '（相手の回復の後）' : ''}${resFor ? '（ターンの終わりの増減の後）' : ''}${crit ? '（急所）' : crit === undefined ? '（急所は不明）' : ''}`,
       like: (c: SetCand) => {
-        const key = JSON.stringify([c.item, c.ability, c.nature, c.evs]);
+        const ds = defenseStat(dex.moves.get(ourMove));
+        const key = ds ? JSON.stringify([c.item, c.ability, c.evs.hp, natEff(c.nature, ds), (c.evs as any)[ds]]) : JSON.stringify([c.item, c.ability, c.nature, c.evs]);
         let p = cache.get(key);
         if (p !== undefined) return p;
         const maxhp = dex.species.get(species).baseStats.hp + c.evs.hp + 75;
@@ -219,7 +229,9 @@ export function makeCalc(PS: any, FORMAT: string) {
     return {
       label: `相手の ${oppMove} でこちらのHPが ${before} → ${after}${heal ? '（こちらの回復の後）' : ''}${res ? '（ターンの終わりの増減の後）' : ''}${crit ? '（急所）' : crit === false ? '（急所でない）' : ''}`,
       like: (c: SetCand) => {
-        const key = JSON.stringify([c.item, c.ability, c.nature, c.evs]);
+        const as = attackStat(mv);
+        const hpMatters = HP_SENSITIVE_AB.has(toID(c.ability)) || HP_POWER_MOVES.has(mv.id) || !!dex.items.get(c.item).megaStone;
+        const key = as ? JSON.stringify([c.item, c.ability, natEff(c.nature, as), (c.evs as any)[as], hpMatters ? c.evs.hp : -1]) : JSON.stringify([c.item, c.ability, c.nature, c.evs]);
         let p = cache.get(key);
         if (p !== undefined) return p;
         const p2 = withCandidate(pos, oppSide, species, { ...c, moves: [oppMove] });
