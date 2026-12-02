@@ -95,6 +95,9 @@ export function makeRunner(PS: any, FORMAT: string) {
             if (p.types.join('/') !== p.species.types.join('/')) v.types = [...p.types];
             // 特性が変わっている（トレースで写した・スキルスワップ等）。場から下がると戻る（へんしん中は残さない）
             if (!p.transformed && p.ability !== p.baseAbility) v.ability = p.ability;
+            // へんしん：へんしんした相手の種族名（相手の側で同じ姿のポケモン）。前は残さず、作り直すとへんしんが消えるか、かわりものが組み立てのときの相手に
+            // へんしんし直していた（2026-12-02、前の案の4）
+            if (p.transformed) { const foe = b.sides[1 - si].pokemon.find((q: any) => q.species.name === p.species.name); if (foe) v.transformInto = foe.species.name; }
             if (p.abilityState?.protean || p.abilityState?.libero) v.proteanUsed = true;
             if (vv.unburden) v.unburden = true;
             if (p.abilityState?.fallen) v.fallen = p.abilityState.fallen;
@@ -188,6 +191,12 @@ export function makeRunner(PS: any, FORMAT: string) {
             if (m.status === 'slp' || m.status === 'frz') { st.time = m.statusTime ?? 2; st.startTime = st.time; }
             if (m.status === 'tox') st.stage = m.statusTime ?? 0;
             p.statusState = b.initEffectState(st);
+          }
+          // へんしん：盤面どおりにする。組み立てでかわりものが別の相手にへんしんしていれば戻し、決まった相手にへんしんし直す（能力ランク・PP は盤面の値に置き直す）
+          if (p.isActive) {
+            const want = m.vol?.transformInto;
+            if (p.transformed && p.species.name !== want) p.clearVolatile();
+            if (want && !p.transformed) { const foe = b.sides[1 - si].pokemon.find((q: any) => q.species.name === want); if (foe) p.transformInto(foe); }
           }
           p.boosts = { atk: 0, def: 0, spa: 0, spd: 0, spe: 0, accuracy: 0, evasion: 0, ...(m.boosts ?? {}) };
           if (m.pp) m.pp.forEach((pp, k) => { if (p.moveSlots[k]) p.moveSlots[k].pp = pp; });

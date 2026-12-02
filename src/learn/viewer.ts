@@ -21,6 +21,40 @@ export interface SideView {
  *  - それ以外の行の「[from] ability: X|[of] ポケモン」：[of] のポケモンの特性が X（さめはだ等）。[of] がなければ行の最初のポケモン
  *  - 「|-item|ポケモン|持ち物」「|-enditem|ポケモン|持ち物」、「[from] item: X」：持ち物は行の最初のポケモン（[of] があればそのポケモン）のもの
  */
+/** 相手の場のポケモンの、画面に見える姿（イリュージョンで化けていれば化けた姿） */
+export const shownFoe = (b: any, side: 0 | 1) => { const fa = b.sides[1 - side].active[0]; return fa?.illusion ?? fa; };
+/** このターンにイリュージョンが解けた相手のポケモンの種族名（|replace|）。なければ null */
+export function illusionBroken(lines: string[], side: 0 | 1): string | null {
+  const them = side === 0 ? 'p2' : 'p1';
+  const l = lines.find(x => x.startsWith(`|replace|${them}a: `));
+  return l ? l.split('|')[3].split(',')[0] : null;
+}
+/** ターンの前の、相手の場のポケモンの様子（イリュージョンの扱いに使う） */
+export interface FoeBefore { mon: any; disguised: boolean; shownName: string | undefined }
+export const foeBeforeOf = (b: any, side: 0 | 1): FoeBefore => { const fa = b.sides[1 - side].active[0]; return { mon: fa, disguised: !!fa?.illusion, shownName: (fa?.illusion ?? fa)?.name }; };
+/**
+ * イリュージョンが解けたターンの扱い（画面で見て入れる利用者と同じ）：
+ * - remapTo：前のターンから化けて場にいた（記録を書き換えて当て直す）なら、ゾロアークの6匹の番号。そうでなければ -1
+ * - lines：解ける前の行の化けた名前を、本当の名前に読み替えた記録
+ * |replace| が出たとき、または化けたまま倒れたときに、解けたとする。
+ */
+export function illusionTurn(dex: any, lines: string[], side: 0 | 1, before: FoeBefore, foeSpecies: string[]): { remapTo: number; lines: string[] } {
+  const broke = illusionBroken(lines, side) ?? (before.disguised && before.mon?.fainted ? before.mon.species.name : null);
+  if (!broke) return { remapTo: -1, lines };
+  const base = dex.species.get(broke).baseSpecies;
+  const z = foeSpecies.findIndex(n => dex.species.get(n).baseSpecies === base);
+  const remapTo = z >= 0 && before.mon && dex.species.get(before.mon.species.name).baseSpecies === base ? z : -1;
+  const them = side === 0 ? 'p2' : 'p1';
+  const ri = lines.findIndex(l => l.startsWith(`|replace|${them}a: `));
+  const fi = lines.findIndex(l => l.startsWith(`|faint|${them}a: `));
+  const r = ri >= 0 ? ri : fi + 1;
+  const trueName = ri >= 0 ? lines[ri].split('|')[2].slice(5) : before.mon?.name;
+  const swl = lines.slice(0, r).reverse().find(l => l.startsWith(`|switch|${them}a: `) || l.startsWith(`|drag|${them}a: `));
+  const disguise = swl ? swl.split('|')[2].slice(5) : before.shownName;
+  if (!disguise || !trueName || disguise === trueName || r <= 0) return { remapTo, lines };
+  const re = new RegExp(`\\|${them}a: ${disguise.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=\\||$)`, 'g');
+  return { remapTo, lines: lines.map((l, k) => k < r ? l.replace(re, `|${them}a: ${trueName}`) : l) };
+}
 export function revealFoe(dex: any, lines: string[], side: 0 | 1, foeActiveSpecies: string) {
   const foe = side === 0 ? 'p2' : 'p1';
   const isFoe = (who: string | undefined) => !!who && who.startsWith(`${foe}a: `) && dex.species.get(who.slice(5)).baseSpecies === dex.species.get(foeActiveSpecies).baseSpecies;
@@ -69,8 +103,12 @@ export function sideTurnInput(dex: any, b: any, v: SideView, lines: string[], mi
   const ours: TurnInput['ours'] = !mine ? { kind: 'none' } : mine.kind === 'switch' ? mine : iMoved ? mine : { kind: 'none' };
   const bothMoved = ours.kind === 'move' && opp.kind === 'move';
   const fa = foeSide.active[0], ma = mySide.active[0];
-  const oppActive = v.foeSpecies.findIndex(n => dex.species.get(n).baseSpecies === fa.baseSpecies.baseSpecies);
-  const rv = revealFoe(dex, lines, s, fa.species.name);
+  // 画面に見える姿（イリュージョンで化けていれば化けた姿）。利用者は化けた姿しか分からないので、それで入れる（HP は本当の HP）
+  const fd = fa.illusion ?? fa;
+  const oppActive = v.foeSpecies.findIndex(n => dex.species.get(n).baseSpecies === fd.baseSpecies.baseSpecies);
+  const rv = revealFoe(dex, lines, s, fd.species.name);
+  // 化けた姿で交代して出てきたときは、交代先も化けた姿
+  if (opp.kind === 'switch' && fa.illusion && dex.species.get(v.foeSpecies[opp.to] ?? '').baseSpecies === fa.baseSpecies.baseSpecies && oppActive >= 0) opp.to = oppActive;
   const ourActive = v.mySets.findIndex(o => dex.species.get(o.species).baseSpecies === ma.baseSpecies.baseSpecies);
   const ourHps = v.mySets.map(o => mySide.pokemon.find((p: any) => p.baseSpecies.baseSpecies === dex.species.get(o.species).baseSpecies).hp);
   const input: TurnInput = {

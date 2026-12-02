@@ -24,9 +24,12 @@ export function oppActiveTrail(doc: BattleSteps): number[] {
 export function remapIllusion(doc: BattleSteps, disguised: number, zoroark: number): number {
   const trail = oppActiveTrail(doc);
   if (trail[trail.length - 1] !== disguised) throw new Error('今の相手の場のポケモンが、化けていたポケモンではありません');
-  // 今の場に出た手順：後ろから見て、場のポケモンが disguised でなかった最後の位置の次
+  // 今の場に出た手順：後ろから見て、場のポケモンが disguised でなかった最後の位置の次。
+  // ただし、disguised が場にいる間に disguised への交代（化けた姿で出てきた。画面では同じポケモンが出直したように見える）があれば、そこまで
+  const broughtIn = (st: BattleSteps['turns'][number]) => st.replace ? st.replace.oppTo === disguised :
+    !!st.input && ((st.input.opp.kind === 'switch' && st.input.opp.to === disguised) || st.input.oppPivotTo === disguised);
   let k = trail.length - 1;
-  while (k > 0 && trail[k - 1] === disguised) k--;
+  while (k > 0 && trail[k - 1] === disguised && !broughtIn(doc.turns[k - 1])) k--;
   const sw = (i: number | undefined) => i === disguised ? zoroark : i;
   if (k === 0) doc.start.oppLead = zoroark;
   let changed = 0;

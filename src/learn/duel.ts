@@ -2,7 +2,8 @@
 // 仮の盤面を settings.dets 個作って、1手ごとに iters 回だけ探索して手を選ぶ（サイトの対戦中の判断と同じ流れ）。
 // 倒れた後の交代先は、Showdown の盤面の並びの若い番号（両者同じ）。
 import { search } from '../search/mcts.ts';
-import { sideTurnInput, revealFoe, type SideView } from './viewer.ts';
+import { sideTurnInput, revealFoe, shownFoe, foeBeforeOf, illusionTurn, type SideView } from './viewer.ts';
+import { remapIllusion } from '../battle/illusion.ts';
 import type { SearchSettings } from './decide.ts';
 import type { Action, Position, StatusID } from '../engine/position.ts';
 
@@ -31,8 +32,15 @@ export function playDuel(env: DuelEnv, d: DuelSpec): DuelResult {
   const b = truth.battle;
   const errors: string[] = [];
   const views: SideView[] = [0, 1].map(s => ({ side: s as 0 | 1, mySets: sets[s], foeSpecies: d.teams[1 - s].mons.map((m: any) => dex.species.get(m.species).name), foeIdx: d.idx[1 - s] }));
-  const ans = [0, 1].map(s => new Analyzer({ ours: sets[s], ourLead: 0, oppSpecies: views[s].foeSpecies, ourTeamJa: d.teams[s].mons.map((m: any) => m.jp) }));
-  [0, 1].forEach(s => { const r = revealFoe(dex, b.log, s as 0 | 1, sets[1 - s][0].species); ans[s].start({ oppLead: d.idx[1 - s][0], oppAbility: r.ability, oppItem: r.item }); });
+  const setups = [0, 1].map(s => ({ ours: sets[s], ourLead: 0, oppSpecies: views[s].foeSpecies, ourTeamJa: d.teams[s].mons.map((m: any) => m.jp) }));
+  const ans = setups.map(su => new Analyzer(su));
+  // 記録（イリュージョンが解けたら書き換えて当て直すため）。先発は画面に見える姿（化けていれば化けた姿）
+  const hist = [0, 1].map(() => ({ start: null as any, turns: [] as any[] }));
+  [0, 1].forEach(s => {
+    const fd = shownFoe(b, s as 0 | 1); const r = revealFoe(dex, b.log, s as 0 | 1, fd.species.name);
+    hist[s].start = { oppLead: views[s].foeSpecies.findIndex((n: string) => dex.species.get(n).baseSpecies === fd.baseSpecies.baseSpecies), oppAbility: r.ability, oppItem: r.item };
+    ans[s].start(hist[s].start);
+  });
 
   /** 側 s の手：推定から仮の盤面を作って探索し、いちばん回数の多い手。うまくいかなければ、選べる手から無作為に。 */
   const choose = (s: number): Action | null => {
@@ -64,6 +72,7 @@ export function playDuel(env: DuelEnv, d: DuelSpec): DuelResult {
   let turns = 0;
   for (let t = 0; t < 60 && !b.ended; t++) {
     const foeBefore = [b.sides[1].active[0], b.sides[0].active[0]];
+    const befores = [foeBeforeOf(b, 0), foeBeforeOf(b, 1)];
     const from = b.log.length, turnBefore = b.turn;
     let a: (Action | null)[] = [choose(0), choose(1)];
     // 交代技の交代先は、探索で決めたものにする（前は番号のいちばん若いポケモンだった）
@@ -81,7 +90,17 @@ export function playDuel(env: DuelEnv, d: DuelSpec): DuelResult {
     if (b.ended) break;
     const lines = (b.log as string[]).slice(from);
     for (const s of [0, 1]) {
-      try { ans[s].record(sideTurnInput(dex, b, views[s], lines, a[s], a[1 - s], foeBefore[s])); }
+      try {
+        // イリュージョンが解けたら、記録を書き換えて当て直す（tools/learn/view-check.ts と同じ）
+        const ill = illusionTurn(dex, lines, s as 0 | 1, befores[s], views[s].foeSpecies);
+        if (ill.remapTo >= 0) {
+          const dd = ans[s].oppOrder[ans[s].pos.sides[1].active];
+          if (dd !== ill.remapTo) { remapIllusion(hist[s], dd, ill.remapTo); ans[s] = new Analyzer(setups[s]); ans[s].start(hist[s].start); for (const st of hist[s].turns) ans[s].record(st.input); }
+        }
+        const inp = sideTurnInput(dex, b, views[s], ill.lines, a[s], a[1 - s], foeBefore[s]);
+        hist[s].turns.push({ input: inp });
+        ans[s].record(inp);
+      }
       catch (e: any) { errors.push(`側${s + 1} 記録係：${e.message}`); }
     }
   }

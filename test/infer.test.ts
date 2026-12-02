@@ -63,7 +63,18 @@ test('技（generic）：候補から4つ選ぶ確率どおり', () => {
   const c: SetCand = { prior: 1, generic: true, item: '', ability: '', nature: 'Hardy', evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }, moves: [], pool: ['A', 'B', 'C', 'D', 'E', 'F'] };
   assert.ok(close(movesLikelihood(c, ['A']), 4 / 6));             // C(5,3)/C(6,4)
   assert.ok(close(movesLikelihood(c, ['A', 'B']), 6 / 15));       // C(4,2)/C(6,4)
+  // 候補にない技：ふだんは0。全部の候補が0になったとき（lenient）だけ、0.05 を掛け、残りの枠を候補から選ぶ（2026-12-02）
   assert.equal(movesLikelihood(c, ['Z']), 0);
+  assert.ok(close(movesLikelihood(c, ['Z'], true), 0.05));                // 0.05 × C(6,3)/C(6,3)
+  assert.ok(close(movesLikelihood(c, ['A', 'Z'], true), 0.05 * 10 / 20)); // 0.05 × C(5,2)/C(6,3)
+  assert.equal(movesLikelihood(c, ['A', 'B', 'C', 'D', 'Z'], true), 0);  // 5つは持てない
+  // 推定：候補にない技が見えて全部の候補が0になっても、最初の確率に戻らず、「それ以外の型」が残る
+  const os = new OpponentSet([c, { ...c, pool: ['A', 'B', 'C', 'D'] }, { ...c, generic: false, moves: ['A', 'B', 'C', 'D'], pool: undefined }]);
+  os.revealMove('Z'); os.revealMove('E');
+  const post = os.posterior()!;
+  assert.ok(post && close(post.reduce((x, y) => x + y, 0), 1));
+  // 候補にない技が1つ（E は候補にある）の型が、2つの型より高い（0.05×C(5,2)/C(6,3) と 0.05²）。上位構築の型（技が決まっている）は0
+  assert.ok(post[0] > post[1] && post[1] > 0 && post[2] === 0, JSON.stringify(post));
 });
 
 // 盤面：こちら（p1）の場の1匹と、相手（p2）の場の1匹

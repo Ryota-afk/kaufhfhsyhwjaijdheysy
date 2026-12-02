@@ -48,13 +48,20 @@ function choose(n: number, k: number): number {
 }
 
 /** 見えた技の集まり R が出る確率（候補ごと）。上位構築の型：全部持っていれば1。generic：候補から4つ選んで R を全部含む確率。 */
-export function movesLikelihood(c: SetCand, revealed: string[]): number {
+const UNKNOWN_MOVE = 0.05;
+export function movesLikelihood(c: SetCand, revealed: string[], lenient = false): number {
   const R = [...new Set(revealed.map(toID))];
   if (!c.generic) { const have = new Set(c.moves.map(toID)); return R.every(m => have.has(m)) ? 1 : 0; }
+  // lenient（全部の候補が0になったときだけ）：「それ以外の型」の技の候補（Smogon の採用率の上位）にない技が見えても0にせず、
+  // 候補にない技1つごとに UNKNOWN_MOVE を掛け、残りの枠を候補から選ぶ（前は珍しい技を見ると全部消え、型の推定が最初の確率に戻っていた。2026-12-02）。
+  // ふだんから0にしないと、上位構築の型の相手で確率が薄まり、当たり具合が下がった（本当の性格と能力ポイント 46.1%→44.5%）ので、ふだんは0のまま
   const pool = new Set((c.pool ?? []).map(toID));
-  if (!R.every(m => pool.has(m))) return 0;
-  const n = pool.size, k = Math.min(4, n);
-  return choose(n - R.length, k - R.length) / choose(n, k);
+  const known = R.filter(m => pool.has(m)), unknown = R.length - known.length;
+  if (R.length > 4) return 0;
+  const n = pool.size, k = Math.min(4 - unknown, n);
+  if (known.length > k) return 0;
+  if (unknown && !lenient) return 0;
+  return UNKNOWN_MOVE ** unknown * choose(n - known.length, k - known.length) / choose(n, k);
 }
 
 /** 見えた情報。like は候補ごとの「その情報が見える確率」（0〜1）。 */
@@ -76,12 +83,15 @@ export class OpponentSet {
   /** 候補ごとの今の確率（合計1）。どの候補とも合わないときは null。 */
   posterior(): number[] | null {
     if (this.cache) return this.cache;
-    const w = this.cands.map(c => {
-      let p = c.prior * movesLikelihood(c, this.moves);
+    const weigh = (lenient: boolean) => this.cands.map(c => {
+      let p = c.prior * movesLikelihood(c, this.moves, lenient);
       for (const cl of this.clues) { if (!p) break; p *= cl.like(c); }
       return p;
     });
-    const total = w.reduce((a, b) => a + b, 0);
+    let w = weigh(false);
+    let total = w.reduce((a, b) => a + b, 0);
+    // 全部の候補が0になったときだけ、候補にない技を少しの確率で認めて計算し直す
+    if (!(total > 0)) { w = weigh(true); total = w.reduce((a, b) => a + b, 0); }
     if (!(total > 0)) return null;
     this.cache = w.map(x => x / total);
     return this.cache;

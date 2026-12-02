@@ -23,10 +23,29 @@ test('イリュージョン：化けていたポケモンが場に出たとき�
 });
 
 test('イリュージョン：先発から化けていたときは、先発の番号も書き換える。今の場のポケモンが違えばエラー', () => {
-  const doc: any = { start: { oppLead: 2 }, turns: [turn(2, { kind: 'move', move: 'tackle' }), { replace: { oppTo: 2 } }] };
+  const doc: any = { start: { oppLead: 2 }, turns: [turn(2, { kind: 'move', move: 'tackle' }), turn(2, { kind: 'move', move: 'nightdaze' })] };
   remapIllusion(doc, 2, 4);
   assert.equal(doc.start.oppLead, 4);
-  assert.equal(doc.turns[0].input.after.oppActive, 4);
-  assert.equal(doc.turns[1].replace.oppTo, 4);
+  assert.deepEqual(doc.turns.map((t: any) => t.input.after.oppActive), [4, 4]);
+  // 死に出しで出てきたポケモンが化けていたときは、その死に出しから
+  const doc2: any = { start: { oppLead: 0 }, turns: [turn(0, { kind: 'move', move: 'tackle' }), { replace: { oppTo: 2 } }, turn(2, { kind: 'move', move: 'nightdaze' })] };
+  remapIllusion(doc2, 2, 4);
+  assert.equal(doc2.start.oppLead, 0);
+  assert.equal(doc2.turns[1].replace.oppTo, 4);
+  assert.equal(doc2.turns[2].input.after.oppActive, 4);
   assert.throws(() => remapIllusion({ start: { oppLead: 0 }, turns: [] } as any, 1, 5));
+});
+
+test('イリュージョン：本物が場にいる間に、同じ姿のゾロアークへ交代したときは、その交代から書き換える', () => {
+  const doc: any = { start: { oppLead: 1 }, turns: [
+    turn(1, { kind: 'move', move: 'playrough' }, { oppItems: { 1: 'Life Orb' } }),
+    turn(1, { kind: 'switch', to: 1 }),
+    turn(1, { kind: 'move', move: 'bittermalice' }),
+  ] };
+  remapIllusion(doc, 1, 5);
+  assert.equal(doc.start.oppLead, 1);
+  assert.equal(doc.turns[0].input.after.oppActive, 1);
+  assert.deepEqual(doc.turns[0].input.oppItems, { 1: 'Life Orb' });
+  assert.equal(doc.turns[1].input.opp.to, 5);
+  assert.deepEqual(doc.turns.slice(1).map((t: any) => t.input.after.oppActive), [5, 5]);
 });

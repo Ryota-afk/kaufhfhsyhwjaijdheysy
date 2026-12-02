@@ -202,3 +202,22 @@ test('特性の変化が盤面に残る（2026-12-01 種43）：トレースで�
     assert.equal(r.toPosition().sides[1].mons[0].vol?.ability, ability);
   }
 });
+
+test('へんしんが盤面に残る（2026-12-02）：かわりもののメタモンがへんしんした相手は、相手が交代した後に作り直しても同じ', async () => {
+  const { makeRunner } = await import('../src/engine/runner.ts');
+  const PS = loadShowdown(); const Runner = makeRunner(PS, FORMAT);
+  const ev = { hp: 32, atk: 0, def: 32, spa: 0, spd: 2, spe: 0 };
+  const mk = (species: string, ability: string, moves: string[]) => ({ set: { species, item: '', ability, nature: 'Bold', evs: ev, moves }, hp: 999, status: '' as any });
+  const pos: any = { sides: [{ mons: [mk('Ditto', 'Imposter', ['transform']), mk('Snorlax', 'Thick Fat', ['bodyslam']), mk('Clefable', 'Magic Guard', ['moonblast'])], active: 0 },
+    { mons: [mk('Garchomp', 'Rough Skin', ['earthquake', 'dragonclaw']), mk('Corviknight', 'Pressure', ['bravebird']), mk('Gengar', 'Cursed Body', ['shadowball'])], active: 0 }] };
+  const r0 = new Runner(pos, 1, true);
+  const p0 = r0.toPosition();
+  assert.equal(p0.sides[0].mons[0].vol?.transformInto, 'Garchomp');
+  // 相手がアーマーガアに交代した後の盤面で作り直しても、メタモンはガブリアスのまま（技もガブリアスの技）
+  p0.sides[1].active = 1;
+  const r1 = new Runner(p0, 2);
+  const d = r1.battle.sides[0].active[0];
+  assert.equal(d.species.name, 'Garchomp');
+  assert.deepEqual(d.moveSlots.map((m: any) => m.id), ['earthquake', 'dragonclaw']);
+  assert.equal(r1.toPosition().sides[0].mons[0].vol?.transformInto, 'Garchomp');
+});

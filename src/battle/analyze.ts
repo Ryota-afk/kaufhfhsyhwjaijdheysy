@@ -119,9 +119,18 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
   const fieldEnded = (log: string[]) => log.some(l => l.startsWith('|-weather|none') || l.startsWith('|-fieldend|'));
   // そのターンに、どちらかの姿が変わったか（バトルスイッチ等。|-formechange|・|detailschange|）。姿で能力が変わるので、ダメージの手がかりにしない
   const formeChanged = (log: string[]) => log.some(l => l.startsWith('|-formechange|') || l.startsWith('|detailschange|'));
-  // who の持ち物が、技（はたきおとす・どろぼう・むしくい等）でなくなったか、かいふくふうじを受けたか（そのターンの記録で）
+  // who の持ち物が、技（はたきおとす・どろぼう・むしくい等）でなくなったか、回復できなくなる状態（サイコノイズ等）になったか（そのターンの記録で）
   const itemTakenByMove = (log: string[], who: 'p1a' | 'p2a') => log.some(l => l.startsWith(`|-enditem|${who}: `) && l.includes('[from] move:'));
   const healBlockedNow = (log: string[], who: 'p1a' | 'p2a') => log.some(l => l.startsWith(`|-start|${who}: `) && l.includes('Heal Block'));
+  // 回復できなくなる状態（サイコノイズ等）が、このターンに始まった・終わった（終わるとすぐオボンのみを食べる等、順が計算と違ってくるので使わない）
+  const healBlockMoved = (log: string[], who: 'p1a' | 'p2a') => log.some(l => (l.startsWith(`|-start|${who}: `) || l.startsWith(`|-end|${who}: `)) && l.includes('Heal Block'));
+  // who のふうせんがこのターンに割れた（地面に着くので、グラスフィールドで回復する）
+  const balloonPopped = (log: string[], who: 'p1a' | 'p2a') => log.some(l => l.startsWith(`|-enditem|${who}: `) && l.includes('Air Balloon'));
+  // 技（attacker の |move|）より前に、攻撃した側か受けた側の状態異常が変わった（やけど・たたりめ・からげんき等でダメージが変わる）
+  const statusBefore = (log: string[], attacker: 'p1a' | 'p2a') => {
+    const i = log.findIndex(l => l.startsWith(`|move|${attacker}: `) && !l.includes('[from]'));
+    return i > 0 && log.slice(0, i).some(l => l.startsWith('|-status|') || l.startsWith('|-curestatus|'));
+  };
   // 受けた側（'p1a' か 'p2a'）の HP が、技のダメージ以外でも動いたターンか：こんらんしていた（自分を攻撃することがある）、
   // または再現の記録で受けた側に [from] つきのダメージ・回復（こんらんの自分への攻撃等）か HP の書き換えがある
   // modeled：計算に入れた増減（たべのこし・オボンのみ・すなあらし・グラスフィールド・どく・やけど）の [from] は除く
@@ -522,11 +531,17 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         // 選べる行動の中から、入力と同じ行動（技の番号・メガシンカの有無、または交代先）を探す。
         // 形で比べる（文字列で比べると、画面の入力の「mega: false」の印があるだけで一致しなくなり、いつも1番目の技で作り直していた）
         const ourMoves = rp.sides[0].mons[rp.sides[0].active].set.moves;
+        // ねむり・こおりで動けなかった側が選んでいた技は分からない。相手のふいうち等の成否はそれで変わるので、乱数の種ごとに攻撃技と変化技を交互に選ばせ、
+        // 入力と合う再現を選ぶ（前はいつも1番目の技で、ふいうちの成否が本当と違う再現になることがあった。2026-12-02）
+        const pickBySeed = (legal: Action[], moves: string[]) => legal.find(x => x.kind === 'move' && (dex.moves.get(moves[x.slot]).category === 'Status') === (seed % 2 === 0)) ?? legal[0] ?? null;
+        const sleepyNone = (si: 0 | 1, foeMove: string) => (si === 0 ? t.ours.kind : t.opp.kind) === 'none' && ['suckerpunch', 'thunderclap'].includes(foeMove) && ['slp', 'frz'].includes(rp.sides[si].mons[rp.sides[si].active].status);
         const a0 = ourChoseAttack ? legal0.find(x => x.kind === 'move' && dex.moves.get(ourMoves[x.slot]).category !== 'Status') ?? legal0[0] ?? null :
+          sleepyNone(0, oppMvNow) ? pickBySeed(legal0, ourMoves) :
           ours ? legal0.find(x => sameAction(x, ours)) ?? legal0[0] ?? null : (legal0[0] ?? null);
         const want1 = oppAct(rp);
         const oppMoves = rp.sides[1].mons[rp.sides[1].active].set.moves;
         const a1 = oppChoseAttack ? legal1.find(x => x.kind === 'move' && dex.moves.get(oppMoves[x.slot]).category !== 'Status') ?? legal1[0] ?? null :
+          sleepyNone(1, ourMvNow) ? pickBySeed(legal1, oppMoves) :
           want1 ? legal1.find(x => sameAction(x, want1)) ?? legal1.find(x => x.kind === 'move' && want1.kind === 'move' && x.slot === want1.slot) ?? legal1[0] ?? null : (legal1[0] ?? null);
         // 相手の交代技の交代先を入れたときは、その交代先を出す（その後のドラゴンテール等で戻されたポケモンは、乱数で決まり、入力と比べて選ぶ）
         try { r.play(a0, a1, 6, [t.after.ourActive, order.indexOf(t.oppPivotTo ?? t.after.oppActive)], [t.ourRevived ?? null, t.oppRevived !== undefined ? order.indexOf(t.oppRevived) : null], [t.after.ourHp <= 0, t.after.oppHpPct <= 0]); } catch { continue; }
@@ -763,9 +778,10 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         const oppHealBlocked = !!oppStartMon0.vol?.healblock || healBlockedNow(best.turnLog, 'p2a');
         const oppResFor = (c: SetCand): Residual => {
           const ab = oppStartMon0.mega ? (megaAbility(this.setup.oppSpecies[oppActiveIdx], c.item) || c.ability) : c.ability;
-          const r = residualOf({ ...oppStartMon0, set: { ...oppStartMon0.set, item: toID(c.item), ability: toID(c.ability) } }, c.item, ab, oppGone || itemTakenByMove(best.turnLog, 'p2a'), t.after.oppStatus, this.opp[oppActiveIdx].status ? oppStartMon0.status : '', oppStartMon0.statusTime, start.field, residualHappened) ??
+          const popped = balloonPopped(best.turnLog, 'p2a') && toID(c.item) === 'airballoon';
+          const r = residualOf({ ...oppStartMon0, set: { ...oppStartMon0.set, item: toID(c.item), ability: toID(c.ability) } }, popped ? '' : c.item, ab, oppGone || itemTakenByMove(best.turnLog, 'p2a'), t.after.oppStatus, this.opp[oppActiveIdx].status ? oppStartMon0.status : '', oppStartMon0.statusTime, start.field, residualHappened) ??
             { end: residualHappened };
-          // かいふくふうじ中は、たべのこし・オボンのみ・グラスフィールドで回復しない
+          // 回復できなくなる状態（サイコノイズ等）のときは、たべのこし・オボンのみ・グラスフィールドで回復しない
           return oppHealBlocked ? { ...r, sitrus: false, leftovers: false, grassy: false } : r;
         };
         const oppStartMon = start.sides[1].mons[start.sides[1].active];
@@ -782,9 +798,13 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         const ourUsed = best.turnLog.find(l => l.startsWith('|move|p1a: ') && !l.includes('[from]'))?.split('|')[3];
         // おやこあい（メガガルーラ）等で技が2回以上当たったターン（再現の記録に |-hitcount| がある）は使わない（1回分のダメージで計算するため。2026-12-02）
         const hitTwiceOpp = best.turnLog.some(l => l.startsWith('|-hitcount|p2a: '));
-        if (quiet && !hitTwiceOpp && ourUsed === mv.name && !fieldMoved(start, pos) && !fieldEnded(best.turnLog) && !formeChanged(best.turnLog) && !otherHpChange(best.turnLog, 'p2a', oppConfused, true) && !STATE_DAMAGE.has(mv.id) && !shielded && !binding && !transformer && !ourTransformer && !typeShifter && !itemFrozen && mv.category !== 'Status' && !mv.multihit && moveDamaged(best.turnLog, 'p1a', mv.name)) {
+        if (quiet && !hitTwiceOpp && ourUsed === mv.name && !fieldMoved(start, pos) && !fieldEnded(best.turnLog) && !formeChanged(best.turnLog) && !healBlockMoved(best.turnLog, 'p2a') && !statusBefore(best.turnLog, 'p1a') && !otherHpChange(best.turnLog, 'p2a', oppConfused, true) && !STATE_DAMAGE.has(mv.id) && !shielded && !binding && !transformer && !ourTransformer && !typeShifter && !itemFrozen && mv.category !== 'Status' && !mv.multihit && moveDamaged(best.turnLog, 'p1a', mv.name)) {
           this.clueCount.toOpp.used++;
-          os.add(calc.clueDamageToOpp(clueStart, 0, this.setup.oppSpecies[oppActiveIdx], mv.name, before, t.after.oppHpPct, t.critOnOpp, oppMove && selfHeal(oppMove) && !oppFirstQuiet ? dex.moves.get(oppMove).heal as [number, number] : undefined, oppResFor));
+          // 相手が先に動いたときは、相手のきょけんとつげきの「受けるダメージ2倍」は切れている
+          let csTo = clueStart;
+          const om2 = clueStart.sides[1].mons[clueStart.sides[1].active];
+          if (oppFirstQuiet && om2.vol?.glaiverush) { csTo = JSON.parse(JSON.stringify(clueStart)); const m2 = csTo.sides[1].mons[csTo.sides[1].active]; const v: any = { ...m2.vol }; delete v.glaiverush; if (Object.keys(v).length) m2.vol = v; else delete m2.vol; }
+          os.add(calc.clueDamageToOpp(csTo, 0, this.setup.oppSpecies[oppActiveIdx], mv.name, before, t.after.oppHpPct, t.critOnOpp, oppMove && selfHeal(oppMove) && !oppFirstQuiet ? dex.moves.get(oppMove).heal as [number, number] : undefined, oppResFor));
         }
       }
       // ダメージの手がかり（こちらの実数）：相手の技でこちらの HP が減った。こちらの HP を相手の技のダメージ以外で動かすものがないときだけ。
@@ -806,7 +826,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         // まひ・ねむり・こおりは HP を動かさないので、どく・もうどく・やけどのときだけ使わない
         const hpStatus = (s?: string) => ['psn', 'tox', 'brn'].includes(s ?? '');
         // ターンの終わりのこちらの HP の増減（すなあらし・グラスフィールド・たべのこし・オボンのみ・どく・やけど）は計算に入れる（2026-12-02）
-        const ourRes0 = residualOf(us0, us0.heldItem ?? us0.set.item, abilityNow(us0), !!us0.itemGone || itemTakenByMove(best.turnLog, 'p1a'), t.after.ourStatus, us0.status, us0.statusTime, start.field, residualHappened);
+        const ourRes0 = residualOf(us0, us0.heldItem ?? us0.set.item, abilityNow(us0), !!us0.itemGone || itemTakenByMove(best.turnLog, 'p1a') || balloonPopped(best.turnLog, 'p1a'), t.after.ourStatus, us0.status, us0.statusTime, start.field, residualHappened);
         const ourRes = ourRes0 && (us0.vol?.healblock || healBlockedNow(best.turnLog, 'p1a')) ? { ...ourRes0, sitrus: false, leftovers: false, grassy: false } : ourRes0;
         const quietUs = !oppMega && !ourMega && !!ourRes && (!hpStatus(us0.status) || hpStatus(t.after.ourStatus)) &&
           !us0.vol?.leechseed && !us0.vol?.substitute && !(HP_ITEMS.includes(ourItem) && !['leftovers', 'sitrusberry'].includes(ourItem)) &&
@@ -820,11 +840,16 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         const ourHeal = ourMv && selfHeal(ourMv.id) && !(usFirstQuiet && t.first === 'us') ? ourMv.heal as [number, number] : undefined;
         const usConfused = !!us0.vol?.confusion || !!t.confused?.[0] || !!pos.sides[0].mons[pos.sides[0].active]?.vol?.confusion;
         const hitTwiceUs = best.turnLog.some(l => l.startsWith('|-hitcount|p1a: '));
-        if (quietUs && !hitTwiceUs && !fieldMoved(start, pos) && !fieldEnded(best.turnLog) && !formeChanged(best.turnLog) && !otherHpChange(best.turnLog, 'p1a', usConfused, true) && !STATE_DAMAGE.has(om.id) && !shieldedUs && om.volatileStatus !== 'partiallytrapped' && !us0.vol?.bound && !us0.vol?.curse && !transformer && !ourTransformer && !typeShifter && !itemFrozen && om.category !== 'Status' && !om.multihit && moveDamaged(best.turnLog, 'p2a', om.name)) {
+        if (quietUs && !hitTwiceUs && !fieldMoved(start, pos) && !fieldEnded(best.turnLog) && !formeChanged(best.turnLog) && !healBlockMoved(best.turnLog, 'p1a') && !statusBefore(best.turnLog, 'p2a') && !otherHpChange(best.turnLog, 'p1a', usConfused, true) && !STATE_DAMAGE.has(om.id) && !shieldedUs && om.volatileStatus !== 'partiallytrapped' && !us0.vol?.bound && !us0.vol?.curse && !transformer && !ourTransformer && !typeShifter && !itemFrozen && om.category !== 'Status' && !om.multihit && moveDamaged(best.turnLog, 'p2a', om.name)) {
           this.clueCount.fromOpp.used++;
           // こちらが先に動いたときは、相手の HP をこちらの技の後の値にする
           let cs = clueStart;
-          if (usFirstQuiet && t.first === 'us') { cs = JSON.parse(JSON.stringify(clueStart)); const s1 = cs.sides[1], om1 = s1.mons[s1.active]; om1.hp = Math.max(1, Math.round(maxhpOf(om1.set) * t.after.oppHpPct / 100)); }
+          // （こちらのきょけんとつげきの「受けるダメージ2倍」も、こちらが動いた時点で切れている）
+          if (usFirstQuiet && t.first === 'us') {
+            cs = JSON.parse(JSON.stringify(clueStart)); const s1 = cs.sides[1], om1 = s1.mons[s1.active]; om1.hp = Math.max(1, Math.round(maxhpOf(om1.set) * t.after.oppHpPct / 100));
+            const s0 = cs.sides[0], m0 = s0.mons[s0.active];
+            if (m0.vol?.glaiverush) { const v: any = { ...m0.vol }; delete v.glaiverush; if (Object.keys(v).length) m0.vol = v; else delete m0.vol; }
+          }
           os.add(calc.clueDamageFromOpp(cs, 0, this.setup.oppSpecies[oppActiveIdx], om.name, ourBefore, ourAfter, t.critOnUs, ourHeal, ourRes ?? undefined));
         }
       }

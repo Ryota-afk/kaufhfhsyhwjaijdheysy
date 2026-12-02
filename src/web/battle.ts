@@ -268,7 +268,7 @@ function illusionButtons(): string {
   const zs = doc.setup.oppSpecies.map((sp: string, i: number) => ({ sp, i })).filter(({ sp, i }: any) => i !== d && !view.opp[i]?.fainted &&
     Object.values(dex.species[toID(sp)]?.abilities ?? {}).includes('Illusion'));
   if (!zs.length) return '';
-  return `<p class="muted">イリュージョン：${zs.map(({ sp, i }: any) => `<button class="b-illusion" data-z="${i}">場の相手は本当は${esc(jn('species', sp))}だった</button>`).join(' ')}（化けていた技・持ち物・ダメージを、そのポケモンのものとして当て直す）</p>`;
+  return `<p class="muted">イリュージョン：${zs.map(({ sp, i }: any) => `<button class="b-illusion" data-z="${i}">場の相手は本当は${esc(jn('species', sp))}だった</button>`).join(' ')}（正体が分かったら、そのターンを記録する前に押す。場に出たときからの技・持ち物・ダメージを、そのポケモンのものとして当て直す。そのターンに化けて出てきてすぐ分かったときは押さずに、交代先をそのポケモンにして記録する）</p>`;
 }
 /**
  * 今の相手の場のポケモンに、タイプの相性で当たらない技か（ゴーストにかくとう技・ノーマル技、ひこうにじめん技等。Showdown のタイプ表で「効果がない」）。
