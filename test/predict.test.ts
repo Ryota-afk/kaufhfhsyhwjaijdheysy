@@ -71,3 +71,19 @@ test('2026-11-29 の対戦（b20261129111425）：相手がメガシンカして
   assert.ok(m.mega, 'メガシンカした');
   assert.deepEqual(m.boosts, { atk: 2, def: -1, spa: 2, spd: -1, spe: 2 });
 });
+
+test('見えただけの相手の持ち物（おみとおし等。2026-12-02）：持ち物の手がかりになるが、食べる持ち物でも使い切ったことにはしない。「発動」なら使い切った', () => {
+  const doc = JSON.parse(readFileSync('data/logs/b20261129111425.json', 'utf8'));
+  const ITEM = 'Sitrus Berry';
+  const run = (field: 'oppItemSeen' | 'oppItem') => {
+    const an: any = new Analyzer(doc.setup); an.start(doc.start);
+    const t = { ...doc.turns[0].input, [field]: ITEM };
+    an.record(t);
+    const i = t.after.oppActive;
+    return { p: an.sets[i].marginal((c: any) => c.item).get(ITEM) ?? 0, gone: !!an.itemGone[i], i };
+  };
+  const seen = run('oppItemSeen'), used = run('oppItem');
+  assert.ok(seen.p > 0.99, `見えた持ち物の確率 ${seen.p}`);
+  assert.equal(seen.gone, false, '見えただけでは使い切っていない');
+  assert.equal(used.gone, true, '発動なら使い切った');
+});

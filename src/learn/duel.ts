@@ -38,7 +38,7 @@ export function playDuel(env: DuelEnv, d: DuelSpec): DuelResult {
   const hist = [0, 1].map(() => ({ start: null as any, turns: [] as any[] }));
   [0, 1].forEach(s => {
     const fd = shownFoe(b, s as 0 | 1); const r = revealFoe(dex, b.log, s as 0 | 1, fd.species.name);
-    hist[s].start = { oppLead: views[s].foeSpecies.findIndex((n: string) => dex.species.get(n).baseSpecies === fd.baseSpecies.baseSpecies), oppAbility: r.ability, oppItem: r.item };
+    hist[s].start = { oppLead: views[s].foeSpecies.findIndex((n: string) => dex.species.get(n).baseSpecies === fd.baseSpecies.baseSpecies), oppAbility: r.ability, oppItem: r.item ?? r.seen };
     ans[s].start(hist[s].start);
   });
 

@@ -54,7 +54,7 @@ await page.addInitScript(([p, ms]: any) => { if (!localStorage.getItem('champion
 await page.goto(url);
 await page.waitForSelector('#s-start', { timeout: 60000 });
 
-let ops = 0, hpMismatch = 0, recMissing = 0, recBad = 0;
+let ops = 0, hpMismatch = 0, recMissing = 0, recBad = 0; let seenCheck = '';
 const click = async (sel: string) => { await page.click(sel); ops++; };
 const fill = async (sel: string, v: string) => { await page.fill(sel, v); await page.dispatchEvent(sel, 'change'); ops++; };
 const select = async (sel: string, v: string) => { await page.selectOption(sel, v); ops++; };
@@ -158,12 +158,19 @@ for (let t = 0; t < TURNS && !b.ended; t++) {
   // 状態異常（予想が入っている。違うときだけ直す）
   if ((s0.status || '') !== await page.$eval('#t-ourstatus', (x: any) => x.value)) await select('#t-ourstatus', s0.status || '');
   if ((s1.status || '') !== await page.$eval('#t-oppstatus', (x: any) => x.value)) await select('#t-oppstatus', s1.status || '');
+  // SEENITEM=1：1ターン目に、相手の場のポケモンの本当の持ち物を「見えただけの相手の持ち物」の欄に入れる（2026-12-02 足した欄の確かめ）
+  const seenItem = process.env.SEENITEM && t === 0 && s1.item ? J('items', s1.item) : '';
+  if (seenItem) { await openDetails(); await fill('#t-oppitemseen', seenItem); }
   const turnOps = ops;
   const fixes = ops - opsBeforeFix;
   await page.click('#t-record');
   const ms2 = await waitResult();
   // 記録した HP が、本当のポケモンごとの HP と一致するか（画面の並びとポケモンの番号を取り違えていないか）
   const recHps = await page.evaluate(() => { const d = (window as any).__battle.doc; return d.turns[d.turns.length - 1].input.after.ourHps; });
+  if (seenItem) {
+    const got = await page.evaluate(() => { const d = (window as any).__battle.doc; return d.turns[d.turns.length - 1].input.oppItemSeen ?? null; });
+    seenCheck = got === toID(s1.item) || got === dex.items.get(s1.item).name ? `合格：見えただけの相手の持ち物（${seenItem}）が対戦記録に残った（${got}）` : `不合格：見えただけの相手の持ち物が記録に残らない（${got}）`;
+  }
   const trueHps = ourIdx.map(i => b.sides[0].pokemon.find((p: any) => p.baseSpecies.baseSpecies === dex.species.get(party[i].species).baseSpecies).hp);
   if (JSON.stringify(recHps) !== JSON.stringify(trueHps)) { hpMismatch++; console.log(`ターン${t + 1}：記録した HP ${JSON.stringify(recHps)} ／ 本当 ${JSON.stringify(trueHps)}`); }
   results.push({ turn: t + 1, ms: ms2, ops: turnOps + 1, fixes, predMs, top: await page.$$eval('#result tr td strong', (xs: any[]) => xs.map(x => x.textContent)), time: (await page.textContent('#r-time'))?.split('。')[0] });
@@ -209,6 +216,7 @@ const inTime = results.filter(r => r.turn > 0).every(r => r.ms <= SECS * 1000);
 console.log(`${inTime ? '合格' : '不合格'}：毎ターン、「記録して計算」から表示まで ${SECS}秒以内`);
 console.log(`${allThree ? '合格' : '不合格'}：毎ターン、上位の手が出た`);
 console.log(`${!recMissing && !recBad ? '合格' : '不合格'}：毎ターン、画面のおすすめが対戦記録に残った（ない ${recMissing}、画面と違う ${recBad}）`);
+if (process.env.SEENITEM) console.log(seenCheck || '不合格：見えただけの相手の持ち物を入れられなかった');
 console.log(`${errors.length ? '不合格' : '合格'}：ページのエラー ${errors.length}件`, errors.slice(0, 3));
 writeFileSync('.build/battle-e2e.json', JSON.stringify({ results, setupOps, errors }, null, 1));
 process.exitCode = allThree && !errors.length ? 0 : 1;

@@ -37,6 +37,7 @@ export interface TurnInput {
   critOnOpp?: boolean;             // こちらの攻撃が急所だった（入れていなければ undefined＝分からない）
   critOnUs?: boolean;              // 相手の攻撃が急所だった（同上）
   oppItem?: string;                // 相手の持ち物の発動（英語名）
+  oppItemSeen?: string;            // 見えただけの相手の場のポケモンの持ち物（こちらのおみとおし等。使っていない。英語名。2026-12-02 利用者の依頼）
   oppItems?: Record<number, string>; // そのターンに場から下がった相手のポケモンの持ち物の発動（相手の6匹の番号 → 英語名）。ドラゴンテールで出される前に食べたきのみ等
   oppAbility?: string;             // 相手の特性の発動（英語名）
   ourMega?: boolean;               // こちらがこのターンにメガシンカした（技を出せなくてもメガシンカは起きる）
@@ -68,7 +69,7 @@ export interface VisibleState {
 }
 export interface StartInput { oppLead: number; oppAbility?: string; oppItem?: string }
 /** 死に出し：倒れたポケモンに代わって出したポケモンと、出てきた後の HP（ステルスロック等の後）。ourTo はこちらの3匹の番号、oppTo は相手の6匹の番号。 */
-export interface ReplaceInput { ourTo?: number; oppTo?: number; ourHps?: number[]; oppHpPct?: number; oppAbility?: string; oppItem?: string }
+export interface ReplaceInput { ourTo?: number; oppTo?: number; ourHps?: number[]; oppHpPct?: number; oppAbility?: string; oppItem?: string; oppItemSeen?: string }
 
 interface OppMonState { seen: boolean; hpPct: number; status: StatusID; fainted: boolean }
 
@@ -418,6 +419,8 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       if (t.oppItem && !swapNow && !this.itemChanged[t.after.oppActive] && !(t.after.oppActive === oppActiveIdx && itemFrozen)) {
         if (consumable(t.oppItem)) goneAtEnd.push(t.after.oppActive);
       }
+      // 見えただけの持ち物（おみとおし等）：持ち物の手がかりにするが、使い切ったことにはしない
+      if (t.oppItemSeen && !swapNow && !this.itemChanged[t.after.oppActive]) this.revealItem(t.after.oppActive, t.oppItemSeen);
       // 場から下がった相手のポケモンの持ち物（ターンの終わりの場のポケモン以外）
       if (!swapNow) for (const [is, item] of Object.entries(t.oppItems ?? {})) {
         const i = Number(is);
@@ -1310,6 +1313,8 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
           }
         }
         this.oppOrder = order;
+        // 見えただけの持ち物（死に出しで出したこちらのポケモンのおみとおし等）：相手の場のポケモンの持ち物。使い切ったことにはしない
+        if (r.oppItemSeen) { const ai = order[p.sides[1].active]; if (ai !== undefined && !this.itemChanged[ai]) this.revealItem(ai, r.oppItemSeen); }
         this.trackWeather(p, run.battle.log.slice(run.logStart), order, false, false, true);
         this.pos = p;
         this.updateTeamItems();

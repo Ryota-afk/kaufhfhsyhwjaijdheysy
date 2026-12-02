@@ -87,7 +87,7 @@ function renderSetup() {
     <h3>相手の先発</h3>
     <div id="s-opplead" class="row muted">（相手の6匹を入れると選べます）</div>
     <p><label>先発の特性の発動（出たとき） <select id="s-oppab"><option value="">なし</option></select></label>
-       <label>先発の持ち物の発動（ふうせん等） <input id="s-oppitem" list="dl-items" size="12"></label></p>
+       <label>先発の持ち物（ふうせん・おみとおし等で見えたとき） <input id="s-oppitem" list="dl-items" size="12"></label></p>
     <datalist id="dl-items">${Object.values(ja.items).map(v => `<option value="${esc(v as string)}">`).join('')}</datalist>
     <p><button id="s-start" class="primary">対戦を始める</button> <span class="warn" id="s-msg"></span></p>
   </section>`;
@@ -429,6 +429,7 @@ function renderBattle() {
         ${us.mons.map((m: any, i: number) => m.hp > 0 ? `<div class="hp"><span>${esc(jn('species', m.set.species))}</span><span><input class="r-ourhp big num" data-i="${i}" type="number" inputmode="numeric" min="0" max="${maxhp(m.set)}" value="${m.hp}"> /${maxhp(m.set)}</span></div>` : '').join('')}
       </div>
       ${pend.includes(1) ? `<details><summary>相手の特性・持ち物の発動（出たとき。あったときだけ）</summary><p>特性 <input id="r-oppab" list="dl-ab2" placeholder="なし"><datalist id="dl-ab2">${Object.values(ja.abilities).map(v => `<option value="${esc(v as string)}">`).join('')}</datalist> 持ち物 <input id="r-oppitem" list="dl-items4" placeholder="なし"><datalist id="dl-items4">${Object.values(ja.items).map(v => `<option value="${esc(v as string)}">`).join('')}</datalist></p></details>` : ''}
+      <details><summary>見えただけの相手の持ち物（こちらのおみとおし等で表示されたときだけ。使っていない）</summary><p>持ち物 <input id="r-oppitemseen" list="dl-items4b" placeholder="なし"><datalist id="dl-items4b">${Object.values(ja.items).map(v => `<option value="${esc(v as string)}">`).join('')}</datalist></p></details>
     </div>
     <p><button id="r-record" class="primary big">出して計算</button> <span class="warn" id="r-msg"></span></p></section>`
   : `<section class="box turn"><h2>このターンに起きたこと</h2>
@@ -482,6 +483,7 @@ function renderBattle() {
       <span class="muted">（入れなければ「分からない」として計算します）</span></p>
     <p><strong>相手の持ち物の発動</strong> <input id="t-oppitem" list="dl-items2" placeholder="なし">
        <datalist id="dl-items2">${(sum?.items ?? []).map((x: any) => `<option value="${esc(jn('items', x.name))}">`).join('')}${Object.values(ja.items).map(v => `<option value="${esc(v as string)}">`).join('')}</datalist>
+       <strong>見えただけの相手の持ち物</strong>（こちらのおみとおし等で表示された。使っていない） <input id="t-oppitemseen" list="dl-items2" placeholder="なし">
        <strong>相手の特性の発動</strong> <input id="t-oppab" list="dl-ab" placeholder="なし"><datalist id="dl-ab">${Object.values(ja.abilities).map(v => `<option value="${esc(v as string)}">`).join('')}</datalist></p>
     </details>
     </div>
@@ -854,7 +856,9 @@ function bindReplace(radio: (n: string) => string) {
     const c = chosen();
     const ourHps = us.mons.map((m: any, i: number) => { const el = document.querySelector(`.r-ourhp[data-i="${i}"]`) as HTMLInputElement | null; return el ? Number(el.value) : m.hp; });
     const abText = (document.getElementById('r-oppab') as HTMLInputElement | null)?.value ?? '', itemText = (document.getElementById('r-oppitem') as HTMLInputElement | null)?.value ?? '';
-    const input: ReplaceInput = { ...c, ourHps, oppHpPct: c.oppTo !== undefined ? Number((document.getElementById('r-opphp') as HTMLInputElement).value) : undefined, oppAbility: abText ? resolve('abilities', abText) || undefined : undefined, oppItem: itemText ? resolve('items', itemText) || undefined : undefined };
+    const seenText = (document.getElementById('r-oppitemseen') as HTMLInputElement | null)?.value ?? '';
+    const input: ReplaceInput = { ...c, ourHps, oppHpPct: c.oppTo !== undefined ? Number((document.getElementById('r-opphp') as HTMLInputElement).value) : undefined, oppAbility: abText ? resolve('abilities', abText) || undefined : undefined, oppItem: itemText ? resolve('items', itemText) || undefined : undefined,
+      ...(seenText && resolve('items', seenText) ? { oppItemSeen: resolve('items', seenText) } : {}) };
     doc!.turns.push({ replace: input, ...(shownLog.length ? { shown: shownLog } : {}) } as any);
     store(KEY_BATTLE, doc);
     const t0 = performance.now();
@@ -887,6 +891,9 @@ async function recordTurn() {
   const itemText = (document.getElementById('t-oppitem') as HTMLInputElement).value, abText = (document.getElementById('t-oppab') as HTMLInputElement).value;
   const oppItem = itemText ? resolve('items', itemText) : '', oppAbility = abText ? resolve('abilities', abText) : '';
   if (itemText && !oppItem) { msgEl.textContent = '相手の持ち物の名前が分かりません。'; return; }
+  const seenText = (document.getElementById('t-oppitemseen') as HTMLInputElement | null)?.value ?? '';
+  const oppItemSeen = seenText ? resolve('items', seenText) : '';
+  if (seenText && !oppItemSeen) { msgEl.textContent = '見えただけの相手の持ち物の名前が分かりません。'; return; }
   if (abText && !oppAbility) { msgEl.textContent = '相手の特性の名前が分かりません。'; return; }
   // 画面の並び（場のポケモンが先頭）ではなく、欄のポケモンの番号（data-i）の順に読む
   const ourHps: number[] = [];
@@ -921,7 +928,7 @@ async function recordTurn() {
     critOnOpp: critOpp ? true : undefined, critOnUs: critUs ? true : undefined,
     ...(Object.keys(oppItems).length ? { oppItems } : {}),
     ...(oppPivotTo !== undefined && oppPivotTo !== oppActive ? { oppPivotTo } : {}),
-    oppItem: oppItem || undefined, oppAbility: oppAbility || undefined,
+    oppItem: oppItem || undefined, oppAbility: oppAbility || undefined, ...(oppItemSeen ? { oppItemSeen } : {}),
     ourMega: !!(document.getElementById('t-ourmega') as HTMLInputElement | null)?.checked, oppMega: !!(document.getElementById('t-oppmega') as HTMLInputElement | null)?.checked,
     after: { ourActive, ourHp: ourHps[ourActive], ourStatus, oppActive, oppHpPct, oppStatus, ourHps, oppHps: Object.keys(oppHps).length ? oppHps : undefined },
     ...(ourRev !== undefined ? { ourRevived: ourRev } : {}), ...(oppRev !== undefined ? { oppRevived: oppRev } : {}),

@@ -75,7 +75,7 @@ for (let g = 0; g < GAMES; g++) {
   // 正体が分からないまま、ゾロアークに化けられたポケモン（相手の6匹の番号）。利用者にも分からないので「本当の型が消えた」に数えない
   const impersonated = [new Set<number>(), new Set<number>()];
   const idxOfShown = (s: number, p: any) => views[s].foeSpecies.findIndex((n: string) => dex.species.get(n).baseSpecies === p.baseSpecies.baseSpecies);
-  [0, 1].forEach(s => { const fd = shownFoe(b, s as 0 | 1); const r = revealFoe(dex, b.log, s as 0 | 1, fd.species.name); hist[s].start = { oppLead: idxOfShown(s, fd), oppAbility: r.ability, oppItem: r.item }; ans[s].start(hist[s].start); });
+  [0, 1].forEach(s => { const fd = shownFoe(b, s as 0 | 1); const r = revealFoe(dex, b.log, s as 0 | 1, fd.species.name); hist[s].start = { oppLead: idxOfShown(s, fd), oppAbility: r.ability, oppItem: r.item ?? r.seen }; ans[s].start(hist[s].start); });
   for (let t = 0; t < 40 && !b.ended; t++) {
     const l = [truth.legalActions(0), truth.legalActions(1)];
     const foeBefore = [b.sides[1].active[0], b.sides[0].active[0]];

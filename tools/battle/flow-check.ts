@@ -73,7 +73,7 @@ for (let g = 0; g < GAMES; g++) {
   const an = new Analyzer({ ours, ourLead: 0, oppSpecies, ourTeamJa: party.map((m: any) => m.jp) });
   const view: SideView = { side: 0, mySets: ours, foeSpecies: oppSpecies, foeIdx: oppIdx };
   const r0 = revealFoe(dex, b.log, 0, oppSpecies[oppIdx[0]]);
-  an.start({ oppLead: oppIdx[0], oppAbility: r0.ability, oppItem: r0.item });
+  an.start({ oppLead: oppIdx[0], oppAbility: r0.ability, oppItem: r0.item ?? r0.seen });
   games++;
   const ourHpsTruth = () => ours.map(o => b.sides[0].pokemon.find((p: any) => p.baseSpecies.baseSpecies === base(o.species)).hp);
   const oppIdxOf = (p: any) => oppSpecies.findIndex((n: string) => base(n) === p.baseSpecies.baseSpecies);
@@ -245,7 +245,9 @@ for (let g = 0; g < GAMES; g++) {
       const lines2 = (b.log as string[]).slice(from2);
       const oppTo = c1 ? oppIdxOf(b.sides[1].active[0]) : undefined;
       const rv = oppTo !== undefined ? revealFoe(dex, lines2, 0, oppSpecies[oppTo]) : { ability: undefined, item: undefined };
-      an.replace({ ourTo: c0 ? c0.to : undefined, oppTo, ourHps: ourHpsTruth(), oppHpPct: oppTo !== undefined ? shownPercent(b.sides[1].active[0].hp, b.sides[1].active[0].maxhp) : undefined, oppAbility: rv.ability, oppItem: rv.item });
+      // こちらの死に出しで出たポケモンのおみとおしで見えた、相手の場のポケモンの持ち物（2026-12-02）
+      const seen = b.sides[1].active[0] ? revealFoe(dex, lines2, 0, b.sides[1].active[0].species.name).seen : undefined;
+      an.replace({ ourTo: c0 ? c0.to : undefined, oppTo, ourHps: ourHpsTruth(), oppHpPct: oppTo !== undefined ? shownPercent(b.sides[1].active[0].hp, b.sides[1].active[0].maxhp) : undefined, ...(seen ? { oppItemSeen: seen } : {}), oppAbility: rv.ability, oppItem: rv.item });
       replaces++;
       compare(`試合${g} ターン${t} 死に出しの後`);
       truthPend.length = 0;

@@ -58,7 +58,7 @@ export function illusionTurn(dex: any, lines: string[], side: 0 | 1, before: Foe
 export function revealFoe(dex: any, lines: string[], side: 0 | 1, foeActiveSpecies: string) {
   const foe = side === 0 ? 'p2' : 'p1';
   const isFoe = (who: string | undefined) => !!who && who.startsWith(`${foe}a: `) && dex.species.get(who.slice(5)).baseSpecies === dex.species.get(foeActiveSpecies).baseSpecies;
-  let item: string | undefined, ability: string | undefined;
+  let item: string | undefined, ability: string | undefined, seen: string | undefined;
   for (const l of lines) {
     const f = l.split('|');
     const kind = f[1], subject = f[2];
@@ -77,13 +77,15 @@ export function revealFoe(dex: any, lines: string[], side: 0 | 1, foeActiveSpeci
     const gotByMove = /\[from\] move: (Trick|Switcheroo|Thief|Covet|Bestow)/.test(l);
     // こちらのおみとおしで見えただけの持ち物は「発動」ではない（画面の入力は持ち物の発動の欄なので、利用者も入れない）。
     // 前は発動として入れ、食べる持ち物（オボンのみ等）を使い切ったことにして、本当の型が消えた（2026-12-02 M-D の確かめ 種5）
+    // 見えただけの持ち物として返す（画面の「見えただけの相手の持ち物」の欄。2026-12-02）
     const frisked = kind === '-item' && fromAb === 'Frisk';
+    if (frisked && isFoe(subject)) seen = f[3];
     if ((kind === '-item' || kind === '-enditem') && !frisked) {
       if (isFoe(subject) && !fromItem && !gotByMove) item = f[3];
     }
     if (fromItem && isFoe(of ?? subject)) item = fromItem;
   }
-  return { item, ability };
+  return { item, ability, seen };
 }
 
 /**
@@ -118,7 +120,7 @@ export function sideTurnInput(dex: any, b: any, v: SideView, lines: string[], mi
     ours, opp,
     first: bothMoved && moveLines.length >= 2 ? (moveLines[0].startsWith(`|move|${them}a`) ? 'them' : 'us') : undefined,
     critOnOpp: lines.some(l => l.startsWith(`|-crit|${them}a`)), critOnUs: lines.some(l => l.startsWith(`|-crit|${me}a`)),
-    oppItem: rv.item, oppAbility: rv.ability,
+    oppItem: rv.item, oppAbility: rv.ability, ...(rv.seen ? { oppItemSeen: rv.seen } : {}),
     ourMega: lines.some(l => l.startsWith(`|-mega|${me}a`)), oppMega: lines.some(l => l.startsWith(`|-mega|${them}a`)),
     after: { ourActive, ourHp: ma.hp, ourStatus: (ma.status || '') as StatusID, oppActive, oppHpPct: shownPercent(fa.hp, fa.maxhp), oppStatus: (fa.status || '') as StatusID, ourHps },
   };
