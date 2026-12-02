@@ -385,7 +385,9 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       const oppFaintedBefore = this.opp.filter(o => o.fainted).length;
       const ourTransformer = dex.species.get(start.sides[0].mons[start.sides[0].active].set.species).baseSpecies === 'Ditto';
       // へんげんじざい・リベロでタイプが変わる（盤面の形がタイプの変化を持たない）ので、ダメージの手がかりにしない
-      const typeShifter = Object.values(oppSp.abilities).some((a: any) => ['protean', 'libero'].includes(toID(a)));
+      // メガシンカ後の姿の特性も見る（きずなへんげのゲッコウガ自体はへんげんじざいを持たないが、メガゲッコウガはへんげんじざい。2026-12-02 M-D）
+      const megaFormeAbilities = dex.items.all().filter((it: any) => it.megaStone).flatMap((it: any) => Object.entries(it.megaStone).filter(([k]) => dex.species.get(k).baseSpecies === oppSp.baseSpecies).map(([, f]) => dex.species.get(f as string).abilities[0]));
+      const typeShifter = [...Object.values(oppSp.abilities), ...megaFormeAbilities].some((a: any) => ['protean', 'libero'].includes(toID(a)));
       if (oppMove && !transformer && toID(oppMove) !== 'struggle') os.revealMove(oppMove);
       // トリック・すりかえ等で持ち物が入れ替わると、見える持ち物ももとの持ち物ではなくなり、素早さ・ダメージも変わるので、
       // そのポケモンについては、以後、持ち物・順番・ダメージの手がかりを使わない
@@ -566,7 +568,10 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         const ourMvNow = t.ours.kind === 'move' ? toID(this.ourMoveName(start, t.ours.slot)) : '';
         const oppStartGone = t.after.oppActive === oppActiveIdx ? t.after.oppHpPct <= 0 : (t.after.oppHps?.[oppActiveIdx] ?? 0) <= 0;
         const oppChoseAttack = t.opp.kind === 'none' && ['suckerpunch', 'thunderclap'].includes(ourMvNow) && oppStartGone;
-        if (t.opp.kind === 'none' && !oppChoseAttack) r.stall(1);
+        // 場にいるポケモン（と見えていたもの）への交代：化けていたゾロアークが、化けた先のポケモンに交代した。再現の対戦では選べないので、
+        // 前はかわりに技を1つ出させ、その技が「前のターンの技」として残り、こだわり系の型が消えた（2026-12-02 種5）。動かないことにする
+        const oppSelfSwitch = t.opp.kind === 'switch' && (t.opp as any).to === oppActiveIdx;
+        if ((t.opp.kind === 'none' || oppSelfSwitch) && !oppChoseAttack) r.stall(1);
         const legal0 = r.legalActions(0), legal1 = r.legalActions(1);
         // 選べる行動の中から、入力と同じ行動（技の番号・メガシンカの有無、または交代先）を探す。
         // 形で比べる（文字列で比べると、画面の入力の「mega: false」の印があるだけで一致しなくなり、いつも1番目の技で作り直していた）
@@ -847,7 +852,9 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
           let csTo = clueStart;
           const om2 = clueStart.sides[1].mons[clueStart.sides[1].active];
           if (oppFirstQuiet && om2.vol?.glaiverush) { csTo = JSON.parse(JSON.stringify(clueStart)); const m2 = csTo.sides[1].mons[csTo.sides[1].active]; const v: any = { ...m2.vol }; delete v.glaiverush; if (Object.keys(v).length) m2.vol = v; else delete m2.vol; }
-          os.add(calc.clueDamageToOpp(csTo, 0, this.setup.oppSpecies[oppActiveIdx], mv.name, before, t.after.oppHpPct, t.critOnOpp, oppMove && selfHeal(oppMove) && !oppFirstQuiet ? dex.moves.get(oppMove).heal as [number, number] : undefined, oppResFor));
+          os.add(calc.clueDamageToOpp(csTo, 0, this.setup.oppSpecies[oppActiveIdx], mv.name, before, t.after.oppHpPct, t.critOnOpp, oppMove && selfHeal(oppMove) && !oppFirstQuiet ? dex.moves.get(oppMove).heal as [number, number] : undefined, oppResFor,
+            // 相手がこの後に動くか（両方が技なら先後で決まる。分からなければ null）
+            t.first === 'us' ? true : t.first === 'them' ? false : null));
         }
       }
       // ダメージの手がかり（こちらの実数）：相手の技でこちらの HP が減った。こちらの HP を相手の技のダメージ以外で動かすものがないときだけ。
@@ -930,7 +937,8 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
             const s0 = cs.sides[0], m0 = s0.mons[s0.active];
             if (m0.vol?.glaiverush) { const v: any = { ...m0.vol }; delete v.glaiverush; if (Object.keys(v).length) m0.vol = v; else delete m0.vol; }
           }
-          os.add(calc.clueDamageFromOpp(cs, 0, this.setup.oppSpecies[oppActiveIdx], om.name, ourBefore, ourAfter, t.critOnUs, ourHeal, ourRes ?? undefined, ourAfterHit));
+          os.add(calc.clueDamageFromOpp(cs, 0, this.setup.oppSpecies[oppActiveIdx], om.name, ourBefore, ourAfter, t.critOnUs, ourHeal, ourRes ?? undefined, ourAfterHit,
+            t.first === 'them' ? true : t.first === 'us' ? false : null));
         }
       }
       if (this.knockedPending !== null) { this.itemGone[this.knockedPending] = true; this.knockedPending = null; }

@@ -76,15 +76,30 @@ export function makeCalc(PS: any, FORMAT: string) {
    * Showdown の useMoveInner と同じく、タイプ・技の変化（スキン系の特性など）を当ててから getDamage を呼ぶ。
    * 連続技は1発分。失敗・無効なら null。
    */
-  function damageRolls(pos: Position, attackerSide: 0 | 1, moveId: string, crit: boolean): number[] | null {
+  // 受ける側がこのターンにまだ動くか（Showdown の queue.willMove）で威力が変わるもの。アナライズ（動かないなら1.3倍）、
+  // しっぺがえし（先に動かれていたら2倍）、でんげきくちばし・エラがみ（まだ動いていなければ2倍）（2026-12-02 M-D の確かめで見つけた。
+  // 前は空の対戦で1発打っていたので、いつも「受ける側はもう動かない」扱いだった）
+  const ORDER_BP_MOVES = ['payback', 'boltbeak', 'fishiousrend'];
+  /** targetLater：受ける側がこの後に動くか（true／false）。null は分からない：威力が順で変わるときは、両方の場合を半分ずつ混ぜる */
+  function damageRolls(pos: Position, attackerSide: 0 | 1, moveId: string, crit: boolean, targetLater: boolean | null = false): number[] | null {
     const b0 = new Runner(pos, 1).battle;
     // ターンの初めの処理（例：ねつこうかんでやけどが治る）を通して、技を出すときの状態にそろえる
     b0.eachEvent('Update');
+    const src0 = b0.sides[attackerSide].active[0];
+    const sensitive = !!src0 && (src0.hasAbility('analytic') || ORDER_BP_MOVES.includes(toID(moveId)));
+    if (!sensitive) return damageRollsOn(b0, attackerSide, moveId, crit, false);
+    if (targetLater !== null) return damageRollsOn(b0, attackerSide, moveId, crit, targetLater);
+    const a = damageRollsOn(b0, attackerSide, moveId, crit, false), b = damageRollsOn(b0, attackerSide, moveId, crit, true);
+    return a && b ? [...a, ...b] : a ?? b;
+  }
+  function damageRollsOn(b0: any, attackerSide: 0 | 1, moveId: string, crit: boolean, targetLater: boolean): number[] | null {
     const out: number[] = [];
     for (let roll = 0; roll < 16; roll++) {
       // きのみを食べるなどの変化が次の乱数の計算に残らないよう、乱数ごとに盤面を複製する
       const b = clone(b0);
       const src = b.sides[attackerSide].active[0], tgt = b.sides[1 - attackerSide].active[0];
+      // 受ける側がこの後に動く：その行動を予定に入れておく（willMove が見るのは choice と pokemon だけ）
+      if (targetLater && tgt) b.queue.list.push({ choice: 'move', pokemon: tgt, order: 200, priority: 0, speed: 0, sub: 0, moveid: '' });
       let move = dex.getActiveMove(toID(moveId));
       b.setActiveMove(move, src, tgt);
       b.singleEvent('ModifyType', move, null, src, tgt, move, move);
@@ -177,7 +192,8 @@ export function makeCalc(PS: any, FORMAT: string) {
    */
   // heal：ダメージの後に、HPを受けた側が自分で回復する技（じこさいせい等。最大HP×heal[0]/heal[1]を四捨五入。Showdown の battle-actions と同じ）を出したとき
   // resFor：候補ごとの、ダメージ（と回復の技）の後、ターンの終わりまでの相手の HP の増減
-  function clueDamageToOpp(pos: Position, ourSide: 0 | 1, species: string, ourMove: string, before: number, after: number, crit: boolean | undefined, heal?: [number, number], resFor?: (c: SetCand) => Residual): Clue {
+  // targetLater：相手がこの後に動くか（こちらが先に動いた等。null は分からない）
+  function clueDamageToOpp(pos: Position, ourSide: 0 | 1, species: string, ourMove: string, before: number, after: number, crit: boolean | undefined, heal?: [number, number], resFor?: (c: SetCand) => Residual, targetLater: boolean | null = null): Clue {
     const cache = new Map<string, number>();
     const oppSide = (1 - ourSide) as 0 | 1;
     const pc = crit === undefined ? critChance(pos, ourSide, ourMove) : 0;
@@ -199,7 +215,7 @@ export function makeCalc(PS: any, FORMAT: string) {
             const p2 = withCandidate(pos, oppSide, species, c);
             const s = p2.sides[oppSide]; s.mons[s.active].hp = h;
             let rolls: number[] | null;
-            try { rolls = damageRolls(p2, ourSide, ourMove, cr); } catch { return null; }
+            try { rolls = damageRolls(p2, ourSide, ourMove, cr, targetLater); } catch { return null; }
             if (!rolls) { total += 16; continue; }
             const healed = (x: number) => !heal || x <= 0 || x >= maxhp ? x : Math.min(maxhp, x + Math.round(maxhp * heal[0] / heal[1]));
             const res = resFor?.(c);
@@ -223,7 +239,7 @@ export function makeCalc(PS: any, FORMAT: string) {
    */
   // res：ダメージ（と回復の技）の後、ターンの終わりまでのこちらの HP の増減（こちらの持ち物・状態異常・天気等。分かっているもの）
   // afterHit：相手の技の後、ターンの終わりの前に、候補ごとに変わるこちらの HP の増減（こちらの接触技に相手のゴツゴツメット・さめはだ、こちらのいのちのたま等）
-  function clueDamageFromOpp(pos: Position, ourSide: 0 | 1, species: string, oppMove: string, before: number, after: number, crit: boolean | undefined, heal?: [number, number], res?: Residual, afterHit?: (c: SetCand, x: number, max: number) => number): Clue {
+  function clueDamageFromOpp(pos: Position, ourSide: 0 | 1, species: string, oppMove: string, before: number, after: number, crit: boolean | undefined, heal?: [number, number], res?: Residual, afterHit?: (c: SetCand, x: number, max: number) => number, targetLater: boolean | null = null): Clue {
     const cache = new Map<string, number>();
     const oppSide = (1 - ourSide) as 0 | 1;
     const mv = dex.moves.get(oppMove);
@@ -251,7 +267,7 @@ export function makeCalc(PS: any, FORMAT: string) {
         if (!hs.length) hs.push(p2.sides[oppSide].mons[p2.sides[oppSide].active].hp);
         const rollsAt = (h: number, cr: boolean): number[] | null => {
           const sd = p2.sides[oppSide]; sd.mons[sd.active].hp = h;
-          try { return damageRolls(p2, oppSide, oppMove, cr); } catch { return null; }
+          try { return damageRolls(p2, oppSide, oppMove, cr, targetLater); } catch { return null; }
         };
         const chance = (cr: boolean) => {
           // 回復の技は、倒れていなければ（満タンなら失敗）ダメージの後に最大HP×割合を四捨五入して回復する
