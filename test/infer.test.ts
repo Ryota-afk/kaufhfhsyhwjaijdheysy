@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { expandPrior, OpponentSet, clueItem, clueAbility, movesLikelihood, type PriorEntry, type SetCand } from '../src/infer/sets.ts';
-import { makeCalc, shownPercent } from '../src/infer/calc.ts';
+import { makeCalc, shownPercent, applyResidual, eatSitrusNow } from '../src/infer/calc.ts';
 import { BenchModel, trioDist } from '../src/infer/bench.ts';
 import { calcStat } from '../src/party/model.ts';
 import { loadShowdown, FORMAT } from '../tools/showdown/load.ts';
@@ -208,4 +208,32 @@ test('ダメージ（こちらの実数）：相手が先に打ち、こちら�
     used++;
   }
   assert.ok(used >= 10, `回復が入ったターン ${used}`);
+});
+
+test('ターンの終わりの HP の増減（2026-12-02）：すなあらし・たべのこし・どく・オボンのみの計算が、Showdown の対戦の結果と同じ', () => {
+  const ev = { hp: 32, atk: 32, def: 0, spa: 0, spd: 2, spe: 0 };
+  const cases: { item: string; status: string; weather?: string; res: (any) }[] = [
+    { item: 'leftovers', status: '', weather: 'sandstorm', res: { leftovers: true, sand: true } },
+    { item: 'leftovers', status: 'psn', res: { leftovers: true, status: 'psn' } },
+    { item: 'sitrusberry', status: 'brn', weather: 'sandstorm', res: { sitrus: true, sand: true, status: 'brn' } },
+  ];
+  let checked = 0;
+  for (const cs of cases) for (let s = 1; s <= 12; s++) {
+    const ours = { species: 'Snorlax', item: cs.item, ability: 'thickfat', nature: 'Careful', evs: ev, moves: ['splash'] };
+    const p = pos(mon(ours), mon({ species: 'Garchomp', item: '', ability: 'roughskin', nature: 'Jolly', evs: ev, moves: ['Double-Edge'] }));
+    p.sides[0].mons[0].status = cs.status as any;
+    if (cs.weather) p.field = { weather: { id: cs.weather, turns: 5 } };
+    const r = new ShowdownRunner(p, s);
+    r.play({ kind: 'move', slot: 0 }, { kind: 'move', slot: 0 });
+    const log: string[] = r.battle.log;
+    const dl = log.find(l => /^\|-damage\|p1a: Snorlax\|\d+\/\d{3}/.test(l) && !l.includes('[from]'));
+    if (!dl || r.battle.ended) continue;
+    const afterHit = Number(/\|(\d+)\//.exec(dl)![1]);
+    const max = r.battle.sides[0].active[0].maxhp;
+    const res = { end: true, ...cs.res };
+    const [x, r2] = eatSitrusNow(afterHit, max, res);
+    assert.equal(applyResidual(x, max, r2), r.battle.sides[0].active[0].hp, `${cs.item} ${cs.status} ${cs.weather ?? ''} 種${s}：${log.filter(l => l.includes('p1a: Snorlax')).join(' ')}`);
+    checked++;
+  }
+  assert.ok(checked >= 20, `確かめた回数 ${checked}`);
 });

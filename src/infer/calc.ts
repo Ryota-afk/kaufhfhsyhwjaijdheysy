@@ -13,6 +13,43 @@ export function shownPercent(hp: number, maxhp: number): number {
   return Math.floor(100 * hp / maxhp) || 1;
 }
 
+/**
+ * ダメージの後、ターンの終わりまでの HP の増減（分かっているものだけ）。Showdown の順と式：
+ * オボンのみ（HP 半分以下になった直後。最大HP/4）→ ターンの終わり：すなあらし（最大HP/16）→ グラスフィールド（地面にいれば回復 最大HP/16）
+ * → たべのこし（回復 最大HP/16）→ どく（最大HP/8）・もうどく（最大HP/16×段階）→ やけど（最大HP/16）。端数は切り捨て、最小1。
+ */
+export interface Residual {
+  sitrus?: boolean;       // オボンのみを持っていて、まだ食べていない
+  end: boolean;           // ターンの終わりの処理があった（決着していない）
+  sand?: boolean;         // すなあらしのダメージを受ける
+  grassy?: boolean;       // グラスフィールドで回復する
+  leftovers?: boolean;    // たべのこしで回復する
+  status?: '' | 'psn' | 'tox' | 'brn';  // ターンの終わりにダメージを受ける状態異常（マジックガード等で受けないなら ''）
+  toxStage?: number;      // もうどくの、このターンの前の段階（0から）
+}
+/** ダメージの直後のオボンのみ（HP 半分以下で最大HP/4）。食べたら r.sitrus を消した Residual を返す（回復の技より前に食べるため） */
+export function eatSitrusNow(x: number, max: number, r: Residual | undefined): [number, Residual | undefined] {
+  if (!r?.sitrus || x <= 0 || x > max / 2) return [x, r];
+  return [Math.min(max, x + Math.max(1, Math.floor(max / 4))), { ...r, sitrus: false }];
+}
+export function applyResidual(x: number, max: number, r: Residual | undefined): number {
+  if (!r || x <= 0) return Math.max(0, x);
+  let sitrus = !!r.sitrus;
+  const eat = () => { if (sitrus && x > 0 && x <= max / 2) { x = Math.min(max, x + Math.max(1, Math.floor(max / 4))); sitrus = false; } };
+  const dmg = (d: number) => { x = Math.max(0, x - Math.max(1, Math.floor(d))); eat(); };
+  const heal = (h: number) => { if (x > 0 && x < max) x = Math.min(max, x + Math.max(1, Math.floor(h))); };
+  eat();
+  if (!r.end) return x;
+  if (r.sand) dmg(max / 16);
+  if (x <= 0) return 0;
+  if (r.grassy) heal(max / 16);
+  if (r.leftovers) heal(max / 16);
+  if (r.status === 'psn') dmg(max / 8);
+  else if (r.status === 'tox') { const st = Math.min(15, (r.toxStage ?? 0) + 1); x = Math.max(0, x - Math.max(1, Math.floor(max / 16)) * st); eat(); }
+  if (x > 0 && r.status === 'brn') dmg(max / 16);
+  return x;
+}
+
 export function makeCalc(PS: any, FORMAT: string) {
   const Runner = makeRunner(PS, FORMAT);
   const dex = PS.Dex.forFormat(FORMAT);
@@ -130,12 +167,13 @@ export function makeCalc(PS: any, FORMAT: string) {
    * 相手の本当のHPは分からないので、before% に当たるHPの値を等しくありうるとして数える。
    */
   // heal：ダメージの後に、HPを受けた側が自分で回復する技（じこさいせい等。最大HP×heal[0]/heal[1]を四捨五入。Showdown の battle-actions と同じ）を出したとき
-  function clueDamageToOpp(pos: Position, ourSide: 0 | 1, species: string, ourMove: string, before: number, after: number, crit: boolean | undefined, heal?: [number, number]): Clue {
+  // resFor：候補ごとの、ダメージ（と回復の技）の後、ターンの終わりまでの相手の HP の増減
+  function clueDamageToOpp(pos: Position, ourSide: 0 | 1, species: string, ourMove: string, before: number, after: number, crit: boolean | undefined, heal?: [number, number], resFor?: (c: SetCand) => Residual): Clue {
     const cache = new Map<string, number>();
     const oppSide = (1 - ourSide) as 0 | 1;
     const pc = crit === undefined ? critChance(pos, ourSide, ourMove) : 0;
     return {
-      label: `${ourMove} で相手のHPが ${before}% → ${after}%${heal ? '（相手の回復の後）' : ''}${crit ? '（急所）' : crit === undefined ? '（急所は不明）' : ''}`,
+      label: `${ourMove} で相手のHPが ${before}% → ${after}%${heal ? '（相手の回復の後）' : ''}${resFor ? '（ターンの終わりの増減の後）' : ''}${crit ? '（急所）' : crit === undefined ? '（急所は不明）' : ''}`,
       like: (c: SetCand) => {
         const key = JSON.stringify([c.item, c.ability, c.nature, c.evs]);
         let p = cache.get(key);
@@ -154,7 +192,8 @@ export function makeCalc(PS: any, FORMAT: string) {
             try { rolls = damageRolls(p2, ourSide, ourMove, cr); } catch { return null; }
             if (!rolls) { total += 16; continue; }
             const healed = (x: number) => !heal || x <= 0 || x >= maxhp ? x : Math.min(maxhp, x + Math.round(maxhp * heal[0] / heal[1]));
-            for (const d0 of rolls) { const d = endure(h) ? Math.min(d0, h - 1) : d0; total++; if (shownPercent(healed(h - d), maxhp) === after) hit++; }
+            const res = resFor?.(c);
+            for (const d0 of rolls) { const d = endure(h) ? Math.min(d0, h - 1) : d0; total++; const [x, r2] = eatSitrusNow(h - d, maxhp, res); if (shownPercent(applyResidual(healed(x), maxhp, r2), maxhp) === after) hit++; }
           }
           return total ? hit / total : 0;
         };
@@ -172,12 +211,13 @@ export function makeCalc(PS: any, FORMAT: string) {
    * 手がかり：相手の技で、こちらのHPが before から after（実数）になった。crit は急所の表示があったか。
    * crit が undefined（入れていない＝分からない）なら、急所でない場合と急所の場合を、急所の確率で混ぜる（候補の持ち物・特性で確率が変わる）。
    */
-  function clueDamageFromOpp(pos: Position, ourSide: 0 | 1, species: string, oppMove: string, before: number, after: number, crit: boolean | undefined, heal?: [number, number]): Clue {
+  // res：ダメージ（と回復の技）の後、ターンの終わりまでのこちらの HP の増減（こちらの持ち物・状態異常・天気等。分かっているもの）
+  function clueDamageFromOpp(pos: Position, ourSide: 0 | 1, species: string, oppMove: string, before: number, after: number, crit: boolean | undefined, heal?: [number, number], res?: Residual): Clue {
     const cache = new Map<string, number>();
     const oppSide = (1 - ourSide) as 0 | 1;
     const mv = dex.moves.get(oppMove);
     return {
-      label: `相手の ${oppMove} でこちらのHPが ${before} → ${after}${heal ? '（こちらの回復の後）' : ''}${crit ? '（急所）' : crit === false ? '（急所でない）' : ''}`,
+      label: `相手の ${oppMove} でこちらのHPが ${before} → ${after}${heal ? '（こちらの回復の後）' : ''}${res ? '（ターンの終わりの増減の後）' : ''}${crit ? '（急所）' : crit === false ? '（急所でない）' : ''}`,
       like: (c: SetCand) => {
         const key = JSON.stringify([c.item, c.ability, c.nature, c.evs]);
         let p = cache.get(key);
@@ -203,7 +243,8 @@ export function makeCalc(PS: any, FORMAT: string) {
         const chance = (cr: boolean) => {
           // 回復の技は、倒れていなければ（満タンなら失敗）ダメージの後に最大HP×割合を四捨五入して回復する
           const healed = (x: number) => !heal || x <= 0 || x >= ourMax ? x : Math.min(ourMax, x + Math.round(ourMax * heal[0] / heal[1]));
-          const fit = (rolls: number[] | null) => rolls ? rolls.filter(d => healed(Math.max(0, before - (endure ? Math.min(d, before - 1) : d))) === after).length / 16 : 0;
+          const after1 = (d: number) => { const [x, r2] = eatSitrusNow(Math.max(0, before - (endure ? Math.min(d, before - 1) : d)), ourMax, res); return applyResidual(healed(x), ourMax, r2); };
+          const fit = (rolls: number[] | null) => rolls ? rolls.filter(d => after1(d) === after).length / 16 : 0;
           // 両端の HP で同じダメージなら、間も同じとして1回だけ数える
           const lo = rollsAt(hs[0], cr), hi = hs.length > 1 ? rollsAt(hs[hs.length - 1], cr) : lo;
           if (JSON.stringify(lo) === JSON.stringify(hi)) return fit(lo);
