@@ -76,4 +76,5 @@ for (let g = 0; g < GAMES; g++) {
 }
 const pc = (x: number) => (100 * x).toFixed(1);
 console.log(`当たり具合（見えた相手 ${acc.n} 匹、試合の終わり）：本当の持ち物の確率 平均${pc(acc.item / acc.n)}%（いちばん高い候補だった ${pc(acc.itemTop / acc.n)}%）、本当の性格と能力ポイント 平均${pc(acc.spread / acc.n)}%（いちばん高い ${pc(acc.spreadTop / acc.n)}%）、本当の技 平均${pc(acc.move / acc.n)}%。ダメージの手がかりに使った割合：こちら→相手 ${clue.toOpp.used}/${clue.toOpp.hit}（${pc(clue.toOpp.used / clue.toOpp.hit)}%）、相手→こちら ${clue.fromOpp.used}/${clue.fromOpp.hit}（${pc(clue.fromOpp.used / clue.fromOpp.hit)}%）`);
+if (process.env.ACCJSON) console.log('ACC ' + JSON.stringify({ acc, clue, lost }));
 console.log(`試合 ${GAMES}、ターン ${turns}。本当の型が消えた回数：p1側 ${lost[0]}、p2側 ${lost[1]}。記録係のエラー：p1側 ${errors[0]}、p2側 ${errors[1]}`);

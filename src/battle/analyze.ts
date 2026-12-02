@@ -128,6 +128,18 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
     const forme = Object.entries(st).find(([k]) => dex.species.get(k).baseSpecies === base)?.[1] as string | undefined;
     return forme ? toID(dex.species.get(forme).abilities[0]) : '';
   };
+  // 再現の記録で、先に動いた側（first）の技から、後に動いた側（second）の技までの間に、ダメージの計算に関わる変化がなかったか：
+  // 間の行が、先の技の印（効果ばつぐん・いまひとつ・急所・外れ・連続技の数・失敗・効果なし）と、受けた側（target）への [from] のないダメージだけなら true。
+  // 能力ランク・状態異常・場の状態・持ち物・特性の変化や、ほかの HP の増減（ゴツゴツメット・いのちのたま・吸い取り等）があれば false
+  const quietBetween = (log: string[], first: 'p1a' | 'p2a', second: 'p1a' | 'p2a', target: 'p1a' | 'p2a') => {
+    const i = log.findIndex(l => l.startsWith(`|move|${first}: `) && !l.includes('[from]'));
+    if (i < 0) return false;
+    const j = log.findIndex((l, k) => k > i && l.startsWith(`|move|${second}: `) && !l.includes('[from]'));
+    if (j < 0) return false;
+    const ok = (l: string) => l === '|' || l.startsWith('|split|') || /^\|-(supereffective|resisted|crit|miss|hitcount|fail|immune)\|/.test(l) ||
+      (l.startsWith(`|-damage|${target}: `) && l.split('|').length === 4);
+    return log.slice(i + 1, j).every(ok);
+  };
   const selfHpMove = (m: string) => { const mv = dex.moves.get(m); return !!(mv.drain || mv.recoil || mv.heal || mv.selfdestruct || mv.hasCrashDamage || mv.mindBlownRecoil || SELF_HP.has(mv.id)); };
 
   return class Analyzer {
@@ -686,7 +698,14 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         if (om0 && om0.category !== 'Status' && !t.ourMissed && t.after.oppActive === oppActiveIdx && t.opp.kind !== 'switch' && moveDamaged(best.turnLog, 'p1a', om0.name)) this.clueCount.toOpp.hit++; }
       { const tm0 = t.opp.kind === 'move' ? dex.moves.get(t.opp.move) : null;
         if (tm0 && tm0.category !== 'Status' && !t.oppMissed && t.ours.kind !== 'switch' && t.after.ourActive === start.sides[0].active && moveDamaged(best.turnLog, 'p2a', tm0.name)) this.clueCount.fromOpp.hit++; }
-      if (t.ours.kind === 'move' && !t.ourMissed && t.after.oppActive === oppActiveIdx && t.opp.kind !== 'switch' && (t.first === 'us' || t.opp.kind === 'none')) {
+      // 相手が先に動いても、再現の記録で相手の技からこちらの技までの間にこちらへのダメージしかなければ使う（2026-12-02。前は捨てていた）
+      // ただし、こちらの HP で強さが変わるもの（もうか等の特性・ふんか等の技・ピンチで働くきのみ）があれば使わない（相手の技でこちらの HP が減った後に打つため。2026-12-02）
+      const us0q = start.sides[0].mons[start.sides[0].active];
+      const ourHpDependent = ['blaze', 'torrent', 'overgrow', 'swarm', 'defeatist'].includes(toID(abilityNow(us0q))) ||
+        (t.ours.kind === 'move' && ['eruption', 'waterspout', 'flail', 'reversal', 'hardpress'].includes(toID(this.ourMoveName(startPos, t.ours.slot)))) ||
+        (!us0q.itemGone && ['liechiberry', 'ganlonberry', 'salacberry', 'petayaberry', 'apicotberry', 'starfberry', 'micleberry', 'custapberry', 'lansatberry'].includes(toID(us0q.heldItem ?? us0q.set.item)));
+      const oppFirstQuiet = t.first === 'them' && t.opp.kind === 'move' && !ourHpDependent && quietBetween(best.turnLog, 'p2a', 'p1a', 'p1a');
+      if (t.ours.kind === 'move' && !t.ourMissed && t.after.oppActive === oppActiveIdx && t.opp.kind !== 'switch' && (t.first === 'us' || t.opp.kind === 'none' || oppFirstQuiet)) {
         const ourSet = startPos.sides[0].mons[startPos.sides[0].active].set;
         const mv = dex.moves.get(this.ourMoveName(startPos, t.ours.slot));
         const before = beforePct;
@@ -709,14 +728,22 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         const oppConfused = !!oppStartMon.vol?.confusion || !!t.confused?.[1] || !!pos.sides[1].mons[pos.sides[1].active]?.vol?.confusion;
         // 再現の記録で、こちらが実際に出した技が入れた技と違う（PP が切れてわるあがき等）か、技を出していない（ひるみ等）なら使わない
         const ourUsed = best.turnLog.find(l => l.startsWith('|move|p1a: ') && !l.includes('[from]'))?.split('|')[3];
-        if (quiet && ourUsed === mv.name && !fieldMoved(start, pos) && !otherHpChange(best.turnLog, 'p2a', oppConfused) && !STATE_DAMAGE.has(mv.id) && !shielded && !binding && !transformer && !ourTransformer && !typeShifter && !itemFrozen && mv.category !== 'Status' && !mv.multihit && (t.after.oppHpPct < before || (!!oppMove && selfHeal(oppMove) && before < 100 && moveDamaged(best.turnLog, 'p1a', mv.name)))) {
+        // おやこあい（メガガルーラ）等で技が2回以上当たったターン（再現の記録に |-hitcount| がある）は使わない（1回分のダメージで計算するため。2026-12-02）
+        const hitTwiceOpp = best.turnLog.some(l => l.startsWith('|-hitcount|p2a: '));
+        if (quiet && !hitTwiceOpp && ourUsed === mv.name && !fieldMoved(start, pos) && !otherHpChange(best.turnLog, 'p2a', oppConfused) && !STATE_DAMAGE.has(mv.id) && !shielded && !binding && !transformer && !ourTransformer && !typeShifter && !itemFrozen && mv.category !== 'Status' && !mv.multihit && (t.after.oppHpPct < before || (!!oppMove && selfHeal(oppMove) && !oppFirstQuiet && before < 100 && moveDamaged(best.turnLog, 'p1a', mv.name)))) {
           this.clueCount.toOpp.used++;
-          os.add(calc.clueDamageToOpp(clueStart, 0, this.setup.oppSpecies[oppActiveIdx], mv.name, before, t.after.oppHpPct, t.critOnOpp, oppMove && selfHeal(oppMove) ? dex.moves.get(oppMove).heal as [number, number] : undefined));
+          os.add(calc.clueDamageToOpp(clueStart, 0, this.setup.oppSpecies[oppActiveIdx], mv.name, before, t.after.oppHpPct, t.critOnOpp, oppMove && selfHeal(oppMove) && !oppFirstQuiet ? dex.moves.get(oppMove).heal as [number, number] : undefined));
         }
       }
       // ダメージの手がかり（こちらの実数）：相手の技でこちらの HP が減った。こちらの HP を相手の技のダメージ以外で動かすものがないときだけ。
       // こちらが先に動くと、こちらの技で相手の状態が変わってから当たることがあるので、相手が先か、こちらが動かなかったときだけ使う
-      if (t.opp.kind === 'move' && !t.oppMissed && t.ours.kind !== 'switch' && t.after.ourActive === start.sides[0].active && (t.first === 'them' || t.ours.kind === 'none')) {
+      // こちらが先に動いても、再現の記録でこちらの技から相手の技までの間に相手へのダメージしかなく、相手の技の後に相手の HP が動いていなければ使う
+      // （相手の HP は、こちらの技の後の値＝ターンの終わりの値にして計算する。げきりゅう等の HP で強さが変わる特性のため）（2026-12-02）
+      const usFirstQuiet = t.first === 'us' && t.ours.kind === 'move' && quietBetween(best.turnLog, 'p1a', 'p2a', 'p2a') && (() => {
+        const k = best.turnLog.findIndex(l => l.startsWith('|move|p2a: ') && !l.includes('[from]'));
+        return k >= 0 && !best.turnLog.slice(k + 1).some(l => (l.startsWith('|-damage|p2a: ') || l.startsWith('|-heal|p2a: ')) && !l.includes('|move|'));
+      })() && t.after.oppActive === oppActiveIdx && t.after.oppHpPct > 0;
+      if (t.opp.kind === 'move' && !t.oppMissed && t.ours.kind !== 'switch' && t.after.ourActive === start.sides[0].active && (t.first === 'them' || t.ours.kind === 'none' || usFirstQuiet)) {
         const om = dex.moves.get(t.opp.move);
         const us0 = start.sides[0].mons[start.sides[0].active];
         const ourBefore = us0.hp, ourAfter = t.after.ourHp;
@@ -736,9 +763,13 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         // こちらが後から回復した（じこさいせい等）ときは、HPが増えて終わることもある。満タンのままなら回復は失敗で、ダメージがなかったことになるので使わない
         const ourHeal = ourMv && selfHeal(ourMv.id) ? ourMv.heal as [number, number] : undefined;
         const usConfused = !!us0.vol?.confusion || !!t.confused?.[0] || !!pos.sides[0].mons[pos.sides[0].active]?.vol?.confusion;
-        if (quietUs && !fieldMoved(start, pos) && !otherHpChange(best.turnLog, 'p1a', usConfused) && !STATE_DAMAGE.has(om.id) && !shieldedUs && om.volatileStatus !== 'partiallytrapped' && !us0.vol?.bound && !us0.vol?.curse && !transformer && !ourTransformer && !typeShifter && !itemFrozen && om.category !== 'Status' && !om.multihit && (ourAfter < ourBefore || (!!ourHeal && ourBefore < maxhpOf(us0.set) && moveDamaged(best.turnLog, 'p2a', om.name)))) {
+        const hitTwiceUs = best.turnLog.some(l => l.startsWith('|-hitcount|p1a: '));
+        if (quietUs && !hitTwiceUs && !fieldMoved(start, pos) && !otherHpChange(best.turnLog, 'p1a', usConfused) && !STATE_DAMAGE.has(om.id) && !shieldedUs && om.volatileStatus !== 'partiallytrapped' && !us0.vol?.bound && !us0.vol?.curse && !transformer && !ourTransformer && !typeShifter && !itemFrozen && om.category !== 'Status' && !om.multihit && (ourAfter < ourBefore || (!!ourHeal && ourBefore < maxhpOf(us0.set) && moveDamaged(best.turnLog, 'p2a', om.name)))) {
           this.clueCount.fromOpp.used++;
-          os.add(calc.clueDamageFromOpp(clueStart, 0, this.setup.oppSpecies[oppActiveIdx], om.name, ourBefore, ourAfter, t.critOnUs, ourHeal));
+          // こちらが先に動いたときは、相手の HP をこちらの技の後の値にする
+          let cs = clueStart;
+          if (usFirstQuiet && t.first === 'us') { cs = JSON.parse(JSON.stringify(clueStart)); const s1 = cs.sides[1], om1 = s1.mons[s1.active]; om1.hp = Math.max(1, Math.round(maxhpOf(om1.set) * t.after.oppHpPct / 100)); }
+          os.add(calc.clueDamageFromOpp(cs, 0, this.setup.oppSpecies[oppActiveIdx], om.name, ourBefore, ourAfter, t.critOnUs, ourHeal));
         }
       }
       if (this.knockedPending !== null) { this.itemGone[this.knockedPending] = true; this.knockedPending = null; }
