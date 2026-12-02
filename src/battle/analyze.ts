@@ -145,7 +145,9 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
   // modeled：計算に入れた増減（たべのこし・オボンのみ・すなあらし・グラスフィールド・どく・やけど）の [from] は除く
   const MODELED_FROM = ['[from] item: Leftovers', '[from] item: Sitrus Berry', '[from] Sandstorm', '[from] Grassy Terrain', '[from] psn', '[from] brn'];
   const otherHpChange = (log: string[], who: 'p1a' | 'p2a', confused: boolean, modeled = false) => confused ||
-    log.some(l => (l.startsWith(`|-damage|${who}: `) || l.startsWith(`|-heal|${who}: `)) && l.includes('[from]') && !(modeled && MODELED_FROM.some(f => l.includes(f)))) || log.some(l => l.startsWith(`|-sethp|${who}: `));
+    log.some(l => (l.startsWith(`|-damage|${who}: `) || l.startsWith(`|-heal|${who}: `)) && l.includes('[from]') && !(modeled && MODELED_FROM.some(f => l.includes(f)))) || log.some(l => l.startsWith(`|-sethp|${who}: `)) ||
+    // みらいよち・はめつのねがいが、このターンの終わりに当たった（記録の行に [from] がつかず、技のダメージに混ざる。2026-12-02 M-D のラティオスで見つけた）
+    log.some(l => l.startsWith(`|-end|${who}: `) && /move: (Future Sight|Doom Desire)/.test(l));
   // 天気・フィールド・状態異常で、ターンの終わりの HP の増減が計算と違ってくる特性（あめうけざら・かんそうはだ・アイスボディ・サンパワー・ポイズンヒール・うるおいボディ・だっぴ）
   const RESIDUAL_ABILITIES = ['raindish', 'dryskin', 'icebody', 'solarpower', 'poisonheal', 'hydration', 'shedskin'];
   const SAND_IMMUNE_AB = ['overcoat', 'sandveil', 'sandrush', 'sandforce', 'magicguard'];
@@ -199,6 +201,8 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
     pos!: Position;                    // 今の盤面（相手の型は「いちばんありそうな型」で置いたもの）
     oppOrder: number[] = [];           // pos.sides[1].mons の各ポケモンが、相手の6匹の何番か
     turn = 0;
+    /** みらいよち・はめつのねがいが当たるターン（[こちらの場に当たる, 相手の場に当たる]）。場所の状態で盤面の形に入らないので、再現の記録にも出ない（2026-12-02） */
+    futureLand: [number[], number[]] = [[], []];
     notes: string[] = [];              // 直近のターンの再現についての注意
     itemChanged: boolean[] = [false, false, false, false, false, false]; // トリック等で持ち物が入れ替わったかもしれないポケモン
     itemGone: boolean[] = [false, false, false, false, false, false];    // 持ち物がなくなったのが画面で見えたポケモン（使い切りの持ち物の発動、はたきおとす）
@@ -326,6 +330,13 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       this.turn++;
       this.notes = [];
       const start = this.pos;
+      // このターンの終わりに、みらいよち等が当たるか。当たる側のダメージの手がかりは使わない（技のダメージに混ざる）
+      const futureOnUs = this.futureLand[0].includes(this.turn), futureOnOpp = this.futureLand[1].includes(this.turn);
+      {
+        const FUTURE = ['futuresight', 'doomdesire'];
+        if (t.ours.kind === 'move' && !t.ourMissed && FUTURE.includes(toID(this.ourMoveName(start, t.ours.slot)))) this.futureLand[1].push(this.turn + 2);
+        if (t.opp.kind === 'move' && !t.oppMissed && FUTURE.includes(toID(t.opp.move))) this.futureLand[0].push(this.turn + 2);
+      }
       // ターンの始めに、相手の持ち物がなくなっていたか（記録係が追っている印。盤面の印は再現に使った候補の持ち物のもの）
       const itemGoneAtStart = [...this.itemGone];
       const oppActiveIdx = this.oppOrder[start.sides[1].active];
@@ -830,7 +841,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         const ourUsed = best.turnLog.find(l => l.startsWith('|move|p1a: ') && !l.includes('[from]'))?.split('|')[3];
         // おやこあい（メガガルーラ）等で技が2回以上当たったターン（再現の記録に |-hitcount| がある）は使わない（1回分のダメージで計算するため。2026-12-02）
         const hitTwiceOpp = best.turnLog.some(l => l.startsWith('|-hitcount|p2a: '));
-        if (quiet && !hitTwiceOpp && ourUsed === mv.name && !fieldMoved(start, pos) && !fieldEnded(best.turnLog) && !formeChanged(best.turnLog) && !healBlockMoved(best.turnLog, 'p2a') && !statusBefore(best.turnLog, 'p1a') && !otherHpChange(best.turnLog, 'p2a', oppConfused, true) && !STATE_DAMAGE.has(mv.id) && !shielded && !binding && !transformer && !ourTransformer && !typeShifter && !itemFrozen && mv.category !== 'Status' && !mv.multihit && moveDamaged(best.turnLog, 'p1a', mv.name)) {
+        if (quiet && !futureOnOpp && !hitTwiceOpp && ourUsed === mv.name && !fieldMoved(start, pos) && !fieldEnded(best.turnLog) && !formeChanged(best.turnLog) && !healBlockMoved(best.turnLog, 'p2a') && !statusBefore(best.turnLog, 'p1a') && !otherHpChange(best.turnLog, 'p2a', oppConfused, true) && !STATE_DAMAGE.has(mv.id) && !shielded && !binding && !transformer && !ourTransformer && !typeShifter && !itemFrozen && mv.category !== 'Status' && !mv.multihit && moveDamaged(best.turnLog, 'p1a', mv.name)) {
           this.clueCount.toOpp.used++;
           // 相手が先に動いたときは、相手のきょけんとつげきの「受けるダメージ2倍」は切れている
           let csTo = clueStart;
@@ -909,7 +920,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         // 再現ではこちらの技が当たっていないのに、入力では外れていない（当たったかもしれない）ときは、接触・いのちのたまの分が分からないので使わない
         const hitUnsure = t.first === 'them' && !!ourMv && ourMv.category !== 'Status' && t.ours.kind === 'move' && !t.ourMissed && !ourHitAfter &&
           (!!ourMv.flags?.contact || ourItem === 'lifeorb');
-        if (quietUs && !sheerLifeOrb && !contactOnNewcomer && !hitUnsure && !hitTwiceUs && !fieldMoved(start, pos) && !fieldEnded(best.turnLog) && !formeChanged(best.turnLog) && !healBlockMoved(best.turnLog, 'p1a') && !statusBefore(best.turnLog, 'p2a') && !otherHpChange(best.turnLog, 'p1a', usConfused, true) && !STATE_DAMAGE.has(om.id) && !shieldedUs && om.volatileStatus !== 'partiallytrapped' && !us0.vol?.bound && !us0.vol?.curse && !transformer && !ourTransformer && !typeShifter && !itemFrozen && om.category !== 'Status' && !om.multihit && moveDamaged(best.turnLog, 'p2a', om.name)) {
+        if (quietUs && !futureOnUs && !sheerLifeOrb && !contactOnNewcomer && !hitUnsure && !hitTwiceUs && !fieldMoved(start, pos) && !fieldEnded(best.turnLog) && !formeChanged(best.turnLog) && !healBlockMoved(best.turnLog, 'p1a') && !statusBefore(best.turnLog, 'p2a') && !otherHpChange(best.turnLog, 'p1a', usConfused, true) && !STATE_DAMAGE.has(om.id) && !shieldedUs && om.volatileStatus !== 'partiallytrapped' && !us0.vol?.bound && !us0.vol?.curse && !transformer && !ourTransformer && !typeShifter && !itemFrozen && om.category !== 'Status' && !om.multihit && moveDamaged(best.turnLog, 'p2a', om.name)) {
           this.clueCount.fromOpp.used++;
           // こちらが先に動いたときは、相手の HP をこちらの技の後の値にする
           let cs = clueStart;

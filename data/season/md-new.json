@@ -1,0 +1,37 @@
+{
+ "note": "M-D で使えるようになった種族（姿）。Showdown c7fa6f1（2026-11-20）と 0f3a631（2026-12-02）のチャンピオンズの図鑑で、使える種族を比べた差。メガシンカの姿（メガヒードラン・メガラティアス・メガラティオス・メガシャリタツ）はメガストーンで扱う",
+ "species": [
+  "grumpig",
+  "flygon",
+  "zangoose",
+  "seviper",
+  "kecleon",
+  "regirock",
+  "regice",
+  "registeel",
+  "latias",
+  "latios",
+  "porygonz",
+  "heatran",
+  "regigigas",
+  "cryogonal",
+  "cobalion",
+  "terrakion",
+  "virizion",
+  "greninjabond",
+  "regieleki",
+  "regidrago",
+  "grafaiai",
+  "flamigo",
+  "dondozo",
+  "tatsugiri",
+  "tatsugiridroopy",
+  "tatsugiristretchy"
+ ],
+ "megaStones": [
+  "heatranite",
+  "latiasite",
+  "latiosite",
+  "tatsugirinite"
+ ]
+}

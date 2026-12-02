@@ -57,6 +57,7 @@ export interface PosVolatiles {
   proteanUsed?: boolean;      // へんげんじざい・リベロを、場に出てから使った（第9世代は場に出て1回だけ）
   unburden?: boolean;         // かるわざが発動した（持ち物がなくなって素早さ2倍）
   fallen?: number;            // そうだいしょう：場に出たときに倒れていた味方の数（技の威力が上がる）
+  slowStart?: number;         // スロースタートの残りターン（0＝終わった）。Showdown では特性の状態の counter。なければ作り直したときの「出たばかり」のまま（2026-12-02 M-D のレジギガス）
   glaiverush?: boolean;       // 直前にきょけんとつげきを使った：次に技を出すまで、受けるダメージが2倍・必ず当たる
 }
 

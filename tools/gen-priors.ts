@@ -155,7 +155,10 @@ for (const sp of legalSpecies) {
     movepool: r.movepool.filter((x: string) => { const mv = dex.moves.get(x); return mv.exists && !mv.isNonstandard && learn9!.has(mv.id); }),
     abilities: r.abilities.filter((a: string) => (Object.values(sp.abilities) as string[]).includes(a)) })).filter((r: any) => r.movepool.length >= 4) } : null);
   let roles: { role: string; pool: string[]; abilities: string[] }[];
-  if (rs && rs.sets.length) roles = rs.sets.map((r: any) => ({ role: r.role, pool: r.movepool.map((x: string) => dex.moves.get(x).name), abilities: r.abilities.length ? r.abilities : [...new Set(Object.values(sp.abilities) as string[])] }));
+  // 特性は、その姿が持てるものだけ（もとの種族の型データを使うとき、姿が持てない特性が入る。例：きずなへんげのゲッコウガにへんげんじざい。2026-12-02）
+  const spAbilities = [...new Set(Object.values(sp.abilities) as string[])];
+  const ownAb = (abs: string[]) => { const f = abs.filter(a => spAbilities.includes(a)); return f.length ? f : spAbilities; };
+  if (rs && rs.sets.length) roles = rs.sets.map((r: any) => ({ role: r.role, pool: r.movepool.map((x: string) => dex.moves.get(x).name), abilities: ownAb(r.abilities) }));
   else {
     noRandom++;
     const pool = seed.length ? [...new Set(seed.flatMap((s: any) => s.moves))] as string[] : [...dex.species.getMovePool(sp.id)].map((id: string) => dex.moves.get(id).name);
@@ -191,16 +194,19 @@ for (const sp of legalSpecies) {
   }
   // 今の統計にも上位構築にもいない種族（M-D で増えた種族）：SV のバトルスタジアムの統計から作る（技・特性・持ち物はチャンピオンズで使えるものだけ。
   // 能力ポイントは努力値から直したもの。メガストーンを持てる種族は、上位構築のメガストーンを持つ割合 megaRate で足す）
+  // （チャンピオンズの型データがある種族は M-C から使える種族なので、SV の統計は使わない）
   const svs = sv.get(sp.id) ?? sv.get(toID(sp.baseSpecies));
-  if (!seed.length && svs && svs.raw >= SV_MIN_RAW) {
+  if (!seed.length && !(randomSets[sp.id] ?? randomSets[toID(sp.baseSpecies)]) && svs && svs.raw >= SV_MIN_RAW) {
     const learn = new Set([...dex.species.getMovePool(sp.id)]);
     const legalAb = (Object.values(sp.abilities) as string[]);
     const abW = Object.entries(svs.abilities as Record<string, number>).filter(([k]) => legalAb.some(a => toID(a) === k));
     const abilities = abW.length ? abW.sort((a, b) => b[1] - a[1]).filter(([, v]) => v >= 0.1 * abW[0][1]).map(([k]) => dex.abilities.get(k).name) : [...new Set(legalAb)];
     const pool = Object.entries(svs.moves as Record<string, number>).filter(([k, v]) => k && learn.has(k) && !dex.moves.get(k).isNonstandard && v / svs.count >= 0.1).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k]) => dex.moves.get(k).name);
-    const items = topKeys(svs.items, 8).filter(legalItem);
+    // 重み（レートの重みつきの数）が全体の1%に満たない持ち物・配分は入れない（重み0の持ち物が候補に入り、その型の確率が0になった。2026-12-02）
+    const sumOf = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0);
+    const items = topKeys(svs.items, 8).filter(k => legalItem(k) && svs.items[k] >= 0.01 * sumOf(svs.items));
     const itemTotal = items.reduce((a, k) => a + svs.items[k], 0);
-    const spreads = topKeys(svs.spreads, SPREAD_MAX);
+    const spreads = topKeys(svs.spreads, SPREAD_MAX).filter(k => svs.spreads[k] >= 0.01 * sumOf(svs.spreads));
     const spTotal = spreads.reduce((a, k) => a + svs.spreads[k], 0);
     if (pool.length >= 4 && items.length && spreads.length) {
       const poolW = pool.map(name => +((svs.moves as Record<string, number>)[toID(name)] / svs.count).toFixed(4));

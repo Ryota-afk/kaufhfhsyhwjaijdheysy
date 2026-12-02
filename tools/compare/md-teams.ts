@@ -10,11 +10,12 @@ const [N, SEED] = [60, 1].map((d, i) => Number(process.argv[2 + i] ?? d));
 const PS = loadShowdown();
 const dex = PS.Dex.forFormat(FORMAT);
 const validator = PS.TeamValidator.get(FORMAT);
-const legacy = PS.TeamValidator.get(LEGACY_FORMAT);
 const priors = JSON.parse(readFileSync('data/priors/sets.json', 'utf8'));
 const toID = (s: string) => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 let st = SEED * 7919 + 1; const rand = () => { st = (st * 16807) % 2147483647; return st / 2147483647; };
 const pick = <T,>(xs: T[]) => xs[Math.floor(rand() * xs.length)];
+// 重み（w）どおりに1つ選ぶ（重み0のものは選ばない）
+const pickW = <T extends { w: number },>(xs: T[]) => { const tot = xs.reduce((a, x) => a + x.w, 0); let r = rand() * tot; for (const x of xs) { r -= x.w; if (r <= 0 && x.w > 0) return x; } return xs.filter(x => x.w > 0).pop() ?? xs[0]; };
 const IVS = { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 };
 const legacyBans = new Set<string>(PS.Dex.formats.get(LEGACY_FORMAT).banlist.map(toID));
 
@@ -23,17 +24,14 @@ function setFor(id: string, item?: string) {
   const e = priors.species[id]; const g = pick(e.generic as any[]);
   const pool = [...g.pool]; const moves: string[] = [];
   while (moves.length < 4 && pool.length) moves.push(pool.splice(Math.floor(rand() * pool.length), 1)[0]);
-  const sp = pick(g.spreads as any[]);
-  return { name: '', species: e.name, item: item ?? pick(g.items as any[]).item, ability: pick(g.abilities as string[]), nature: sp.nature, evs: sp.evs, moves, level: 50, ivs: IVS };
+  const sp = pickW(g.spreads as any[]);
+  return { name: '', species: e.name, item: item ?? pickW(g.items as any[]).item, ability: pick(g.abilities as string[]), nature: sp.nature, evs: sp.evs, moves, level: 50, ivs: IVS };
 }
-// M-D で増えた種族：M-C の形式の検査で種族が通らないもの
-const newSpecies = Object.keys(priors.species).filter(id => {
-  const e = priors.species[id];
-  const p = legacy.validateSet({ name: '', species: e.name, item: '', ability: e.generic[0].abilities[0], nature: 'Hardy', evs: {}, moves: e.generic[0].pool.slice(0, 1), level: 50, ivs: IVS }, {}) ?? [];
-  return p.some((x: string) => x.includes(e.name) && !x.includes('move') && !x.includes('ability'));
-});
-const newItems = [...legacyBans].filter(k => { const it = dex.items.get(k); return it.exists && !it.isNonstandard; });
+// M-D で増えた種族（data/season/md-new.json。古い Showdown と比べた差。今の Showdown では M-C の形式でも種族の検査は同じなので、検査では見分けられない）
+const newSpecies: string[] = JSON.parse(readFileSync('data/season/md-new.json', 'utf8')).species.filter((id: string) => priors.species[id]);
+const newItems = [...legacyBans].filter(k => { const it = dex.items.get(k); return it.exists && !it.isNonstandard && !it.megaStone; });
 const oldSpecies = Object.keys(priors.species).filter(id => !newSpecies.includes(id));
+const withNewItem = oldSpecies.filter(id => priors.species[id].generic.length === 1 && priors.species[id].generic[0].items.some((x: any) => newItems.includes(toID(x.item))));
 console.log(`M-D で増えた種族 ${newSpecies.length}：${newSpecies.join('、')}`);
 console.log(`M-C で禁止だった持ち物 ${newItems.length}：${newItems.join('、')}`);
 const teams: any[] = []; let tries = 0, bad = 0;
@@ -42,9 +40,10 @@ while (teams.length < N && tries++ < N * 50) {
   const used = new Set<string>();
   // 3匹は M-D で増えた種族、1匹は M-C で禁止だった持ち物、残りはほかの種族
   for (let k = 0; k < 6; k++) {
-    const id = k < 3 ? pick(newSpecies) : pick(oldSpecies);
+    const id = k < 3 ? pick(newSpecies) : k === 3 ? pick(withNewItem) : pick(oldSpecies);
     if (mons.some(m => toID(m.species) === id)) { k--; continue; }
-    const m = setFor(id, k === 3 ? pick(newItems) : undefined);
+    // 4匹目は、型の候補に入っている「M-C で禁止だった持ち物」を持たせる（本当の型が候補の中にあるように）
+    const m = setFor(id, k === 3 ? pick(priors.species[id].generic.flatMap((g: any) => g.items.map((x: any) => x.item)).filter((it: string) => newItems.includes(toID(it)))) : undefined);
     mons.push(m);
   }
   // 同じ持ち物・メガストーン2つは選び直す

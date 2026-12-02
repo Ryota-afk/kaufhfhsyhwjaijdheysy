@@ -221,3 +221,24 @@ test('へんしんが盤面に残る（2026-12-02）：かわりもののメタ�
   assert.deepEqual(d.moveSlots.map((m: any) => m.id), ['earthquake', 'dragonclaw']);
   assert.equal(r1.toPosition().sides[0].mons[0].vol?.transformInto, 'Garchomp');
 });
+
+test('スロースタートの残りが盤面に残る（2026-12-02 M-D のレジギガス）：5ターンたって終わった後に作り直しても、素早さ・攻撃が半分に戻らない', async () => {
+  const { makeRunner } = await import('../src/engine/runner.ts');
+  const PS = loadShowdown(); const Runner = makeRunner(PS, FORMAT);
+  const mk = (species: string, ability: string, moves: string[]) => ({ set: { species, item: 'leftovers', ability, nature: 'Jolly', evs: { hp: 32, atk: 32, def: 0, spa: 0, spd: 2, spe: 0 }, moves }, hp: 999, status: '' as any });
+  const pos: any = { sides: [{ mons: [mk('Regigigas', 'Slow Start', ['protect', 'bulkup']), mk('Snorlax', 'Thick Fat', ['bodyslam']), mk('Clefable', 'Magic Guard', ['moonblast'])], active: 0 },
+    { mons: [mk('Blissey', 'Natural Cure', ['softboiled']), mk('Corviknight', 'Pressure', ['roost']), mk('Gengar', 'Cursed Body', ['shadowball'])], active: 0 }] };
+  let p: any = new Runner(pos, 1, true).toPosition();
+  assert.equal(p.sides[0].mons[0].vol?.slowStart, 5);
+  const spe = (r: any) => r.battle.sides[0].active[0].getStat('spe');
+  const full = new Runner({ ...pos, sides: [{ ...pos.sides[0], mons: pos.sides[0].mons.map((m: any, i: number) => i ? m : { ...m, set: { ...m.set, ability: 'Pressure' } }) }, pos.sides[1]] }, 1).battle.sides[0].active[0].getStat('spe');
+  // 毎ターン盤面の形を通して作り直しながら進める（対戦中の記録係・探索と同じ）
+  for (let t = 0; t < 6; t++) {
+    const r = new Runner(p, 10 + t);
+    const want = (p.sides[0].mons[0].vol?.slowStart ?? 0) > 0 ? Math.floor(full / 2) : full;
+    assert.equal(spe(r), want, `ターン${t} 残り${p.sides[0].mons[0].vol?.slowStart}`);
+    r.play({ kind: 'move', slot: 1 } as any, { kind: 'move', slot: 0 } as any);
+    p = r.toPosition();
+  }
+  assert.equal(p.sides[0].mons[0].vol?.slowStart, 0);
+});

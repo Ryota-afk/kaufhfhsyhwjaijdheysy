@@ -59,7 +59,8 @@ test('外れた：2026-11-29 の対戦のターン3（ミミッキュのじゃ�
 test('2026-11-29 の対戦（b20261129111425）：相手がメガシンカしてからをやぶる → 能力ランクが付く。ミミッキュのいのちのたまが見えたら、ほかの相手はいのちのたまを持てない', () => {
   const doc = JSON.parse(readFileSync('data/logs/b20261129111425.json', 'utf8'));
   const an: any = new Analyzer(doc.setup); an.start(doc.start);
-  const before = (i: number) => an.summary(i).items.find((x: any) => x.name === 'Life Orb')?.p ?? 0;
+  // 表示（上位4つ）ではなく、持ち物の確率そのもので見る（M-D でこだわりメガネ等が候補に入り、いのちのたまが上位4つから外れた。2026-12-02）
+  const before = (i: number) => an.sets[i].marginal((c: any) => c.item).get('Life Orb') ?? 0;
   const others = [0, 1, 2, 3, 4].filter(i => before(i) > 0);
   assert.ok(others.length > 0, 'いのちのたまを持ちうる、ミミッキュ以外の相手がいる');
   doc.turns.slice(0, 3).forEach((st: any) => an.record(st.input));   // ターン2でミミッキュのいのちのたまが見える

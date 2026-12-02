@@ -102,6 +102,7 @@ export function makeRunner(PS: any, FORMAT: string) {
             if (vv.unburden) v.unburden = true;
             if (p.abilityState?.fallen) v.fallen = p.abilityState.fallen;
             if (vv.glaiverush) v.glaiverush = true;
+            if (p.ability === 'slowstart' && p.abilityState) v.slowStart = p.abilityState.counter ?? 0;
             if (Object.keys(v).length) m.vol = v;
           }
           mons[i] = m;
@@ -245,6 +246,8 @@ export function makeRunner(PS: any, FORMAT: string) {
             if (v.unburden) vol('unburden', {});
             if (v.glaiverush) vol('glaiverush', {});
             if (p.abilityState) p.abilityState.fallen = v.fallen ?? 0;
+            // スロースタート：盤面に残りターンがあればそれにする（0 なら終わった状態）
+            if (p.ability === 'slowstart' && p.abilityState && v.slowStart !== undefined) { if (v.slowStart > 0) p.abilityState.counter = v.slowStart; else delete p.abilityState.counter; }
           }
         }
       }

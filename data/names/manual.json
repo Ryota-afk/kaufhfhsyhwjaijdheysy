@@ -19,6 +19,25 @@
   "meowsticf": {
    "ja": "ニャオニクス（メス）",
    "source": "メスの姿。種族名＋性別"
+  },
+  "tatsugiricurlymega": {
+   "ja": "メガシャリタツ（そったすがた）",
+   "source": "PokeAPI（コミット de6760b） pokemon_form_names.csv：メガシャリタツ（3つの姿とも同じ名前）に、もとの姿の名前（そったすがた）をつけて区別した。2026-12-02"
+  },
+  "tatsugiridroopymega": {
+   "ja": "メガシャリタツ（たれたすがた）",
+   "source": "PokeAPI（コミット de6760b） pokemon_form_names.csv：メガシャリタツ（3つの姿とも同じ名前）に、もとの姿の名前（たれたすがた）をつけて区別した。2026-12-02"
+  },
+  "tatsugiristretchymega": {
+   "ja": "メガシャリタツ（のびたすがた）",
+   "source": "PokeAPI（コミット de6760b） pokemon_form_names.csv：メガシャリタツ（3つの姿とも同じ名前）に、もとの姿の名前（のびたすがた）をつけて区別した。2026-12-02"
+  },
+  "greninjabond": {
+   "ja": "ゲッコウガ（きずなへんげ）",
+   "source": "Showdown の Greninja-Bond は特性きずなへんげのゲッコウガ。PokeAPI（コミット de6760b） にこの姿の日本語名がないので、種族名＋特性名（PokeAPI のきずなへんげ）にした。ゲームの画面での表示は確認していない。2026-12-02",
+   "aliases": [
+    "サトシゲッコウガ"
+   ]
   }
  },
  "items": {
@@ -181,6 +200,14 @@
   "leek": {
    "ja": "ながねぎ",
    "source": "https://gamewith.jp/pokemon-champions/575708 / https://appmedia.jp/?p=5358622"
+  },
+  "heatranite": {
+   "ja": "ヒードラナイト",
+   "source": "PokeAPI（コミット de6760b） item_names.csv の item 2241、言語11（日本語）。言語1（かな）の欄はない。2026-12-02"
+  },
+  "tatsugirinite": {
+   "ja": "シャリタツナイト",
+   "source": "PokeAPI（コミット de6760b） item_names.csv の item 2276、言語11（日本語）。言語1（かな）の欄はない。2026-12-02"
   }
  },
  "moves": {},

@@ -18,7 +18,8 @@ const teams = JSON.parse(readFileSync('data/seed/teams_m7.json', 'utf8'));
 const selections = JSON.parse(readFileSync('data/seed/selections_m7.json', 'utf8'));
 const Analyzer = makeAnalyzer(PS, FORMAT, priors, teams, selections);
 const validator = PS.TeamValidator.get(FORMAT);
-const okTeams = teams.filter((t: any) => !validator.validateTeam(t.mons.map((m: any) => ({ ...m, name: '', level: 50, ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 } }))));
+// TEAMSFILE：試合に使う構築のファイル（既定は上位構築）。M-D の確かめは tools/compare/md-teams.ts の .build/md-teams.json（2026-12-02）
+const okTeams = (process.env.TEAMSFILE ? JSON.parse(readFileSync(process.env.TEAMSFILE, 'utf8')) : teams).filter((t: any) => !validator.validateTeam(t.mons.map((m: any) => ({ ...m, name: '', level: 50, ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 } }))));
 const toID = (s: string) => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 let st = SEED * 977 + 5; const rand = () => { st = (st * 16807) % 2147483647; return st / 2147483647; };
 const pick3 = () => [0, 1, 2, 3, 4, 5].sort(() => rand() - 0.5).slice(0, 3);
@@ -112,8 +113,16 @@ for (let g = 0; g < GAMES; g++) {
         if (b.sides[1 - s].active[0]?.illusion || impersonated[s].has(i)) continue;
         const ts = T[1 - s].mons[i];
         const post = ans[s].sets[i].posterior();
-        const ci = ans[s].sets[i].cands.findIndex((c: any) => !c.generic && toID(c.item) === toID(ts.item) && toID(c.nature) === toID(ts.nature) && JSON.stringify(c.evs) === JSON.stringify(ts.evs) && c.moves.every((m: string) => ts.moves.map(toID).includes(toID(m))));
-        if (!SMOGON_SPREAD && (!post || ci < 0 || post[ci] <= 0)) { lost[s]++; if (lost[s] <= Number(process.env.SHOW ?? 3)) { const c = ci >= 0 ? ans[s].sets[i].cands[ci] : null; console.log(`試合${g} ターン${t} 側${s + 1}：${ts.species} の本当の型が消えた（${k}）：` + (c ? ans[s].sets[i].clues.map((cl: any) => `${cl.label}=${cl.like(c).toFixed(3)}`).join(' / ') : '候補にない')); } }
+        let ci = ans[s].sets[i].cands.findIndex((c: any) => !c.generic && toID(c.item) === toID(ts.item) && toID(c.nature) === toID(ts.nature) && JSON.stringify(c.evs) === JSON.stringify(ts.evs) && c.moves.every((m: string) => ts.moves.map(toID).includes(toID(m))));
+        // TEAMSFILE の構築は「それ以外の型」から作ってある：持ち物・特性・性格・能力ポイントが同じで、技が候補に入っている generic の型（確率が残っているものを優先）
+        if (ci < 0 && process.env.TEAMSFILE) {
+          const m = ans[s].sets[i].cands.map((c: any, k: number) => (c.generic && toID(c.item) === toID(ts.item) && toID(c.ability) === toID(ts.ability) && toID(c.nature) === toID(ts.nature) && JSON.stringify(c.evs) === JSON.stringify(ts.evs) && ts.moves.every((mv: string) => c.pool.map(toID).includes(toID(mv)))) ? k : -1).filter((k: number) => k >= 0);
+          ci = m.find((k: number) => post && post[k] > 0) ?? m[0] ?? -1;
+        }
+        if (!SMOGON_SPREAD && (!post || ci < 0 || post[ci] <= 0)) { lost[s]++;
+          // DUMP=1：消えた試合の記録（そのターンまで）を1回だけ出す（原因を調べるため）
+          if (process.env.DUMP && !(globalThis as any).__shown?.has(g)) { ((globalThis as any).__shown ??= new Set()).add(g); console.log('LOG 試合' + g + ' ターン' + t + '\n' + b.log.filter((l: string) => !l.startsWith('|split') && !l.startsWith('|t:')).join('\n')); console.log('SETS', JSON.stringify(sets)); }
+          if (lost[s] <= Number(process.env.SHOW ?? 3)) { const c = ci >= 0 ? ans[s].sets[i].cands[ci] : null; console.log(`試合${g} ターン${t} 側${s + 1}：${ts.species} の本当の型が消えた（${k}）［持ち物 ${ts.item}、最初の確率 ${c?.prior?.toExponential(2)}、手がかりの後 ${(ans[s].sets[i] as any).posteriorBase()?.[ci]?.toExponential(2)}、パーティの持ち物の係数 ${(ans[s].sets[i] as any).itemFactor?.get(c?.item)}］：` + (c ? ans[s].sets[i].clues.map((cl: any) => `${cl.label}=${cl.like(c).toFixed(3)}`).join(' / ') : '候補にない')); } }
       }
     }
   }
