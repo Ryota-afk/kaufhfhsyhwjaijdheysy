@@ -222,7 +222,8 @@ export function makeCalc(PS: any, FORMAT: string) {
    * crit が undefined（入れていない＝分からない）なら、急所でない場合と急所の場合を、急所の確率で混ぜる（候補の持ち物・特性で確率が変わる）。
    */
   // res：ダメージ（と回復の技）の後、ターンの終わりまでのこちらの HP の増減（こちらの持ち物・状態異常・天気等。分かっているもの）
-  function clueDamageFromOpp(pos: Position, ourSide: 0 | 1, species: string, oppMove: string, before: number, after: number, crit: boolean | undefined, heal?: [number, number], res?: Residual): Clue {
+  // afterHit：相手の技の後、ターンの終わりの前に、候補ごとに変わるこちらの HP の増減（こちらの接触技に相手のゴツゴツメット・さめはだ、こちらのいのちのたま等）
+  function clueDamageFromOpp(pos: Position, ourSide: 0 | 1, species: string, oppMove: string, before: number, after: number, crit: boolean | undefined, heal?: [number, number], res?: Residual, afterHit?: (c: SetCand, x: number, max: number) => number): Clue {
     const cache = new Map<string, number>();
     const oppSide = (1 - ourSide) as 0 | 1;
     const mv = dex.moves.get(oppMove);
@@ -255,7 +256,13 @@ export function makeCalc(PS: any, FORMAT: string) {
         const chance = (cr: boolean) => {
           // 回復の技は、倒れていなければ（満タンなら失敗）ダメージの後に最大HP×割合を四捨五入して回復する
           const healed = (x: number) => !heal || x <= 0 || x >= ourMax ? x : Math.min(ourMax, x + Math.round(ourMax * heal[0] / heal[1]));
-          const after1 = (d: number) => { const [x, r2] = eatSitrusNow(Math.max(0, before - (endure ? Math.min(d, before - 1) : d)), ourMax, res); return applyResidual(healed(x), ourMax, r2); };
+          const after1 = (d: number) => {
+            const [x, r2] = eatSitrusNow(Math.max(0, before - (endure ? Math.min(d, before - 1) : d)), ourMax, res);
+            let y = healed(x);
+            if (afterHit) { y = afterHit(c, y, ourMax); }
+            const [z, r3] = eatSitrusNow(y, ourMax, r2);
+            return applyResidual(z, ourMax, r3);
+          };
           const fit = (rolls: number[] | null) => rolls ? rolls.filter(d => after1(d) === after).length / 16 : 0;
           // 両端の HP で同じダメージなら、間も同じとして1回だけ数える
           const lo = rollsAt(hs[0], cr), hi = hs.length > 1 ? rollsAt(hs[hs.length - 1], cr) : lo;

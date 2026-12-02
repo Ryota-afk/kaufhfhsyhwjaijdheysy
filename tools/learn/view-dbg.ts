@@ -52,6 +52,8 @@ for (let g = 0; g < GAMES; g++) {
   const ans = setups.map(su => new Analyzer(su));
   // 記録（イリュージョンが解けたら書き換えて当て直すため）。先発は画面に見える姿（化けていれば化けた姿）
   const hist = [0, 1].map(() => ({ start: null as any, turns: [] as any[] }));
+  // 正体が分からないまま、ゾロアークに化けられたポケモン（相手の6匹の番号）。利用者にも分からないので「本当の型が消えた」に数えない
+  const impersonated = [new Set<number>(), new Set<number>()];
   const idxOfShown = (s: number, p: any) => views[s].foeSpecies.findIndex((n: string) => dex.species.get(n).baseSpecies === p.baseSpecies.baseSpecies);
   [0, 1].forEach(s => { const fd = shownFoe(b, s as 0 | 1); const r = revealFoe(dex, b.log, s as 0 | 1, fd.species.name); hist[s].start = { oppLead: idxOfShown(s, fd), oppAbility: r.ability, oppItem: r.item }; ans[s].start(hist[s].start); });
   for (let t = 0; t < 40 && !b.ended; t++) {
@@ -76,17 +78,19 @@ for (let g = 0; g < GAMES; g++) {
         const ill = illusionTurn(dex, lines, s as 0 | 1, befores[s], views[s].foeSpecies);
         if (ill.remapTo >= 0) {
           const d = ans[s].oppOrder[ans[s].pos.sides[1].active];
-          if (d !== ill.remapTo) { remapIllusion(hist[s], d, ill.remapTo); ans[s] = new Analyzer(setups[s]); ans[s].start(hist[s].start); for (const st of hist[s].turns) ans[s].record(st.input); illusionFixes++; }
+          if (d !== ill.remapTo) { remapIllusion(hist[s], d, ill.remapTo); ans[s] = new Analyzer(setups[s]); ans[s].start(hist[s].start); for (const st of hist[s].turns) ans[s].record(st.input); illusionFixes++; impersonated[s].delete(d); }
         }
         const lines2 = ill.lines;
         const inp = sideTurnInput(dex, b, views[s], lines2, a[s], a[1 - s], foeBefore[s]);
         hist[s].turns.push({ input: inp });
         ans[s].record(inp);
+        const fd = shownFoe(b, s as 0 | 1);
+        if (b.sides[1 - s].active[0]?.illusion && fd) impersonated[s].add(idxOfShown(s, fd));
       } catch (e: any) { errors[s]++; console.log(`試合${g} 側${s + 1}：${e.message}`); }
       for (const [k, i] of idx[1 - s].entries()) {
         if (!ans[s].opp[i].seen) continue;
         // 相手がイリュージョンで化けている間は、化けた先のポケモンの推定が乱れても数えない（利用者にも分からない。解けたら書き換えて当て直す）
-        if (b.sides[1 - s].active[0]?.illusion) continue;
+        if (b.sides[1 - s].active[0]?.illusion || impersonated[s].has(i)) continue;
         const ts = T[1 - s].mons[i];
         const post = ans[s].sets[i].posterior();
         const ci = ans[s].sets[i].cands.findIndex((c: any) => !c.generic && toID(c.item) === toID(ts.item) && toID(c.nature) === toID(ts.nature) && JSON.stringify(c.evs) === JSON.stringify(ts.evs) && c.moves.every((m: string) => ts.moves.map(toID).includes(toID(m))));
