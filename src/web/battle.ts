@@ -1,4 +1,4 @@
-// 対戦中の画面：準備 → 毎ターンの入力 → 記録係（Worker）で盤面と推定を更新 → 探索（Worker を並べて10秒）で上位3手。
+// 対戦中の画面：準備 → 毎ターンの入力 → 記録係（Worker）で盤面と推定を更新 → 探索（Worker を並べて25秒）で上位3手。
 // 対戦の記録はブラウザに保存し、ページを開き直しても記録から当て直して戻る。終えたら data/logs/ にも書く（合い鍵があれば）。
 import dexJson from '../engine/data/dex.json';
 import type { BattleSetup, TurnInput, StartInput, VisibleState, ReplaceInput } from '../battle/analyze.ts';
@@ -140,6 +140,8 @@ function renderSetup() {
 
 // ---- 選出のおすすめ ----
 /** その場の試合で補う時間（既定0秒＝すぐに出す。i5-5300 では45秒でも約30試合で、おすすめがほとんど変わらないため。前の既定60秒が保存されていれば0にする） */
+/** 対戦中の1ターンの計算時間（既定25秒。2026-12-02 利用者の決め事。前の既定10秒が保存されていれば25秒にする） */
+function searchBudget(): number { const v = load<number>(KEY_TIME, 25000); return v === 10000 ? 25000 : v; }
 function selectBudget(): number { const v = load<number>(KEY_SELECT_TIME, 0); return v === 60000 ? 0 : v; }
 let selectGen = 0;
 let selectWorkers: Worker[] | null = null;
@@ -428,7 +430,7 @@ function renderBattle() {
     <p><button id="v-apply">状態を直して計算</button></p></details>
   <section class="box"><h2>記録</h2>
     <p class="muted">${esc(doc!.partyName)}、${doc!.turns.length} ターン記録済み。</p>
-    <p><button id="b-search">計算し直す</button> <label class="muted">計算時間 <input id="b-time" type="number" min="2" max="40" value="${Math.round(load<number>(KEY_TIME, 10000) / 1000)}" style="width:4em">秒</label></p>
+    <p><button id="b-search">計算し直す</button> <label class="muted">計算時間 <input id="b-time" type="number" min="2" max="40" value="${Math.round(searchBudget() / 1000)}" style="width:4em">秒</label></p>
     <p><button id="b-undo">1ターン取り消す</button> <button id="b-end">対戦を終える（記録を保存）</button> <button id="b-discard">保存せずに終える</button> <span>${esc(message)}</span></p>
   </section>`;
   bindBattle();
@@ -867,7 +869,7 @@ async function recordTurn() {
   runSearch(t0);
 }
 
-/** t0 から数えて、計算時間（既定10秒）の中に収める。探索の後のまとめと表示の分として、少し残して打ち切る。 */
+/** t0 から数えて、計算時間（既定25秒）の中に収める。探索の後のまとめと表示の分として、少し残して打ち切る。 */
 // おすすめの計算の番号。新しい計算を始めたら、前の計算の答えは表示しない（場のポケモンが変わった後に、前の盤面の答えを出さない）
 let searchGen = 0;
 async function runSearch(t0 = performance.now()) {
@@ -880,7 +882,7 @@ async function runSearch(t0 = performance.now()) {
   if (pend.length && !pend.includes(0)) { result = null; searching = false; renderBattle(); return; }
   searching = true; renderBattle();
   try {
-    const budget = load<number>(KEY_TIME, 10000);
+    const budget = searchBudget();
     const { positions } = await ask({ type: 'dets', k: searchSettings.dets, seed: Date.now() & 0xffffffff });
     const prepMs = performance.now() - t0;
     // 再現が長すぎて残りがないときも、手を出すために最低1秒は探索する

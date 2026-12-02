@@ -5,7 +5,7 @@
 //  2. 1ターンの入力の操作の回数
 //  3. 途中でページを読み込み直しても、記録から同じ盤面に戻る
 //  4. ページのエラーがない
-// 使い方：npx tsx tools/browser/battle-e2e.ts [ターン数=8] [計算の秒数=10] [種=1]
+// 使い方：npx tsx tools/browser/battle-e2e.ts [ターン数=8] [計算の秒数=25] [種=1]
 import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -16,7 +16,7 @@ import type { Action, Position, StatusID } from '../../src/engine/position.ts';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
-const [TURNS, SECS, SEED] = [8, 10, 1].map((d, i) => Number(process.argv[2 + i] ?? d));
+const [TURNS, SECS, SEED] = [8, 25, 1].map((d, i) => Number(process.argv[2 + i] ?? d));
 const PS = loadShowdown();
 const dex = PS.Dex.forFormat(FORMAT);
 const Runner = makeRunner(PS, FORMAT);
