@@ -37,7 +37,7 @@ const pickAct = (b: any, si: number, xs: Action[]) => {
   if (REVIVE && rv.length && b.sides[si].pokemon.some((p: any) => p.fainted)) return rv[0];
   const pv = xs.filter(a => isPivot(b, si, a)); return pv.length && rand() < PIVOT ? pick(pv) : pick(xs);
 };
-let pivotRows = 0, noEffectRows = 0, oppPivotPicks = 0, otherItemFills = 0, downClicks = 0, pivotButtons = 0, pivots = 0, pivotFixes = 0, pivotWrong = 0, plain = 0, plainFixes = 0, plainWrong = 0;
+let faintTurns = 0, faintRecShown = 0, pivotRows = 0, noEffectRows = 0, oppPivotPicks = 0, otherItemFills = 0, downClicks = 0, pivotButtons = 0, pivots = 0, pivotFixes = 0, pivotWrong = 0, plain = 0, plainFixes = 0, plainWrong = 0;
 const setOf = (m: any) => ({ species: m.species, item: toID(m.item), ability: toID(m.ability), nature: m.nature, evs: m.evs, moves: m.moves.map(toID) });
 
 const server = spawn('npx', ['vite', 'preview', '--port', '4181', '--strictPort'], { stdio: 'ignore', detached: true });
@@ -250,6 +250,14 @@ for (let g = 0; g < GAMES; g++) {
     // 死に出し（出したポケモンがステルスロック等で倒れたら、もう一度）
     for (let k = 0; k < 3 && tp.length && !b.ended; k++) {
       if (!(await page.$('#r-record'))) { note('死に出しの画面', `試合${g} ターン${t}：死に出しの画面が出ない`); break; }
+      // こちらの死に出し：おすすめの表に交代先の手が出ているか
+      if (tp.includes(0) && k === 0) {
+        await waitIdle();
+        // 交代先のボタンに勝率がついているか（死に出しの画面のボタン。おすすめの表と同じ探索）
+        const labels: string[] = await page.$$eval('input[name="r-our"]', (xs: any[]) => xs.map(x => x.parentElement?.textContent ?? ''));
+        faintTurns++; if (labels.length && labels.every(l => /勝率\d+%/.test(l))) faintRecShown++;
+        if (process.env.SHOWFAINT) console.log(`死に出し 試合${g} ターン${t}：${labels.map(l => l.trim()).join(' ／ ')}`);
+      }
       const c0 = tp.includes(0) ? pick(truth.legalActions(0)) as any : null, c1 = tp.includes(1) ? pick(truth.legalActions(1)) as any : null;
       if (c0) b.choose('p1', truth.choiceString(0, c0));
       if (c1) b.choose('p2', truth.choiceString(1, c1));
@@ -275,7 +283,7 @@ await browser.close();
 try { process.kill(-server.pid!); } catch { /* もう止まっている */ }
 console.log(`試合 ${GAMES}、ターン ${turns}、死に出し ${replaces}、決着 ${ends}。1ターンの操作の平均 ${(opsTotal / Math.max(1, opsTurns)).toFixed(1)}回`);
 console.log(`「倒れた」のボタンを押した回数 ${downClicks}、交代先のボタンで入れたターン ${pivotButtons}、相手の復活のボタンを押したターン ${revives}、下がったポケモンの持ち物を入れた回数 ${otherItemFills}、相手の交代先を選んだ回数 ${oppPivotPicks}`);
-console.log(`おすすめの表：交代技の交代先つきの手 ${pivotRows} 行、効果なしの印 ${noEffectRows} 行`);
+console.log(`おすすめの表：交代技の交代先つきの手 ${pivotRows} 行、効果なしの印 ${noEffectRows} 行、こちらの死に出し ${faintTurns} 回のうち交代先のボタンに勝率が出た ${faintRecShown} 回`);
 console.log(`こちらの HP の予想（場のポケモンを直して予想し直した後）：交代技のターン ${pivots}：直した欄 ${pivotFixes}、うち別のポケモンを外した欄 ${pivotWrong}／ほかのターン ${plain}：直した欄 ${plainFixes}、うち別のポケモンを外した欄 ${plainWrong}`);
 console.log(Object.keys(bad).length ? `ずれ：${JSON.stringify(bad)}` : 'ずれ：なし');
 for (const x of samples) console.log('  ' + x);
