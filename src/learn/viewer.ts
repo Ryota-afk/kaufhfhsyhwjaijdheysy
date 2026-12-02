@@ -75,7 +75,10 @@ export function revealFoe(dex: any, lines: string[], side: 0 | 1, foeActiveSpeci
     }
     // トリック・すりかえ・どろぼう等で「手に入れた」持ち物は、そのポケモンの元の持ち物ではないので拾わない
     const gotByMove = /\[from\] move: (Trick|Switcheroo|Thief|Covet|Bestow)/.test(l);
-    if (kind === '-item' || kind === '-enditem') {
+    // こちらのおみとおしで見えただけの持ち物は「発動」ではない（画面の入力は持ち物の発動の欄なので、利用者も入れない）。
+    // 前は発動として入れ、食べる持ち物（オボンのみ等）を使い切ったことにして、本当の型が消えた（2026-12-02 M-D の確かめ 種5）
+    const frisked = kind === '-item' && fromAb === 'Frisk';
+    if ((kind === '-item' || kind === '-enditem') && !frisked) {
       if (isFoe(subject) && !fromItem && !gotByMove) item = f[3];
     }
     if (fromItem && isFoe(of ?? subject)) item = fromItem;

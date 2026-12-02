@@ -113,6 +113,10 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
   // （しっぺがえしは、計算では「相手がもう動いた」扱いになり、いつも2倍で数えていた。2026-12-01 種24で見つかった）
   const STATE_DAMAGE = new Set(['finalgambit', 'endeavor', 'counter', 'mirrorcoat', 'metalburst', 'comeuppance', 'bide',
     'payback', 'avalanche', 'revenge', 'assurance', 'ragefist', 'stompingtantrum', 'temperflare', 'round', 'spitup', 'beatup', 'boltbeak', 'fishiousrend', 'retaliate', 'lashout']);
+  // HP で威力が変わる技。相手の HP は割合でしか分からず、1つずれると威力が変わって本当の型が消える（2026-12-02 M-D の確かめ、相手のふんか）。
+  // 使う側の HP（ふんか等）は相手が使ったとき、受ける側の HP（にぎりつぶす等）はこちらが使ったときだけ、相手の HP が満タンでなければ使わない
+  const ATTACKER_HP_MOVES = ['eruption', 'waterspout', 'dragonenergy', 'flail', 'reversal'];
+  const TARGET_HP_MOVES = ['crushgrip', 'wringout', 'hardpress'];
   // ターンの途中で天気・フィールドが変わった（交代で出たポケモンのすなおこし等）か。ターンの終わりにすなあらし等のダメージ・回復が入る
   const fieldMoved = (a: Position, b: Position) => (a.field?.weather?.id ?? '') !== (b.field?.weather?.id ?? '') || (a.field?.terrain?.id ?? '') !== (b.field?.terrain?.id ?? '');
   // そのターンの記録に、天気・フィールドの終わり（|-weather|none、|-fieldend|）があったか（終わった後に死に出しで起こし直すと、始めと終わりの天気が同じに見える）
@@ -846,7 +850,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         const ourUsed = best.turnLog.find(l => l.startsWith('|move|p1a: ') && !l.includes('[from]'))?.split('|')[3];
         // おやこあい（メガガルーラ）等で技が2回以上当たったターン（再現の記録に |-hitcount| がある）は使わない（1回分のダメージで計算するため。2026-12-02）
         const hitTwiceOpp = best.turnLog.some(l => l.startsWith('|-hitcount|p2a: '));
-        if (quiet && !futureOnOpp && !hitTwiceOpp && ourUsed === mv.name && !fieldMoved(start, pos) && !fieldEnded(best.turnLog) && !formeChanged(best.turnLog) && !healBlockMoved(best.turnLog, 'p2a') && !statusBefore(best.turnLog, 'p1a') && !otherHpChange(best.turnLog, 'p2a', oppConfused, true) && !STATE_DAMAGE.has(mv.id) && !shielded && !binding && !transformer && !ourTransformer && !typeShifter && !itemFrozen && mv.category !== 'Status' && !mv.multihit && moveDamaged(best.turnLog, 'p1a', mv.name)) {
+        if (quiet && !futureOnOpp && !hitTwiceOpp && ourUsed === mv.name && !fieldMoved(start, pos) && !fieldEnded(best.turnLog) && !formeChanged(best.turnLog) && !healBlockMoved(best.turnLog, 'p2a') && !statusBefore(best.turnLog, 'p1a') && !otherHpChange(best.turnLog, 'p2a', oppConfused, true) && !STATE_DAMAGE.has(mv.id) && !(TARGET_HP_MOVES.includes(mv.id) && beforePct !== 100) && !shielded && !binding && !transformer && !ourTransformer && !typeShifter && !itemFrozen && mv.category !== 'Status' && !mv.multihit && moveDamaged(best.turnLog, 'p1a', mv.name)) {
           this.clueCount.toOpp.used++;
           // 相手が先に動いたときは、相手のきょけんとつげきの「受けるダメージ2倍」は切れている
           let csTo = clueStart;
@@ -927,7 +931,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         // 再現ではこちらの技が当たっていないのに、入力では外れていない（当たったかもしれない）ときは、接触・いのちのたまの分が分からないので使わない
         const hitUnsure = t.first === 'them' && !!ourMv && ourMv.category !== 'Status' && t.ours.kind === 'move' && !t.ourMissed && !ourHitAfter &&
           (!!ourMv.flags?.contact || ourItem === 'lifeorb');
-        if (quietUs && !futureOnUs && !sheerLifeOrb && !contactOnNewcomer && !hitUnsure && !hitTwiceUs && !fieldMoved(start, pos) && !fieldEnded(best.turnLog) && !formeChanged(best.turnLog) && !healBlockMoved(best.turnLog, 'p1a') && !statusBefore(best.turnLog, 'p2a') && !otherHpChange(best.turnLog, 'p1a', usConfused, true) && !STATE_DAMAGE.has(om.id) && !shieldedUs && om.volatileStatus !== 'partiallytrapped' && !us0.vol?.bound && !us0.vol?.curse && !transformer && !ourTransformer && !typeShifter && !itemFrozen && om.category !== 'Status' && !om.multihit && moveDamaged(best.turnLog, 'p2a', om.name)) {
+        if (quietUs && !futureOnUs && !sheerLifeOrb && !contactOnNewcomer && !hitUnsure && !hitTwiceUs && !fieldMoved(start, pos) && !fieldEnded(best.turnLog) && !formeChanged(best.turnLog) && !healBlockMoved(best.turnLog, 'p1a') && !statusBefore(best.turnLog, 'p2a') && !otherHpChange(best.turnLog, 'p1a', usConfused, true) && !STATE_DAMAGE.has(om.id) && !(ATTACKER_HP_MOVES.includes(om.id) && (t.first === 'us' ? oppPctAtAttack : beforePct) !== 100) && !shieldedUs && om.volatileStatus !== 'partiallytrapped' && !us0.vol?.bound && !us0.vol?.curse && !transformer && !ourTransformer && !typeShifter && !itemFrozen && om.category !== 'Status' && !om.multihit && moveDamaged(best.turnLog, 'p2a', om.name)) {
           this.clueCount.fromOpp.used++;
           // こちらが先に動いたときは、相手の HP をこちらの技の後の値にする
           let cs = clueStart;
