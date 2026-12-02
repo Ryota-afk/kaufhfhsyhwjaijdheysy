@@ -1,6 +1,7 @@
 // 照合の本体：ランダムな盤面で、Showdown（速さの層なし）とエンジン（速さの層あり＋複製）を、同じ乱数の種で打ち比べる。
 // 使い方：npm run compare -- [盤面の数=1000] [種の数=30] [ターン数=3] [盤面を作る種=1]
 // 結果は docs/engine-compare.md に書く。
+// 環境変数 TEAMS：構築のファイル（既定は data/seed/teams_m7.json）。OUT：結果を書くファイル。M-D の確かめは tools/compare/md-teams.ts が作る構築で行う（2026-12-02）
 import { readFileSync, writeFileSync } from 'node:fs';
 import { Worker } from 'node:worker_threads';
 import { loadShowdown, FORMAT, showdownCommit } from '../showdown/load.ts';
@@ -14,7 +15,8 @@ const [NPOS, NSEED, NTURN, GSEED] = [1000, 30, 3, 1].map((d, i) => Number(proces
 const PS = loadShowdown();
 const dex = PS.Dex.forFormat(FORMAT);
 const validator = PS.TeamValidator.get(FORMAT);
-const allTeams = JSON.parse(readFileSync('data/seed/teams_m7.json', 'utf8'));
+const TEAMS_FILE = process.env.TEAMS ?? 'data/seed/teams_m7.json';
+const allTeams = JSON.parse(readFileSync(TEAMS_FILE, 'utf8'));
 const teams = allTeams.filter((t: any) => !validator.validateTeam(t.mons.map((m: any) => ({ ...m, name: '', level: 50, ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 } }))));
 
 // 盤面と最初の行動を作る
@@ -113,7 +115,7 @@ L.push('# エンジンと Showdown の照合結果', '');
 L.push(`- 実行日：${new Date().toISOString().slice(0, 10)}`);
 L.push(`- 基準：Pokémon Showdown コミット ${showdownCommit()}、形式 ${FORMAT}（速さの層なし）`);
 L.push('- 比べる相手：エンジン（同じ Showdown に速さの層を当て、盤面を作った後に速い複製をして、複製の上で打つ）');
-L.push(`- 盤面：${jobs.length} 通り（ランダムに作成。作成に失敗して作り直した盤面：${buildFail}）。上位構築 ${teams.length} 件（Showdown の検査を通るもの）から3匹ずつ`);
+L.push(`- 盤面：${jobs.length} 通り（ランダムに作成。作成に失敗して作り直した盤面：${buildFail}）。構築 ${teams.length} 件（${TEAMS_FILE}、Showdown の検査を通るもの）から3匹ずつ`);
 L.push(`- 1つの盤面につき乱数の種 ${NSEED} 通り × 最大 ${NTURN} ターン（2ターン目以降の行動は種から決まる番号で選ぶ）。打った回数：${runs}、ターン数：${turnsPlayed}`);
 L.push(`- 時間：${((Date.now() - t0) / 1000).toFixed(0)} 秒`, '');
 L.push('## 結果', '');
@@ -142,6 +144,6 @@ L.push('速さの層は乱数の使い方を変えないので、同じ種なら
 L.push('割合の比較は、将来 Showdown とは別の実装を照合するときにも使える一般の方法として残している。');
 L.push('持ち物・特性の数は、対戦の記録に名前つきで出たものだけを数えている。タイプ強化の持ち物（しんぴのしずく等）や、いのちのたまの威力の上がり方などは記録に名前が出ないので、効いていても数に入らない。');
 L.push('照合の仕組みが働くことは、エンジン側にわざと誤り（まきびしを層の数によらず1/8）を入れて確かめた：150盤面×10種で117回の不一致と、割合の比較で1項目の差が出た（COMPARE_INJECT=spikes）。');
-writeFileSync('docs/engine-compare.md', L.join('\n') + '\n');
+writeFileSync(process.env.OUT ?? 'docs/engine-compare.md', L.join('\n') + '\n');
 console.log(L.slice(0, 16).join('\n'));
 if (mismatches.length || distDiffs.length) process.exitCode = 1;
