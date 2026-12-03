@@ -172,13 +172,23 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
     return dex.species.get(forme ?? m.forme ?? m.set.species).types;
   };
   /** ポケモン m（持ち物 item・特性 ability）の、ダメージの後のターンの終わりまでの HP の増減。計算できないときは null */
-  const residualOf = (m: PosMon, item: string, ability: string, itemGone: boolean, endStatus: string, startStatus: string, statusTime: number | undefined, field: Position['field'], end: boolean): Residual | null => {
+  // who が、other の技より前に動こうとした（技を出した、またはねむり・まひ・ひるみ等で動けなかった）か。
+  // きょけんとつげきの「受けるダメージ2倍」は、使ったポケモンが次に動こうとした時点で切れる（Showdown：onBeforeMovePriority 100 で、ねむり等の判定より先）。
+  // 前は「技を出して先に動いた」ときだけ切っていて、ねむりで動けなかったターンも2倍のままで計算し、本当の型が消えた（2026-12-03、M-8 のセグレイブで見つけた）
+  const triedBefore = (log: string[], who: 'p1a' | 'p2a', other: 'p1a' | 'p2a') => {
+    const a = log.findIndex(l => (l.startsWith(`|move|${who}: `) && !l.includes('[from]')) || l.startsWith(`|cant|${who}: `));
+    const b = log.findIndex(l => l.startsWith(`|move|${other}: `) && !l.includes('[from]'));
+    return a >= 0 && (b < 0 || a < b);
+  };
+  const roostedNow = (log: string[], who: 'p1a' | 'p2a') => log.some(l => l.startsWith(`|-singleturn|${who}: `) && l.includes('move: Roost'));
+  // roosted：そのターンにはねやすめを出した（ターンの終わりまでひこうタイプがなくなり、グラスフィールドで回復する。Showdown の roost。2026-12-03 M-8 のボーマンダで見つけた）
+  const residualOf = (m: PosMon, item: string, ability: string, itemGone: boolean, endStatus: string, startStatus: string, statusTime: number | undefined, field: Position['field'], end: boolean, roosted = false): Residual | null => {
     const W = field?.weather?.id ?? '', TR = field?.terrain?.id ?? '';
     if (W && !['sunnyday', 'raindance', 'sandstorm', 'snowscape'].includes(W)) return null;
     if (TR && !['electricterrain', 'grassyterrain', 'mistyterrain', 'psychicterrain'].includes(TR)) return null;
     const ab = toID(ability), it = itemGone ? '' : toID(item);
     if (RESIDUAL_ABILITIES.includes(ab) && (W || ['psn', 'tox', 'brn'].includes(endStatus))) return null;
-    const types = typesNow(m, ab);
+    const types = roosted ? typesNow(m, ab).filter(x => x !== 'Flying') : typesNow(m, ab);
     const sand = W === 'sandstorm' && !types.some(x => ['Rock', 'Ground', 'Steel'].includes(x)) && !SAND_IMMUNE_AB.includes(ab) && it !== 'safetygoggles';
     const grassy = TR === 'grassyterrain' && !types.includes('Flying') && ab !== 'levitate' && it !== 'airballoon';
     const st = ab === 'magicguard' ? '' : (['psn', 'tox', 'brn'].includes(endStatus) ? endStatus as 'psn' | 'tox' | 'brn' : '');
@@ -234,7 +244,9 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
     revealItem(i: number, item: string) {
       this.revealedItem[i] = toID(item);
       this.sets[i].add(clueItem(item));
-      this.sets.forEach((s, j) => { if (j !== i) s.add(clueNotItem(item)); });
+      // イリュージョンを持てるポケモン（ゾロアーク等）には使わない：見えた持ち物は、ほかのポケモンに化けたゾロアークのものかもしれない
+      // （化けの皮がはがれないまま下がると、書き換えられず、ゾロアークの本当の持ち物が消えた。2026-12-03、M-8 のゾロアーク（ヒスイのすがた）で見つけた）
+      this.sets.forEach((s, j) => { if (j !== i && !Object.values(dex.species.get(this.setup.oppSpecies[j]).abilities).includes('Illusion')) s.add(clueNotItem(item)); });
     }
 
     /** 相手のポケモン i の、今いちばんありそうな型（見えた技を必ず含める）。 */
@@ -458,6 +470,13 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         const CHOICE = ['choiceband', 'choicespecs', 'choicescarf'];
         os.add({ label: '違う技を続けて出した（こだわり系ではない）', like: c => CHOICE.includes(toID(c.item)) ? 0 : 1 });
       }
+      // 変化技を出したら、とつげきチョッキではない（Showdown の assaultvest：さきどり以外の変化技を選べなくする。ぶきようなら働かない）。
+      // M-C では禁止の持ち物で、M-D で使えるようになり、手がかりがなかった（2026-12-03、M-8 の構築のブラッキーで見つけた）。持ち物が変わった・なくなったときは使わない
+      if (oppMove && !itemFrozen && !this.itemGone[oppActiveIdx] && !oppStart.itemGone && !transformer) {
+        const sm = dex.moves.get(oppMove);
+        if (sm.exists && sm.category === 'Status' && sm.id !== 'mefirst')
+          os.add({ label: `変化技（${sm.name}）を出した（とつげきチョッキではない）`, like: c => toID(c.item) === 'assaultvest' && toID(c.ability) !== 'klutz' ? 0 : 1 });
+      }
       const possibleAb = this.possibleAbilities(t.after.oppActive);
       // その種族（とメガシンカ）が持てない特性が見えたときは、トレース等で写したものなので、手がかりにしない
       if (t.oppAbility && possibleAb.has(toID(t.oppAbility))) {
@@ -612,7 +631,12 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         const confPenalty = ([0, 1] as const).reduce<number>((acc, si) => acc + ((log.some(l => l.startsWith(`|-start|p${si + 1}a: `) && l.includes('|confusion')) !== !!t.confused?.[si]) ? 1 : 0)
           // かなしばりにされたか（のろわれボディの30%等）も同じ
           + ((log.some(l => l.startsWith(`|-start|p${si + 1}a: `) && l.includes('|Disable|')) !== !!t.disabled?.[si]) ? 1 : 0), 0);
-        const score = this.mismatch(t, p, log, order) + subPenalty(p) + confPenalty;
+        // 入力の相手の技が、再現に使った型では選べなかった（こだわり系で別の技に固定・とつげきチョッキで変化技を選べない等）ときは、
+        // かわりに別の技を出した再現になるので罰点を足し、次にありそうな型でも作り直させる（2026-12-03、M-8 の構築のブラッキーで、
+        // ねがいごとの代わりにイカサマを出した再現を使い、ねがいごとの回復が再現から抜けて本当の型が消えた）
+        const oppK = t.opp.kind === 'move' ? oppMoves.findIndex(m => toID(m) === toID((t.opp as any).move)) : -1;
+        const wrongOpp = want1?.kind === 'move' && oppK >= 0 && !oppChoseAttack && !sleepyNone(1, ourMvNow) && !(a1?.kind === 'move' && a1.slot === want1.slot) ? 1 : 0;
+        const score = this.mismatch(t, p, log, order) + subPenalty(p) + confPenalty + wrongOpp;
         if (!best || score < best.score) best = { score, pos: p, log, turnLog: log.slice(r.logStart) };
         if (score === 0) break;
       }
@@ -843,7 +867,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         const oppResFor = (c: SetCand): Residual => {
           const ab = oppStartMon0.mega ? (megaAbility(this.setup.oppSpecies[oppActiveIdx], c.item) || c.ability) : c.ability;
           const popped = balloonPopped(best.turnLog, 'p2a') && toID(c.item) === 'airballoon';
-          const r = residualOf({ ...oppStartMon0, set: { ...oppStartMon0.set, item: toID(c.item), ability: toID(c.ability) } }, popped ? '' : c.item, ab, oppGone || itemTakenByMove(best.turnLog, 'p2a'), t.after.oppStatus, this.opp[oppActiveIdx].status ? oppStartMon0.status : '', oppStartMon0.statusTime, start.field, residualHappened) ??
+          const r = residualOf({ ...oppStartMon0, set: { ...oppStartMon0.set, item: toID(c.item), ability: toID(c.ability) } }, popped ? '' : c.item, ab, oppGone || itemTakenByMove(best.turnLog, 'p2a'), t.after.oppStatus, this.opp[oppActiveIdx].status ? oppStartMon0.status : '', oppStartMon0.statusTime, start.field, residualHappened, roostedNow(best.turnLog, 'p2a')) ??
             { end: residualHappened };
           // 回復できなくなる状態（サイコノイズ等）のときは、たべのこし・オボンのみ・グラスフィールドで回復しない
           return oppHealBlocked ? { ...r, sitrus: false, leftovers: false, grassy: false } : r;
@@ -867,7 +891,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
           // 相手が先に動いたときは、相手のきょけんとつげきの「受けるダメージ2倍」は切れている
           let csTo = clueStart;
           const om2 = clueStart.sides[1].mons[clueStart.sides[1].active];
-          if (oppFirstQuiet && om2.vol?.glaiverush) { csTo = JSON.parse(JSON.stringify(clueStart)); const m2 = csTo.sides[1].mons[csTo.sides[1].active]; const v: any = { ...m2.vol }; delete v.glaiverush; if (Object.keys(v).length) m2.vol = v; else delete m2.vol; }
+          if ((oppFirstQuiet || triedBefore(best.turnLog, 'p2a', 'p1a')) && om2.vol?.glaiverush) { csTo = JSON.parse(JSON.stringify(clueStart)); const m2 = csTo.sides[1].mons[csTo.sides[1].active]; const v: any = { ...m2.vol }; delete v.glaiverush; if (Object.keys(v).length) m2.vol = v; else delete m2.vol; }
           os.add(calc.clueDamageToOpp(csTo, 0, this.setup.oppSpecies[oppActiveIdx], mv.name, before, t.after.oppHpPct, t.critOnOpp, oppMove && selfHeal(oppMove) && !oppFirstQuiet ? dex.moves.get(oppMove).heal as [number, number] : undefined, oppResFor,
             // 相手がこの後に動くか（両方が技なら先後で決まる。分からなければ null）
             t.first === 'us' ? true : t.first === 'them' ? false : null));
@@ -901,7 +925,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         // メガシンカしたターンも、天気・フィールドが変わらず、相手の技より前に能力ランクが変わっていなければ使う（姿は手がかりの盤面に入れてある）
         const megaOkUs = (!oppMega && !ourMega) || (!fieldMoved(start, pos) && !fieldStarted(best.turnLog) && !boostBefore(best.turnLog, 'p2a'));
         // ターンの終わりのこちらの HP の増減（すなあらし・グラスフィールド・たべのこし・オボンのみ・どく・やけど）は計算に入れる（2026-12-02）
-        const ourRes0 = residualOf(us0, us0.heldItem ?? us0.set.item, abilityNow(us0), !!us0.itemGone || itemTakenByMove(best.turnLog, 'p1a') || balloonPopped(best.turnLog, 'p1a'), t.after.ourStatus, us0.status, us0.statusTime, start.field, residualHappened);
+        const ourRes0 = residualOf(us0, us0.heldItem ?? us0.set.item, abilityNow(us0), !!us0.itemGone || itemTakenByMove(best.turnLog, 'p1a') || balloonPopped(best.turnLog, 'p1a'), t.after.ourStatus, us0.status, us0.statusTime, start.field, residualHappened, roostedNow(best.turnLog, 'p1a'));
         const ourRes = ourRes0 && (us0.vol?.healblock || healBlockedNow(best.turnLog, 'p1a')) ? { ...ourRes0, sitrus: false, leftovers: false, grassy: false } : ourRes0;
         const quietUs = megaOkUs && !!ourRes && (!hpStatus(us0.status) || hpStatus(t.after.ourStatus)) &&
           !us0.vol?.leechseed && !us0.vol?.substitute && !(HP_ITEMS.includes(ourItem) && !['leftovers', 'sitrusberry'].includes(ourItem) && !(ourItem === 'lifeorb' && t.first === 'them')) &&
@@ -952,6 +976,10 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
             cs = JSON.parse(JSON.stringify(clueStart)); const s1 = cs.sides[1], om1 = s1.mons[s1.active]; om1.hp = Math.max(1, hpOfPct(oppPctAtAttack, maxhpOf(om1.set)));
             const s0 = cs.sides[0], m0 = s0.mons[s0.active];
             if (m0.vol?.glaiverush) { const v: any = { ...m0.vol }; delete v.glaiverush; if (Object.keys(v).length) m0.vol = v; else delete m0.vol; }
+          } else if (cs.sides[0].mons[cs.sides[0].active].vol?.glaiverush && triedBefore(best.turnLog, 'p1a', 'p2a')) {
+            // こちらがねむり等で動けなかったときも、動こうとした時点で切れている
+            cs = JSON.parse(JSON.stringify(clueStart)); const m0 = cs.sides[0].mons[cs.sides[0].active];
+            const v: any = { ...m0.vol }; delete v.glaiverush; if (Object.keys(v).length) m0.vol = v; else delete m0.vol;
           }
           os.add(calc.clueDamageFromOpp(cs, 0, this.setup.oppSpecies[oppActiveIdx], om.name, ourBefore, ourAfter, t.critOnUs, ourHeal, ourRes ?? undefined, ourAfterHit,
             t.first === 'them' ? true : t.first === 'us' ? false : null));
@@ -1002,11 +1030,13 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       const m = this.sets.map(s => s.itemMarginalBase());
       this.sets.forEach((s, i) => {
         const f = new Map<string, number>();
+        // イリュージョンを持てるポケモンには、見えた持ち物による 0 を使わない（revealItem と同じ理由。見えていない仲間の確率による重みは使う）
+        const illusion = Object.values(dex.species.get(this.setup.oppSpecies[i]).abilities).includes('Illusion');
         for (const x of m[i].keys()) {
           if (!x) continue;
           let v = 1;
           // 仲間の確率は、持ち物が見えたときだけ 1。見えていなければ最大 0.95（最初の確率で、ある持ち物の候補しかない種族もあるため）
-          m.forEach((mj, j) => { if (j !== i) v *= 1 - (this.revealedItem[j] === x ? 1 : Math.min(0.95, mj.get(x) ?? 0)); });
+          m.forEach((mj, j) => { if (j !== i) v *= 1 - (this.revealedItem[j] === x && !illusion ? 1 : Math.min(0.95, mj.get(x) ?? 0)); });
           if (v < 1) f.set(x, v);
         }
         s.setItemFactor(f);
