@@ -112,6 +112,15 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
   // ダメージが、打つ側の今のHPや前に受けたダメージ（Showdown の damageCallback）、行動の順やこのターン・前のターンの出来事（basePowerCallback が
   // queue・hurtBy 等を見る）で決まる技。ダメージの手がかりは盤面だけで計算するので、これらは型の手がかりにしない
   // （しっぺがえしは、計算では「相手がもう動いた」扱いになり、いつも2倍で数えていた。2026-12-01 種24で見つかった）
+  // 画面の HP%（切り捨て。shownPercent）から HP に戻す：画面でその割合と表示される HP の範囲の真ん中（偶数個なら上の方）。
+  // 前は「最大HP×割合÷100 を四捨五入」で、その割合と表示されない HP になることがあった（157 の 64% → 100 は 63% と表示される）。
+  // さいせいりょくの回復を足すと2ずれた（2026-12-03 flow-e2e 試合3、ドヒドイデ）
+  const hpOfPct = (pct: number, mx: number): number => {
+    if (pct <= 0) return 0;
+    const hs: number[] = [];
+    for (let h = 1; h <= mx; h++) if (shownPercent(h, mx) === pct) hs.push(h);
+    return hs.length ? hs[Math.floor(hs.length / 2)] : Math.max(1, Math.round(mx * pct / 100));
+  };
   const STATE_DAMAGE = new Set(['finalgambit', 'endeavor', 'counter', 'mirrorcoat', 'metalburst', 'comeuppance', 'bide',
     'payback', 'avalanche', 'revenge', 'assurance', 'ragefist', 'stompingtantrum', 'temperflare', 'round', 'spitup', 'beatup', 'boltbeak', 'fishiousrend', 'retaliate', 'lashout']);
   // HP で威力が変わる技。相手の HP は割合でしか分からず、1つずれると威力が変わって本当の型が消える（2026-12-02 M-D の確かめ、相手のふんか）。
@@ -297,7 +306,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
           if (stone) set = { ...set, item: stone.id };
         }
         const o = this.opp[i];
-        const hp = o.fainted ? 0 : Math.max(1, Math.round(maxhpOf(set) * o.hpPct / 100));
+        const hp = o.fainted ? 0 : hpOfPct(o.hpPct, maxhpOf(set));
         const m: PosMon = { set, hp, status: o.fainted ? '' : o.status };
         if (this.itemGone[i]) m.itemGone = true;
         // トリック等で持ち物が入れ替わったポケモンは、再現で決まった持ち物（こちらから渡ったもの等）を引き継ぐ。
@@ -697,8 +706,8 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       for (const [is, seenPct] of Object.entries(t.after.oppHps ?? {})) { const i = Number(is); if (i === t.after.oppActive) continue;
         let pct = seenPct;
         // メガシンカした後の特性（メガドラミドロのさいせいりょく等）で見る
-        if (pct > 0) { const ms = this.mapSet(i); const pm = pos.sides[1].mons[order.indexOf(i)]; if (toID(abilityNow(pm ?? { set: ms, hp: 1, status: '' })) === 'regenerator') { const mx = maxhpOf(ms); pct = shownPercent(Math.min(mx, Math.max(1, Math.round(mx * pct / 100)) + Math.floor(mx / 3)), mx); } }
-        this.opp[i].seen = true; this.opp[i].hpPct = pct; this.opp[i].fainted = pct <= 0; const k = order.indexOf(i); if (k >= 0) { const m = pos.sides[1].mons[k]; m.hp = pct <= 0 ? 0 : Math.max(1, Math.round(maxhpOf(m.set) * pct / 100)); if (pct <= 0) m.status = ''; } }
+        if (pct > 0) { const ms = this.mapSet(i); const pm = pos.sides[1].mons[order.indexOf(i)]; if (toID(abilityNow(pm ?? { set: ms, hp: 1, status: '' })) === 'regenerator') { const mx = maxhpOf(ms); pct = shownPercent(Math.min(mx, hpOfPct(pct, mx) + Math.floor(mx / 3)), mx); } }
+        this.opp[i].seen = true; this.opp[i].hpPct = pct; this.opp[i].fainted = pct <= 0; const k = order.indexOf(i); if (k >= 0) { const m = pos.sides[1].mons[k]; m.hp = pct <= 0 ? 0 : hpOfPct(pct, maxhpOf(m.set)); if (pct <= 0) m.status = ''; } }
       pos.sides[1].active = Math.max(0, order.indexOf(t.after.oppActive));
       pos.sides[1].mons[pos.sides[1].active].status = t.after.oppStatus;
       // 見えた持ち物が、入力に合う再現でなくなった（ふうせんが割れた等）なら、なくなったことにする。
@@ -940,7 +949,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
           let cs = clueStart;
           // （こちらのきょけんとつげきの「受けるダメージ2倍」も、こちらが動いた時点で切れている）
           if (usFirstQuiet && t.first === 'us') {
-            cs = JSON.parse(JSON.stringify(clueStart)); const s1 = cs.sides[1], om1 = s1.mons[s1.active]; om1.hp = Math.max(1, Math.round(maxhpOf(om1.set) * oppPctAtAttack / 100));
+            cs = JSON.parse(JSON.stringify(clueStart)); const s1 = cs.sides[1], om1 = s1.mons[s1.active]; om1.hp = Math.max(1, hpOfPct(oppPctAtAttack, maxhpOf(om1.set)));
             const s0 = cs.sides[0], m0 = s0.mons[s0.active];
             if (m0.vol?.glaiverush) { const v: any = { ...m0.vol }; delete v.glaiverush; if (Object.keys(v).length) m0.vol = v; else delete m0.vol; }
           }
@@ -1304,7 +1313,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         if (r.oppTo !== undefined) {
           const pct = r.oppHpPct ?? pred.oppHpPct;
           this.opp[r.oppTo].hpPct = pct; this.opp[r.oppTo].fainted = pct <= 0;
-          om.hp = pct <= 0 ? 0 : Math.max(1, Math.round(maxhpOf(om.set) * pct / 100));
+          om.hp = pct <= 0 ? 0 : hpOfPct(pct, maxhpOf(om.set));
           if (r.oppAbility) this.sets[r.oppTo].add(clueAbility(r.oppAbility));
           if (r.oppItem) {
             this.revealItem(r.oppTo, r.oppItem);

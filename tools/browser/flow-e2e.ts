@@ -98,7 +98,11 @@ for (let g = 0; g < GAMES; g++) {
     for (const p of b.sides[1].pokemon) {
       const i = oppIdxOf(p); if (!v.opp[i].seen) continue;
       const pct = shownPercent(p.hp, p.maxhp);
-      if (v.opp[i].hpPct !== pct) note('相手の HP%', `${where} ${oppSpecies[i]} 画面 ${v.opp[i].hpPct} ／ 本当 ${pct}`);
+      if (v.opp[i].hpPct !== pct) {
+        note('相手の HP%', `${where} ${oppSpecies[i]} 画面 ${v.opp[i].hpPct} ／ 本当 ${pct}`);
+        // DUMPLINES=1：ずれた最初の1回だけ、対戦の記録（直近の4ターン）と入れた記録を出す（原因を調べるため）
+        if (process.env.DUMPLINES && !(globalThis as any).__dumped) { (globalThis as any).__dumped = true; const L = b.log as string[]; const k = L.map((l, j) => l.startsWith('|turn|') ? j : -1).filter(j => j >= 0).slice(-5)[0] ?? 0; console.log('DUMP ' + where + '\n' + L.slice(k).filter(l => !l.startsWith('|t:') && !l.startsWith('|split')).join('\n')); console.log('DOC ' + await page.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('champions.currentBattle')!).turns.slice(-3)))); console.log('TRUE ' + JSON.stringify({ hp: p.hp, maxhp: p.maxhp, ability: p.baseAbility, set: p.set })); }
+      }
       if (!!v.opp[i].fainted !== (p.hp <= 0)) note('相手が倒れたか', `${where} ${oppSpecies[i]} 画面 ${v.opp[i].fainted} ／ 本当 ${p.hp <= 0}`);
     }
     return v;
