@@ -6,7 +6,7 @@
 //     ③ Showdown の型データ（data/random-battles/champions/sets.json）
 //     補った項目は fill に出どころを書く。記事のURL・記事ごとの選出はない（取り込み元にないため）。
 // 使い方：
-//   npx tsx tools/season/import.ts --auto              … 次のシーズンの公開データがあれば取り込む（裏の計算で週1回）
+//   npx tsx tools/season/import.ts --auto              … 次のシーズンの公開データがあれば取り込む（.github/workflows/season.yml で毎日1回）
 //   npx tsx tools/season/import.ts --season 8          … シーズン8を取り込む
 //   npx tsx tools/season/import.ts --test 7            … 確かめ：M-7 を新しいシーズンとみなして補い、今の teams_m7.json と比べる
 //                                                        （①は M-7 の、その構築を除いた型を使う。同じシーズンなので甘めの値）
