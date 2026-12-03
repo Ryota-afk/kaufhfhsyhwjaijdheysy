@@ -48,6 +48,8 @@ const errors: string[] = [];
 const bad: Record<string, number> = {}; const samples: string[] = [];
 const note = (k: string, m: string) => { bad[k] = (bad[k] ?? 0) + 1; if (samples.length < 40) samples.push(`${k}：${m}`); };
 let turns = 0, replaces = 0, ends = 0, opsTotal = 0, opsTurns = 0;
+// SEENITEM=1：こちらだけの死に出しの画面で、「見えただけの相手の持ち物」に相手の場のポケモンの本当の持ち物を入れ、記録と推定に入るかを見る（2026-12-03）
+const seenResults: string[] = [];
 const partyDoc = { id: 'p-test', name: 'チーム2', updatedAt: '', mons: party.map((m: any) => ({ species: m.species, item: m.item, ability: m.ability, nature: m.nature, evs: m.evs, moves: m.moves, gender: m.gender })) };
 
 for (let g = 0; g < GAMES; g++) {
@@ -267,8 +269,22 @@ for (let g = 0; g < GAMES; g++) {
       const th2 = truthHps();
       for (const el of await page.$$('.r-ourhp')) { const kk = Number(await el.getAttribute('data-i')); await setNum(`.r-ourhp[data-i="${kk}"]`, th2[kk]); }
       if (c1) await setNum('#r-opphp', shownPercent(b.sides[1].active[0].hp, b.sides[1].active[0].maxhp));
+      const fa1 = b.sides[1].active[0];
+      const seenId: string = process.env.SEENITEM && c0 && !c1 && seenResults.length < 3 && fa1?.item ? fa1.item : '';
+      if (seenId) {
+        await page.click('summary:has-text("見えただけの相手の持ち物")');
+        await page.fill('#r-oppitemseen', J('items', seenId)); await page.dispatchEvent('#r-oppitemseen', 'change');
+      }
       await page.click('#r-record');
       await waitIdle();
+      if (seenId) {
+        const got = await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('champions.currentBattle')!); const st = d.turns[d.turns.length - 1]; return st.replace?.oppItemSeen ?? null; });
+        // 推定の欄（相手の型の推定）に出る、その持ち物の確率
+        const panel = (await page.textContent('body')) ?? '';
+        const name = J('items', seenId);
+        const m = new RegExp(`${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*(\\d+)%`).exec(panel);
+        seenResults.push(`試合${g} ターン${t}：${name} → 記録 ${got}、推定の欄 ${m ? m[1] + '%' : '見つからない'}`);
+      }
       replaces++;
       const v2 = await compare(`試合${g} ターン${t} 死に出しの後`);
       tp.length = 0;
@@ -287,5 +303,6 @@ console.log(`おすすめの表：交代技の交代先つきの手 ${pivotRows}
 console.log(`こちらの HP の予想（場のポケモンを直して予想し直した後）：交代技のターン ${pivots}：直した欄 ${pivotFixes}、うち別のポケモンを外した欄 ${pivotWrong}／ほかのターン ${plain}：直した欄 ${plainFixes}、うち別のポケモンを外した欄 ${plainWrong}`);
 console.log(Object.keys(bad).length ? `ずれ：${JSON.stringify(bad)}` : 'ずれ：なし');
 for (const x of samples) console.log('  ' + x);
+if (process.env.SEENITEM) { console.log(`見えただけの相手の持ち物（死に出しの画面）：${seenResults.length} 回`); for (const x of seenResults) console.log('  ' + x); }
 console.log(`ページのエラー ${errors.length}件 ${JSON.stringify(errors.slice(0, 5))}`);
 process.exit(Object.keys(bad).length || errors.length ? 1 : 0);
