@@ -74,7 +74,16 @@ test('2026-11-29 の対戦（b20261129111425）：相手がメガシンカして
 
 test('見えただけの相手の持ち物（おみとおし等。2026-12-02）：持ち物の手がかりになるが、食べる持ち物でも使い切ったことにはしない。「発動」なら使い切った', () => {
   const doc = JSON.parse(readFileSync('data/logs/b20261129111425.json', 'utf8'));
-  const ITEM = 'Sitrus Berry';
+  // 入れる持ち物：そのターンの手がかりの後にも候補に残る、使い切る持ち物（のみ・ハーブ・きあいのタスキ等。記録係の consumable と同じ）のうち、いちばん確率の高いもの
+  // （型の候補はシーズンの取り込みで変わるので、決め打ちにしない。2026-12-03、M-8 の取り込みで、オボンのみの型がこのターンの素早さの手がかりと合わなくなった）
+  const ITEM = (() => {
+    const an: any = new Analyzer(doc.setup); an.start(doc.start);
+    an.record(doc.turns[0].input);
+    const m = an.sets[doc.turns[0].input.after.oppActive].marginal((c: any) => c.item) as Map<string, number>;
+    const use = (it: string) => { const d = PS.Dex.forFormat(FORMAT).items.get(it); return d.isBerry || ['focussash', 'whiteherb', 'mentalherb', 'powerherb', 'redcard', 'ejectbutton', 'ejectpack', 'weaknesspolicy', 'throatspray'].includes(d.id); };
+    return [...m].filter(([it, p]) => p > 0 && use(it)).sort((a, b) => b[1] - a[1])[0]?.[0];
+  })();
+  assert.ok(ITEM, '候補に使い切る持ち物がない');
   const run = (field: 'oppItemSeen' | 'oppItem') => {
     const an: any = new Analyzer(doc.setup); an.start(doc.start);
     const t = { ...doc.turns[0].input, [field]: ITEM };

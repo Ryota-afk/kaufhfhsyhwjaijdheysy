@@ -113,7 +113,8 @@ for (let g = 0; g < GAMES; g++) {
         if (b.sides[1 - s].active[0]?.illusion || impersonated[s].has(i)) continue;
         const ts = T[1 - s].mons[i];
         const post = ans[s].sets[i].posterior();
-        let ci = ans[s].sets[i].cands.findIndex((c: any) => !c.generic && toID(c.item) === toID(ts.item) && toID(c.nature) === toID(ts.nature) && JSON.stringify(c.evs) === JSON.stringify(ts.evs) && c.moves.every((m: string) => ts.moves.map(toID).includes(toID(m))));
+        // 特性も合わせる（2026-12-03：M-8 を取り込むと、特性だけが違う型が先に並び、別の型を本当の型と取り違えた）
+        let ci = ans[s].sets[i].cands.findIndex((c: any) => !c.generic && toID(c.item) === toID(ts.item) && toID(c.ability) === toID(ts.ability) && toID(c.nature) === toID(ts.nature) && JSON.stringify(c.evs) === JSON.stringify(ts.evs) && c.moves.every((m: string) => ts.moves.map(toID).includes(toID(m))));
         // TEAMSFILE の構築は「それ以外の型」から作ってある：持ち物・特性・性格・能力ポイントが同じで、技が候補に入っている generic の型（確率が残っているものを優先）
         if (ci < 0 && process.env.TEAMSFILE) {
           const m = ans[s].sets[i].cands.map((c: any, k: number) => (c.generic && toID(c.item) === toID(ts.item) && toID(c.ability) === toID(ts.ability) && toID(c.nature) === toID(ts.nature) && JSON.stringify(c.evs) === JSON.stringify(ts.evs) && ts.moves.every((mv: string) => c.pool.map(toID).includes(toID(mv)))) ? k : -1).filter((k: number) => k >= 0);
