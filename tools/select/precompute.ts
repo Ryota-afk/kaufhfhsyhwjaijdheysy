@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 
 import { availableParallelism } from 'node:os';
 import { partyKey as keyOf, plainSet } from '../../src/select/key.ts';
 import { Worker } from 'node:worker_threads';
-import { loadShowdown, FORMAT } from '../showdown/load.ts';
+import { loadShowdown, showdownCommit, FORMAT } from '../showdown/load.ts';
 import { emptyStats, nextWork, solveTable, allowedRows, SIZE, type TableStats } from '../../src/select/table.ts';
 
 const arg = (name: string, d: string) => { const i = process.argv.indexOf(`--${name}`); return i >= 0 ? process.argv[i + 1] : d; };
@@ -19,6 +19,12 @@ const AI = { iters: Number(arg('iters', '100')), n0: Number(arg('n0', '4')), lev
 // 保存先（確かめ用に別の場所へ書ける）
 const OUT = arg('out', 'data/precomputed');
 const deadline = Date.now() + MINUTES * 60 * 1000;
+// 表を作った Showdown の版。表に残す（2026-12-03 から。それより前の表にはない）
+const SHOWDOWN = showdownCommit();
+// 作り直す表の一覧（<保存先>/rebuild.json）。Showdown を上げて対戦の処理が変わった表を、新しい版で作り直す。
+// 一覧にある表は、今の版で作ったという印（showdown）がなければ、古い表を「<順位>.showdown-<古い版>.json」に写して残し、空から作り直す。
+// 写しはまとめ（finish.ts）とサイトには読まれない。古い表を直接動かさないのは、動いている裏の計算が古い表を書き戻しても、次の回で作り直せるようにするため
+const rebuild: { file: string; before: string; reason: string }[] = existsSync(`${OUT}/rebuild.json`) ? JSON.parse(readFileSync(`${OUT}/rebuild.json`, 'utf8')).tables : [];
 
 const PS = loadShowdown();
 const validator = PS.TeamValidator.get(FORMAT);
@@ -41,16 +47,24 @@ for (const team of teams) for (const party of parties) items.push({ party, team 
 const mine = items.filter((_, i) => i % SHARDS === SHARD);
 console.log(`対象：パーティ ${parties.length}、構築 ${teams.length}、この分担の仕事 ${mine.length}、手伝い ${THREADS}、${MINUTES}分で区切る`);
 
-interface Saved { party: string; partyKey: string; team: { rank: number; season: string; species: string[] }; ai: typeof AI; n: number[]; w: number[]; level: number; done: boolean; games: number; seconds: number; solution?: any; updatedAt: string }
+interface Saved { party: string; partyKey: string; showdown?: string; team: { rank: number; season: string; species: string[] }; ai: typeof AI; n: number[]; w: number[]; level: number; done: boolean; games: number; seconds: number; solution?: any; updatedAt: string }
 // パーティの中身（6匹の型）が同じかどうかの目印。名前や印を変えただけでは作り直さない
 const partyKey = (party: any) => keyOf(party.mons);
 // 表のファイル：M-7 は <順位>.json（最初に作った形のまま）、ほかのシーズンは m<番号>-<順位>.json。前のシーズンの表は残す
 const fileOf = (party: any, team: any) => `${OUT}/${party.id}/${team.season === 'M-7' ? '' : `${String(team.season).toLowerCase().replace('-', '')}-`}${team.rank}.json`;
 function load(party: any, team: any): Saved {
   const f = fileOf(party, team);
-  const fresh: Saved = { party: party.id, partyKey: partyKey(party), team: { rank: team.rank, season: team.season, species: team.mons.map((m: any) => m.species) }, ai: AI, ...emptyStats(), level: 0, done: false, games: 0, seconds: 0, updatedAt: '' };
+  const fresh: Saved = { party: party.id, partyKey: partyKey(party), showdown: SHOWDOWN, team: { rank: team.rank, season: team.season, species: team.mons.map((m: any) => m.species) }, ai: AI, ...emptyStats(), level: 0, done: false, games: 0, seconds: 0, updatedAt: '' };
   if (!existsSync(f)) return fresh;
   const s: Saved = JSON.parse(readFileSync(f, 'utf8'));
+  // Showdown を上げて作り直す表（rebuild.json）：古い表を写して残し、空から作る
+  const rb = rebuild.find(r => `${OUT}/${r.file}` === f);
+  if (rb && s.showdown !== SHOWDOWN) {
+    const old = f.replace(/\.json$/, `.showdown-${rb.before.slice(0, 7)}.json`);
+    if (!existsSync(old)) writeFileSync(old, readFileSync(f, 'utf8'));
+    console.log(`作り直し：${f}（${rb.reason}。古い表は ${old} に残した）`);
+    return fresh;
+  }
   // パーティを直した、または AI の設定を変えたときは作り直す
   if (s.partyKey !== partyKey(party) || s.ai?.iters !== AI.iters || s.ai?.n0 !== AI.n0) { console.log(`作り直し：${f}（パーティか AI の設定が変わった）`); return fresh; }
   // 段階だけが違う：前の試合はそのまま使い、今の段階で続きから足す
