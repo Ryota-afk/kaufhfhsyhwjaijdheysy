@@ -496,7 +496,13 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         if (stones.length === 1) this.revealItem(oppActiveIdx, stones[0].name);
         else if (stones.length > 1) { const ids = stones.map((it: any) => it.id); os.add({ label: `持ち物が ${stones.map((it: any) => it.name).join('・')} のどれか`, like: c => ids.includes(toID(c.item)) ? 1 : 0 }); }
       }
-      if (toID(ourMoveId ?? '') === 'knockoff' && t.after.oppActive === oppActiveIdx && t.after.oppHpPct < beforePct) this.knockedPending = oppActiveIdx;
+      // はたきおとす：当たって HP が減ったポケモンの持ち物はなくなる。相手が交代した・とんぼがえり等で先に入れ替わったターンは、入ってきたポケモンに当たる
+      // （前は、ターンの始めの場のポケモンだけを見ていて、とんぼがえりで出てきたポケモンの持ち物（とつげきチョッキ）がなくなったことを知らず、
+      // 変化技を出したので本当の型が消えた。2026-12-03、M-D の構築のプテラで見つけた）
+      if (toID(ourMoveId ?? '') === 'knockoff') {
+        const tgt = t.after.oppActive;
+        if (tgt === oppActiveIdx ? t.after.oppHpPct < beforePct : (t.opp.kind === 'switch' || t.first === 'them') && t.after.oppHpPct < this.opp[tgt].hpPct) this.knockedPending = tgt;
+      }
       const startPos: Position = { ...start, sides: [start.sides[0], this.oppSide(order, start, i => this.mapSet(i, i === oppActiveIdx ? oppMove : undefined))] };
       // メガシンカは技より先に起きるので、順番とダメージの手がかりはメガシンカした後の姿で計算する
       const clueStart: Position = JSON.parse(JSON.stringify(startPos));
@@ -864,10 +870,12 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         // 盤面の印は、再現に使った候補の持ち物（割れたふうせん等）のものなので使わない）
         const oppGone = !!itemGoneAtStart[oppActiveIdx];
         const oppHealBlocked = !!oppStartMon0.vol?.healblock || healBlockedNow(best.turnLog, 'p2a');
+        // このターンにメガシンカしたら、ターンの終わりはメガシンカ後の姿（タイプ・特性）で数える（すなあらし等。2026-12-03、M-8 のメガグソクムシャで見つけた）
+        const oppEndMon = oppMega ? { ...oppStartMon0, mega: true } : oppStartMon0;
         const oppResFor = (c: SetCand): Residual => {
-          const ab = oppStartMon0.mega ? (megaAbility(this.setup.oppSpecies[oppActiveIdx], c.item) || c.ability) : c.ability;
+          const ab = oppEndMon.mega ? (megaAbility(this.setup.oppSpecies[oppActiveIdx], c.item) || c.ability) : c.ability;
           const popped = balloonPopped(best.turnLog, 'p2a') && toID(c.item) === 'airballoon';
-          const r = residualOf({ ...oppStartMon0, set: { ...oppStartMon0.set, item: toID(c.item), ability: toID(c.ability) } }, popped ? '' : c.item, ab, oppGone || itemTakenByMove(best.turnLog, 'p2a'), t.after.oppStatus, this.opp[oppActiveIdx].status ? oppStartMon0.status : '', oppStartMon0.statusTime, start.field, residualHappened, roostedNow(best.turnLog, 'p2a')) ??
+          const r = residualOf({ ...oppEndMon, set: { ...oppStartMon0.set, item: toID(c.item), ability: toID(c.ability) } }, popped ? '' : c.item, ab, oppGone || itemTakenByMove(best.turnLog, 'p2a'), t.after.oppStatus, this.opp[oppActiveIdx].status ? oppStartMon0.status : '', oppStartMon0.statusTime, start.field, residualHappened, roostedNow(best.turnLog, 'p2a')) ??
             { end: residualHappened };
           // 回復できなくなる状態（サイコノイズ等）のときは、たべのこし・オボンのみ・グラスフィールドで回復しない
           return oppHealBlocked ? { ...r, sitrus: false, leftovers: false, grassy: false } : r;
@@ -925,7 +933,8 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         // メガシンカしたターンも、天気・フィールドが変わらず、相手の技より前に能力ランクが変わっていなければ使う（姿は手がかりの盤面に入れてある）
         const megaOkUs = (!oppMega && !ourMega) || (!fieldMoved(start, pos) && !fieldStarted(best.turnLog) && !boostBefore(best.turnLog, 'p2a'));
         // ターンの終わりのこちらの HP の増減（すなあらし・グラスフィールド・たべのこし・オボンのみ・どく・やけど）は計算に入れる（2026-12-02）
-        const ourRes0 = residualOf(us0, us0.heldItem ?? us0.set.item, abilityNow(us0), !!us0.itemGone || itemTakenByMove(best.turnLog, 'p1a') || balloonPopped(best.turnLog, 'p1a'), t.after.ourStatus, us0.status, us0.statusTime, start.field, residualHappened, roostedNow(best.turnLog, 'p1a'));
+        const usEnd = ourMega ? { ...us0, mega: true } : us0;
+        const ourRes0 = residualOf(usEnd, us0.heldItem ?? us0.set.item, abilityNow(usEnd), !!us0.itemGone || itemTakenByMove(best.turnLog, 'p1a') || balloonPopped(best.turnLog, 'p1a'), t.after.ourStatus, us0.status, us0.statusTime, start.field, residualHappened, roostedNow(best.turnLog, 'p1a'));
         const ourRes = ourRes0 && (us0.vol?.healblock || healBlockedNow(best.turnLog, 'p1a')) ? { ...ourRes0, sitrus: false, leftovers: false, grassy: false } : ourRes0;
         const quietUs = megaOkUs && !!ourRes && (!hpStatus(us0.status) || hpStatus(t.after.ourStatus)) &&
           !us0.vol?.leechseed && !us0.vol?.substitute && !(HP_ITEMS.includes(ourItem) && !['leftovers', 'sitrusberry'].includes(ourItem) && !(ourItem === 'lifeorb' && t.first === 'them')) &&
