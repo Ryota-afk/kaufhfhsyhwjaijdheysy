@@ -672,9 +672,14 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       // 見えた値で上書き
       const pos = best.pos;
       const us = pos.sides[0];
+      // 入力の場のポケモンが再現と違う（再現では倒れなかったので死に出しがなかった等）：出てきたポケモンのもうどくの数えは0
+      // （Showdown の tox の onSwitchIn。前は控えにいたときの数えが残った。2026-12-03 M-D 種14で見つかった）
+      const ourCameIn = us.active !== t.after.ourActive;
       us.active = t.after.ourActive;
       if (t.after.ourHps) t.after.ourHps.forEach((hp, k) => { us.mons[k].hp = hp; if (hp <= 0) us.mons[k].status = ''; });
       const ua = us.mons[us.active]; ua.hp = t.after.ourHp; ua.status = t.after.ourStatus;
+      // 前のポケモンが倒れて出てきた（ターンの終わりの後）なら0、ターンの途中で出てきた（交代・とんぼがえり等）ならターンの終わりで1
+      if (ourCameIn && us.mons[us.active]?.status === 'tox') us.mons[us.active].statusTime = (t.after.ourHps?.[start.sides[0].active] ?? us.mons[start.sides[0].active]?.hp) <= 0 ? 0 : 1;
       // こちらが技を出したのに、選んだ作り直しでは出ていない（合う作り直しがなかった等）ときは、その技の PP を入力どおりに減らす
       // （相手がプレッシャーなら2。前は減らなかったので、PP 切れの技を選べると思っていた）
       // 入力では動けなかったのに、選んだ作り直しでは技を出していた（合う作り直しがなかった等）：PP と最後に出した技をターンの始めに戻す
@@ -741,7 +746,9 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         // メガシンカした後の特性（メガドラミドロのさいせいりょく等）で見る
         if (pct > 0) { const ms = this.mapSet(i); const pm = pos.sides[1].mons[order.indexOf(i)]; if (toID(abilityNow(pm ?? { set: ms, hp: 1, status: '' })) === 'regenerator') { const mx = maxhpOf(ms); pct = shownPercent(Math.min(mx, hpOfPct(pct, mx) + Math.floor(mx / 3)), mx); } }
         this.opp[i].seen = true; this.opp[i].hpPct = pct; this.opp[i].fainted = pct <= 0; const k = order.indexOf(i); if (k >= 0) { const m = pos.sides[1].mons[k]; m.hp = pct <= 0 ? 0 : hpOfPct(pct, maxhpOf(m.set)); if (pct <= 0) m.status = ''; } }
+      const oppCameIn = pos.sides[1].active !== Math.max(0, order.indexOf(t.after.oppActive));
       pos.sides[1].active = Math.max(0, order.indexOf(t.after.oppActive));
+      if (oppCameIn && pos.sides[1].mons[pos.sides[1].active]?.status === 'tox') pos.sides[1].mons[pos.sides[1].active].statusTime = this.opp[oppActiveIdx].fainted ? 0 : 1;
       pos.sides[1].mons[pos.sides[1].active].status = t.after.oppStatus;
       // 見えた持ち物が、入力に合う再現でなくなった（ふうせんが割れた等）なら、なくなったことにする。
       // 再現の型の持ち物が見えた持ち物と同じときだけ（違う持ち物の型での再現は、持ち物の結果を使えない）
@@ -1125,7 +1132,10 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         let total = 5;
         if (setter === 'us') { const k = this.setup.ours.findIndex(o => dex.species.get(o.species).baseSpecies === dex.species.get(who![2]).baseSpecies); const m = pos.sides[0].mons[k]; if (m && !m.itemGone && toID(m.heldItem ?? m.set.item) === ext) total = 8; }
         else if (typeof setter === 'number') { const m = pos.sides[1].mons[order.indexOf(setter)]; if (m && !m.itemGone && toID(m.heldItem ?? m.set.item) === ext) total = 8; }
-        this.fieldInfo[kind] = { id: w, setter, used: Math.max(0, total - (turns ?? total)) };
+        // 起こしたときに、起こした相手の持ち物がなくなっていたのが見えていた（はたきおとす等）なら、長さの手がかりにしない
+        // （持ち物なしで起こしたので5ターンで終わるのは当たり前。2026-12-03 M-D 種14で見つかった）
+        const noItem = typeof setter === 'number' && (this.itemGone[setter] || !!pos.sides[1].mons[order.indexOf(setter)]?.itemGone);
+        this.fieldInfo[kind] = { id: w, setter, used: Math.max(0, total - (turns ?? total)), ...(noItem ? { unsure: true } : {}) };
         return;
       }
       if (info && residual) info.used++;
@@ -1347,6 +1357,9 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         const p = run.toPosition();
         if (r.ourTo !== undefined) p.sides[0].active = r.ourTo;
         if (r.oppTo !== undefined) p.sides[1].active = order.indexOf(r.oppTo);
+        // 出てきたポケモンのもうどくの数えは0（Showdown の tox の onSwitchIn）。再現で交代できなかった（再現では倒れていなかった等）ときも合わせる
+        // （前は控えにいたときの数えが残り、ターンの終わりのダメージを多く数えた。2026-12-03 M-D 種14で見つかった）
+        for (const [si, to] of [[0, r.ourTo], [1, r.oppTo]] as const) if (to !== undefined) { const m = p.sides[si].mons[p.sides[si].active]; if (m?.status === 'tox') m.statusTime = 0; }
         const om = p.sides[1].mons[p.sides[1].active];
         const pred = { ourHps: p.sides[0].mons.map(m => m.hp), oppHpPct: shownPercent(om.hp, maxhpOf(om.set)) };
         if (dryRun) return pred;
