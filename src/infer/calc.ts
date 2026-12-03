@@ -151,7 +151,7 @@ export function makeCalc(PS: any, FORMAT: string) {
   const attackStat = (mv: any): string | null => ODD_STAT_MOVES.has(mv.id) ? null : mv.category === 'Physical' ? 'atk' : mv.category === 'Special' ? 'spa' : null;
   const defenseStat = (mv: any): string | null => ODD_STAT_MOVES.has(mv.id) ? null : ['psyshock', 'psystrike', 'secretsword'].includes(mv.id) || mv.category === 'Physical' ? 'def' : mv.category === 'Special' ? 'spd' : null;
   const HP_SENSITIVE_AB = new Set(['blaze', 'torrent', 'overgrow', 'swarm', 'defeatist']);
-  const HP_POWER_MOVES = new Set(['eruption', 'waterspout', 'flail', 'reversal', 'hardpress']);
+  const HP_POWER_MOVES = new Set(['eruption', 'waterspout', 'dragonenergy', 'flail', 'reversal', 'hardpress']);
   function clueOrder(pos: Position, ourSide: 0 | 1, species: string, ourMove: string, oppMove: string, oppFirst: boolean): Clue {
     const cache = new Map<string, number>();
     return {

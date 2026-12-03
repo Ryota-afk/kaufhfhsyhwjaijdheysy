@@ -423,7 +423,10 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       const itemFrozen = this.itemChanged[oppActiveIdx] || swapNow;
       // 入れ替えが起きた相手：相手が交代していれば交代先（交代は技より先）。前はターンの始めの場のポケモンにしていて、
       // 交代先がトリックで受け取った持ち物を、交代先の元の持ち物として扱っていた
-      const swapTarget = t.opp.kind === 'switch' ? t.opp.to : oppActiveIdx;
+      // 相手が先にとんぼがえり・ボルトチェンジ等で入れ替わったターンの、こちらのトリック等は、出てきたポケモンに当たる
+      // （前はターンの始めの場のポケモンにしていて、受け取った持ち物をそのポケモンの持ち物にしていた。2026-12-03、M-D の構築のウォッシュロトム→ファイアローで見つけた）
+      const pivotedFirst = !!oppMove && !SWAP.includes(toID(oppMove)) && t.first === 'them' && !!dex.moves.get(oppMove).selfSwitch && t.after.oppActive !== oppActiveIdx;
+      const swapTarget = t.opp.kind === 'switch' ? t.opp.to : pivotedFirst && SWAP.includes(toID(ourMoveId ?? '')) ? t.after.oppActive : oppActiveIdx;
       // このターンに使い切った・投げた持ち物は、ターンの終わりになくなる。このターンの作り直しと手がかりは持っている状態で計算するので、
       // 記録の最後に反映する（前はすぐに反映して、くろいてっきゅうの素早さやきあいのタスキを計算に入れていなかった）
       const goneAtEnd: number[] = [];
@@ -841,7 +844,7 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       // ただし、こちらの HP で強さが変わるもの（もうか等の特性・ふんか等の技・ピンチで働くきのみ）があれば使わない（相手の技でこちらの HP が減った後に打つため。2026-12-02）
       const us0q = start.sides[0].mons[start.sides[0].active];
       const ourHpDependent = ['blaze', 'torrent', 'overgrow', 'swarm', 'defeatist'].includes(toID(abilityNow(us0q))) ||
-        (t.ours.kind === 'move' && ['eruption', 'waterspout', 'flail', 'reversal', 'hardpress'].includes(toID(this.ourMoveName(startPos, t.ours.slot)))) ||
+        (t.ours.kind === 'move' && ['eruption', 'waterspout', 'dragonenergy', 'flail', 'reversal', 'hardpress'].includes(toID(this.ourMoveName(startPos, t.ours.slot)))) ||
         (!us0q.itemGone && ['liechiberry', 'ganlonberry', 'salacberry', 'petayaberry', 'apicotberry', 'starfberry', 'micleberry', 'custapberry', 'lansatberry'].includes(toID(us0q.heldItem ?? us0q.set.item)));
       // 相手の技の当たり外れは、再現と入力が合っているときだけ（再現で外れて、本当は当たっていると、間の能力ランクの変化等が見えない。2026-12-02）
       const oppHitAgrees = t.opp.kind === 'move' && (dex.moves.get(t.opp.move).category === 'Status' || (t.oppMissed ? !moveDamaged(best.turnLog, 'p2a', dex.moves.get(t.opp.move).name) : moveDamaged(best.turnLog, 'p2a', dex.moves.get(t.opp.move).name)));
@@ -1388,8 +1391,12 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         if (sw && pos.sides[0].active === sw.ourActive && pos.sides[0].mons[sw.ourActive]?.hp > 0 && toID(v.ourItem) && toID(v.ourItem) !== sw.before && !sw.wasChanged) this.revealItem(sw.target, v.ourItem);
         this.pendingSwap = null;
         const m = pos.sides[0].mons[pos.sides[0].active];
+        const hadItem = !m.itemGone && !!toID(m.heldItem ?? m.set.item);
         delete m.heldItem; delete m.itemGone;
         if (!v.ourItem) m.itemGone = true; else if (toID(v.ourItem) !== toID(m.set.item)) m.heldItem = toID(v.ourItem);
+        // かるわざ：持ち物がなくなったのを「今の状態」で入れた（再現では残っていた）ときも、素早さ2倍の状態にする
+        // （Showdown の unburden は持ち物を使った・取られたときに付き、場から下がるまで残る。2026-12-03 M-D 種7で見つかった）
+        if (hadItem && !v.ourItem && toID(m.vol?.ability ?? m.set.ability) === 'unburden' && !m.vol?.unburden) m.vol = { ...(m.vol ?? {}), unburden: true };
       }
       if (v.vol) v.vol.forEach((x, si) => {
         const sd = pos.sides[si]; const m = sd.mons[sd.active]; const vol: any = { ...(m.vol ?? {}) };
