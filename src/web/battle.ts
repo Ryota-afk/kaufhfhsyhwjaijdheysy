@@ -984,7 +984,7 @@ async function runSearch(t0 = performance.now()) {
     const prepMs = performance.now() - t0;
     // 再現が長すぎて残りがないときも、手を出すために最低1秒は探索する
     if (gen !== searchGen) return;
-    const r = await pool.run(positions as Position[], Math.max(1000, budget - prepMs - 300), { c: searchSettings.c, depth: searchSettings.depth, boost: searchSettings.boost });
+    const r = await pool.run(positions as Position[], Math.max(1000, budget - prepMs - 300), { c: searchSettings.c, depth: searchSettings.depth, boost: searchSettings.boost, mode: searchSettings.mode, eps: searchSettings.eps });
     if (gen !== searchGen) return;
     result = { ...r, prepMs, totalMs: performance.now() - t0, budget };
     // 画面に出したおすすめを対戦記録に残す（2026-12-02 利用者の依頼。後で「サイトは何をすすめたか」を確かめるため）

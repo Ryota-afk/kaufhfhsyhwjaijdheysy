@@ -2,6 +2,7 @@
 // 仮の盤面を settings.dets 個作って、1手ごとに iters 回だけ探索して手を選ぶ（サイトの対戦中の判断と同じ流れ）。
 // 倒れた後の交代先は、Showdown の盤面の並びの若い番号（両者同じ）。
 import { search } from '../search/mcts.ts';
+import { searchRollout, COST, COST_PER_ITER } from '../search/rollout.ts';
 import { sideTurnInput, revealFoe, shownFoe, foeBeforeOf, illusionTurn, type SideView } from './viewer.ts';
 import { remapIllusion } from '../battle/illusion.ts';
 import type { SearchSettings } from './decide.ts';
@@ -50,7 +51,11 @@ export function playDuel(env: DuelEnv, d: DuelSpec): DuelResult {
       const dets: Position[] = ans[s].determinizations(d.settings[s].dets, rand);
       // 記録係の盤面は「こちらが p1」。p2 の側でも、そのまま p1 として探索する
       const roots = dets.map((p, k) => new FastRunner(p, (d.seed + k * 7919) >>> 0).battle);
-      const r = search(roots, clone, { timeMs: 1e9, maxIters: d.iters, c: d.settings[s].c, depth: d.settings[s].depth, boost: d.settings[s].boost, rand });
+      const ss = d.settings[s];
+      // 最後まで読む探索は、今の探索の iters 回と同じ時間になる計算量で区切る（盤面作りの分を引く）
+      const r = ss.mode === 'rollout'
+        ? searchRollout(roots, clone, { timeMs: 1e9, maxCost: Math.max(COST_PER_ITER * 10, d.iters * COST_PER_ITER - roots.length * COST.root), c: ss.c, eps: ss.eps, rand })
+        : search(roots, clone, { timeMs: 1e9, maxIters: d.iters, c: ss.c, depth: ss.depth, boost: ss.boost, rand });
       // 回数の多い順に見て、本当に選べる手のうち最初のもの（記録係が追っていない状態、例：アンコール・かなしばりで選べない手がある）
       const same = (x: any, y: any) => x.kind === y.kind && (x.kind === 'switch' ? x.to === y.to : x.slot === y.slot && !!x.mega === !!y.mega);
       const ranked = [...r.ours].filter(x => x.n > 0).sort((x, y) => y.n - x.n);

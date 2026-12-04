@@ -4,7 +4,8 @@
 // 誤差は「試合を別々と見た標準誤差」と「組ごとの平均から出した標準誤差」の大きいほうを使う（控えめに見る）。
 
 // boost：盤面の評価で、場のポケモンの能力ランク（こうげき・とくこう・すばやさ）1段階の重み。なければ 0.03（最初の値）
-export interface SearchSettings { c: number; depth: number; dets: number; boost?: number }
+// mode：'rollout' は最後まで読む探索（src/search/rollout.ts）。そのとき dets は探索1回ごとに使い回す仮の盤面の数、eps は最後まで打つ間の無作為の割合、depth は使わない
+export interface SearchSettings { c: number; depth: number; dets: number; boost?: number; mode?: 'rollout'; eps?: number }
 export const DEFAULT_SETTINGS: SearchSettings = { c: 0.7, depth: 4, dets: 8 };
 
 export const RULE = { minGames: 2000, minRate: 0.52 };
