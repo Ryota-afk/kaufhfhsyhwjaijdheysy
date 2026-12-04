@@ -85,7 +85,7 @@ const waitResult = async () => {
   return Date.now() - t0;
 };
 let ms = await waitResult();
-results.push({ turn: 0, ms, ops: 0, top: await page.$$eval('#result tr td strong', (xs: any[]) => xs.map(x => x.textContent)) });
+results.push({ turn: 0, ms, ops: 0, top: await page.$$eval('#result .rec .mv', (xs: any[]) => xs.map(x => x.textContent)) });
 
 for (let t = 0; t < TURNS && !b.ended; t++) {
   // 本当の対戦を1ターン進める（両者ランダム）
@@ -173,7 +173,7 @@ for (let t = 0; t < TURNS && !b.ended; t++) {
   }
   const trueHps = ourIdx.map(i => b.sides[0].pokemon.find((p: any) => p.baseSpecies.baseSpecies === dex.species.get(party[i].species).baseSpecies).hp);
   if (JSON.stringify(recHps) !== JSON.stringify(trueHps)) { hpMismatch++; console.log(`ターン${t + 1}：記録した HP ${JSON.stringify(recHps)} ／ 本当 ${JSON.stringify(trueHps)}`); }
-  results.push({ turn: t + 1, ms: ms2, ops: turnOps + 1, fixes, predMs, top: await page.$$eval('#result tr td strong', (xs: any[]) => xs.map(x => x.textContent)), time: (await page.textContent('#r-time'))?.split('。')[0] });
+  results.push({ turn: t + 1, ms: ms2, ops: turnOps + 1, fixes, predMs, top: await page.$$eval('#result .rec .mv', (xs: any[]) => xs.map(x => x.textContent)), time: (await page.textContent('#r-time'))?.split('。')[0] });
   // 画面に出したおすすめが、対戦記録（このブラウザの今の対戦）に残っているか
   const rec = await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('champions.currentBattle')!); return (d.recs ?? []).find((x: any) => x.step === d.turns.length) ?? null; });
   if (!rec) recMissing++;

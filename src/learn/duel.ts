@@ -1,7 +1,9 @@
 // AIどうしの1試合（設定の比べ用）。両者とも、自分の画面に見えることだけを記録係に入れて相手の型を推定し、
 // 仮の盤面を settings.dets 個作って、1手ごとに iters 回だけ探索して手を選ぶ（サイトの対戦中の判断と同じ流れ）。
 // 倒れた後の交代先は、Showdown の盤面の並びの若い番号（両者同じ）。
-import { search } from '../search/mcts.ts';
+import { search, equilibriumStats } from '../search/mcts.ts';
+import { solveMatrix } from '../select/solve.ts';
+import { searchRollout, COST, COST_PER_ITER } from '../search/rollout.ts';
 import { sideTurnInput, revealFoe, shownFoe, foeBeforeOf, illusionTurn, type SideView } from './viewer.ts';
 import { remapIllusion } from '../battle/illusion.ts';
 import type { SearchSettings } from './decide.ts';
@@ -15,8 +17,10 @@ export interface DuelSpec {
   settings: [SearchSettings, SearchSettings];
   iters: number;
   seed: number;
+  recordEst?: boolean;               // 手ごとに、選んだ手の勝率（読み合いの値）を残す（表示の勝率の補正用。tools/learn/calib-run.ts）
 }
-export interface DuelResult { winner: 0 | 1 | null; turns: number; errors: string[]; ms: number }
+export interface EstRecord { s: number; t: number; wr: number; eq: number | null; req: string; legal: number }
+export interface DuelResult { winner: 0 | 1 | null; turns: number; errors: string[]; ms: number; est?: EstRecord[] }
 
 const toID = (s: string) => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const setOf = (m: any) => ({ species: m.species, item: toID(m.item), ability: toID(m.ability), nature: m.nature, evs: m.evs, moves: m.moves.map(toID) });
@@ -31,6 +35,7 @@ export function playDuel(env: DuelEnv, d: DuelSpec): DuelResult {
   const truth = new Runner(pos, d.seed, true);
   const b = truth.battle;
   const errors: string[] = [];
+  const est: EstRecord[] = []; let curTurn = 0;
   const views: SideView[] = [0, 1].map(s => ({ side: s as 0 | 1, mySets: sets[s], foeSpecies: d.teams[1 - s].mons.map((m: any) => dex.species.get(m.species).name), foeIdx: d.idx[1 - s] }));
   const setups = [0, 1].map(s => ({ ours: sets[s], ourLead: 0, oppSpecies: views[s].foeSpecies, ourTeamJa: d.teams[s].mons.map((m: any) => m.jp) }));
   const ans = setups.map(su => new Analyzer(su));
@@ -50,11 +55,21 @@ export function playDuel(env: DuelEnv, d: DuelSpec): DuelResult {
       const dets: Position[] = ans[s].determinizations(d.settings[s].dets, rand);
       // 記録係の盤面は「こちらが p1」。p2 の側でも、そのまま p1 として探索する
       const roots = dets.map((p, k) => new FastRunner(p, (d.seed + k * 7919) >>> 0).battle);
-      const r = search(roots, clone, { timeMs: 1e9, maxIters: d.iters, c: d.settings[s].c, depth: d.settings[s].depth, boost: d.settings[s].boost, rand });
+      const ss = d.settings[s];
+      // 最後まで読む探索は、今の探索の iters 回と同じ時間になる計算量で区切る（盤面作りの分を引く）
+      const r = ss.mode === 'rollout'
+        ? searchRollout(roots, clone, { timeMs: 1e9, maxCost: Math.max(COST_PER_ITER * 10, d.iters * COST_PER_ITER - roots.length * COST.root), c: ss.c, eps: ss.eps, rand })
+        : search(roots, clone, { timeMs: 1e9, maxIters: d.iters, c: ss.c, depth: ss.depth, boost: ss.boost, rand });
       // 回数の多い順に見て、本当に選べる手のうち最初のもの（記録係が追っていない状態、例：アンコール・かなしばりで選べない手がある）
       const same = (x: any, y: any) => x.kind === y.kind && (x.kind === 'switch' ? x.to === y.to : x.slot === y.slot && !!x.mega === !!y.mega);
       const ranked = [...r.ours].filter(x => x.n > 0).sort((x, y) => y.n - x.n);
       if (!ranked.length) throw new Error('探索が手を返さなかった');
+      if (d.recordEst) {
+        // サイトに出す勝率と同じ「読み合いの値」（src/search/coordinator.ts）。解けなければ null
+        let eq: number | null = null;
+        try { const e = equilibriumStats(r.ours, r.theirs, r.joint, solveMatrix).find(x => x.choice === ranked[0].choice); if (e && e.n > 0) eq = e.w / e.n; } catch { /* null のまま */ }
+        est.push({ s, t: curTurn, wr: ranked[0].w / ranked[0].n, eq, req: b.sides[s].requestState ?? '', legal: legal.length });
+      }
       for (const [k, x] of ranked.entries()) {
         const want = ans[s].describe(x.choice);
         const hit = legal.find(y => same(y, want));
@@ -71,6 +86,7 @@ export function playDuel(env: DuelEnv, d: DuelSpec): DuelResult {
 
   let turns = 0;
   for (let t = 0; t < 60 && !b.ended; t++) {
+    curTurn = t;
     const foeBefore = [b.sides[1].active[0], b.sides[0].active[0]];
     const befores = [foeBeforeOf(b, 0), foeBeforeOf(b, 1)];
     const from = b.log.length, turnBefore = b.turn;
@@ -105,5 +121,5 @@ export function playDuel(env: DuelEnv, d: DuelSpec): DuelResult {
     }
   }
   const winner = !b.ended || !b.winner ? null : b.winner === b.sides[0].name ? 0 : 1;
-  return { winner, turns, errors, ms: Date.now() - t0 };
+  return { winner, turns, errors, ms: Date.now() - t0, ...(d.recordEst ? { est } : {}) };
 }
