@@ -1,0 +1,134 @@
+{
+ "id": "p202612040410175419",
+ "name": "M-Dお試しパ",
+ "updatedAt": "2026-12-04T04:40:32.433Z",
+ "precompute": true,
+ "mons": [
+  {
+   "species": "Greninja",
+   "item": "Focus Sash",
+   "ability": "Protean",
+   "nature": "Timid",
+   "evs": {
+    "hp": 2,
+    "atk": 0,
+    "def": 0,
+    "spa": 32,
+    "spd": 0,
+    "spe": 32
+   },
+   "moves": [
+    "Sludge Wave",
+    "Ice Beam",
+    "Dark Pulse",
+    "Water Shuriken"
+   ],
+   "gender": "M"
+  },
+  {
+   "species": "Gholdengo",
+   "item": "Choice Specs",
+   "ability": "Good as Gold",
+   "nature": "Timid",
+   "evs": {
+    "hp": 1,
+    "atk": 0,
+    "def": 1,
+    "spa": 32,
+    "spd": 0,
+    "spe": 32
+   },
+   "moves": [
+    "Make It Rain",
+    "Shadow Ball",
+    "Thunderbolt",
+    "Trick"
+   ],
+   "gender": ""
+  },
+  {
+   "species": "Dragonite",
+   "item": "Choice Band",
+   "ability": "Multiscale",
+   "nature": "Adamant",
+   "evs": {
+    "hp": 2,
+    "atk": 32,
+    "def": 0,
+    "spa": 0,
+    "spd": 0,
+    "spe": 32
+   },
+   "moves": [
+    "Extreme Speed",
+    "Earthquake",
+    "Thunder Punch",
+    "Outrage"
+   ],
+   "gender": "M"
+  },
+  {
+   "species": "Floette-Eternal",
+   "item": "Floettite",
+   "ability": "Flower Veil",
+   "nature": "Timid",
+   "evs": {
+    "hp": 18,
+    "atk": 0,
+    "def": 15,
+    "spa": 1,
+    "spd": 0,
+    "spe": 32
+   },
+   "moves": [
+    "Moonblast",
+    "Synthesis",
+    "Calm Mind",
+    "Substitute"
+   ],
+   "gender": "F"
+  },
+  {
+   "species": "Archaludon",
+   "item": "Assault Vest",
+   "ability": "Stamina",
+   "nature": "Modest",
+   "evs": {
+    "hp": 32,
+    "atk": 0,
+    "def": 0,
+    "spa": 22,
+    "spd": 11,
+    "spe": 1
+   },
+   "moves": [
+    "Draco Meteor",
+    "Flash Cannon",
+    "Thunderbolt",
+    "Aura Sphere"
+   ],
+   "gender": "M"
+  },
+  {
+   "species": "Baxcalibur",
+   "item": "Baxcalibrite",
+   "ability": "Thermal Exchange",
+   "nature": "Adamant",
+   "evs": {
+    "hp": 32,
+    "atk": 32,
+    "def": 0,
+    "spa": 0,
+    "spd": 0,
+    "spe": 2
+   },
+   "moves": [
+    "Glaive Rush",
+    "Ice Shard",
+    "Earthquake",
+    "Swords Dance"
+   ],
+   "gender": "M"
+  }
+ ]
+}
