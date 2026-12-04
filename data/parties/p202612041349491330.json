@@ -1,0 +1,134 @@
+{
+ "id": "p202612041349491330",
+ "name": "M-D 初期結論パ",
+ "updatedAt": "2026-12-04T13:58:52.530Z",
+ "precompute": true,
+ "mons": [
+  {
+   "species": "Golisopod",
+   "item": "Golisopite",
+   "ability": "Emergency Exit",
+   "nature": "Adamant",
+   "evs": {
+    "hp": 31,
+    "atk": 32,
+    "def": 0,
+    "spa": 0,
+    "spd": 3,
+    "spe": 0
+   },
+   "moves": [
+    "First Impression",
+    "Leech Life",
+    "Iron Head",
+    "Aqua Jet"
+   ],
+   "gender": "M"
+  },
+  {
+   "species": "Latios",
+   "item": "Choice Specs",
+   "ability": "Levitate",
+   "nature": "Timid",
+   "evs": {
+    "hp": 0,
+    "atk": 0,
+    "def": 2,
+    "spa": 32,
+    "spd": 0,
+    "spe": 32
+   },
+   "moves": [
+    "Draco Meteor",
+    "Luster Purge",
+    "Ice Beam",
+    "Thunderbolt"
+   ],
+   "gender": "M"
+  },
+  {
+   "species": "Garchomp",
+   "item": "Garchompite Z",
+   "ability": "Rough Skin",
+   "nature": "Timid",
+   "evs": {
+    "hp": 0,
+    "atk": 0,
+    "def": 0,
+    "spa": 32,
+    "spd": 2,
+    "spe": 32
+   },
+   "moves": [
+    "Draco Meteor",
+    "Flamethrower",
+    "Earth Power",
+    "Stealth Rock"
+   ],
+   "gender": "F"
+  },
+  {
+   "species": "Primarina",
+   "item": "オボン",
+   "ability": "Torrent",
+   "nature": "Modest",
+   "evs": {
+    "hp": 32,
+    "atk": 0,
+    "def": 16,
+    "spa": 0,
+    "spd": 0,
+    "spe": 18
+   },
+   "moves": [
+    "Moonblast",
+    "Sparkling Aria",
+    "Flip Turn",
+    "Calm Mind"
+   ],
+   "gender": "M"
+  },
+  {
+   "species": "Baxcalibur",
+   "item": "Weakness Policy",
+   "ability": "Thermal Exchange",
+   "nature": "Adamant",
+   "evs": {
+    "hp": 32,
+    "atk": 32,
+    "def": 0,
+    "spa": 0,
+    "spd": 0,
+    "spe": 2
+   },
+   "moves": [
+    "Icicle Crash",
+    "Ice Shard",
+    "Glaive Rush",
+    "Earthquake"
+   ],
+   "gender": "M"
+  },
+  {
+   "species": "Heatran",
+   "item": "Air Balloon",
+   "ability": "Flash Fire",
+   "nature": "Modest",
+   "evs": {
+    "hp": 32,
+    "atk": 0,
+    "def": 0,
+    "spa": 32,
+    "spd": 0,
+    "spe": 2
+   },
+   "moves": [
+    "Flamethrower",
+    "Flash Cannon",
+    "Earth Power",
+    "Taunt"
+   ],
+   "gender": "M"
+  }
+ ]
+}
