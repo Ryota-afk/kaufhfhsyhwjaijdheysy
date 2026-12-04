@@ -11,11 +11,13 @@ export interface SearchOptions {
   rand?: () => number;
 }
 export interface ActionStat { choice: string; n: number; w: number }
-export interface SearchResult { iters: number; perRoot: number[]; ours: ActionStat[]; theirs: ActionStat[] }
+export interface JointStat { a0: string; a1: string; n: number; w: number }
+export interface SearchResult { iters: number; perRoot: number[]; ours: ActionStat[]; theirs: ActionStat[]; joint: JointStat[] }
 
 interface Stat { n: number; w: number }
 interface Node {
   n: number;
+  joint?: Map<string, Stat>;   // 根元だけ：両者の手の組ごとの統計（p1 から見た値）
   acts: [string[], string[]] | null;
   stats: [Map<string, Stat>, Map<string, Stat>];
   children: Map<string, Node>;
@@ -149,6 +151,7 @@ export function search(roots: any[], clone: (b: any) => any, opt: SearchOptions)
       if (!child) { child = newNode(); node.children.set(key, child); node = child; value = evaluate(b, boostW); break; }
       node = child;
     }
+    if (path.length) { const [rt, a0, a1] = path[0]; const k = a0 + '|' + a1; const m = rt.joint ?? (rt.joint = new Map()); const x = m.get(k) ?? { n: 0, w: 0 }; x.n++; x.w += value!; m.set(k, x); }
     for (const [nd, a0, a1] of path) {
       nd.n++;
       const s0 = nd.stats[0].get(a0) ?? { n: 0, w: 0 }; s0.n++; s0.w += value!; nd.stats[0].set(a0, s0);
@@ -162,7 +165,29 @@ export function search(roots: any[], clone: (b: any) => any, opt: SearchOptions)
     for (const t of trees) for (const [a, st] of t.stats[side]) { const x = m.get(a) ?? { n: 0, w: 0 }; x.n += st.n; x.w += side === 0 ? st.w : st.n - st.w; m.set(a, x); }
     return [...m.entries()].map(([choice, s]) => ({ choice, n: s.n, w: s.w })).sort((x, y) => y.n - x.n);
   };
-  return { iters, perRoot, ours: merge(0), theirs: merge(1) };
+  const jm = new Map<string, JointStat>();
+  for (const t of trees) for (const [k, st] of t.joint ?? []) { const [a0, a1] = k.split('|'); const x = jm.get(k) ?? { a0, a1, n: 0, w: 0 }; x.n += st.n; x.w += st.w; jm.set(k, x); }
+  return { iters, perRoot, ours: merge(0), theirs: merge(1), joint: [...jm.values()] };
+}
+
+/**
+ * 表示の勝率を「相手が読み合いで釣り合う選び方をしたときの勝率」にする。
+ * 探索の平均（st.w / st.n）は、相手が広げ方（UCB）で悪い手も試した分を含むので、こちらに甘くなる
+ * （2026-12-04 利用者の対戦で、おすすめを選ぶたびに勝率が下がった。相手のいちばん良い手は2割ほどしか試されていなかった）。
+ * 根元の「両者の手の組ごとの勝率」の表を作り、読み合いの解（src/select/solve.ts）の相手の確率で、こちらの手ごとの勝率を平均する。
+ * 試した回数が少ない組（minN 回未満）は、その行の試した組の平均で埋める。
+ */
+export function equilibriumStats(ours: ActionStat[], theirs: ActionStat[], joint: JointStat[], solve: (A: number[][]) => { col: number[] }, minN = 3): ActionStat[] {
+  const rows = ours.filter(s => s.n > 0).map(s => s.choice), cols = theirs.filter(s => s.n > 0).map(s => s.choice);
+  if (rows.length < 1 || cols.length < 2 || !joint.length) return ours;
+  const cell = new Map(joint.map(j => [j.a0 + '|' + j.a1, j]));
+  const A = rows.map(r => {
+    const vals = cols.map(c => { const j = cell.get(r + '|' + c); return j && j.n >= minN ? j.w / j.n : NaN; });
+    const seen = vals.filter(v => !Number.isNaN(v)); const avg = seen.length ? seen.reduce((a, b) => a + b, 0) / seen.length : 0.5;
+    return vals.map(v => Number.isNaN(v) ? avg : v);
+  });
+  const y = solve(A).col;
+  return ours.map(s => { const i = rows.indexOf(s.choice); if (i < 0) return s; const v = A[i].reduce((a, x, j) => a + x * y[j], 0); return { ...s, w: v * s.n }; });
 }
 
 /** 結果を上位3手と勝率・誤差にする。差が誤差（2つの標準誤差を合わせたものの2倍）より小さいときは close を立てる。 */
