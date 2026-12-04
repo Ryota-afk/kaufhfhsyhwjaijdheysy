@@ -381,6 +381,16 @@ function fieldText() {
 }
 function boostsText(b?: Record<string, number>) { return b ? Object.entries(b).filter(([, v]) => v).map(([k, v]) => `${BOOST_JA[k] ?? k}${v > 0 ? '+' : ''}${v}`).join(' ') : ''; }
 
+/** おすすめの欄の中身（計算中・上位3手・時間）。計算の始めと終わりには、この欄だけを書き換える */
+function resultHtml(): string {
+  const top = displayTop(result);
+  return `${searching ? '<p>計算中…</p>' : top.length ? `<table class="big-table"><tr><th></th><th>行動</th><th>勝率</th><th>誤差</th><th>試した回数</th></tr>${top.map((t: any, i: number) =>
+      `<tr><td>${i + 1}</td><td><strong>${esc(choiceLabel(t.choice))}</strong>${noEffect(t.choice) ? '<span class="warn">（効果なし）</span>' : ''}</td><td>${Math.round(t.winRate * 100)}%</td><td>±${Math.round(2 * t.se * 100)}</td><td>${t.n}</td></tr>`).join('')}</table>
+      <p class="muted">並びは、探索で試した回数の多い順です（良さそうな手ほど何度も試すので、回数の多い手の勝率ほど確か）。勝率が下の手より低く見えることがあります。</p>
+      ${top.some((t: any) => t.closeToNext) ? '<p class="warn">勝率の差が誤差より小さい手があります（どちらを選んでも大きくは変わらない見込み）。</p>' : ''}
+      <p class="muted" id="r-time">再現 ${(result.prepMs / 1000).toFixed(1)}秒＋探索 ${(result.ms / 1000).toFixed(1)}秒（${result.iters}回）＝合計 ${(result.totalMs / 1000).toFixed(1)}秒</p>
+      ${result.totalMs > result.budget + 50 ? `<p class="warn">合計が計算時間（${(result.budget / 1000).toFixed(0)}秒）を超えました。</p>` : ''}` : '<p class="muted">まだ計算していません。</p>'}`;
+}
 function renderBattle() {
   const us = ourSide(), them = oppSide();
   const ua = us.mons[us.active], oaIdx = oppActiveIdx(), oa = view.opp[oaIdx], oaMon = them.mons[them.active];
@@ -390,7 +400,6 @@ function renderBattle() {
   const oppSpId = toID(doc!.setup.oppSpecies[oaIdx]);
   const canMegaOpp = !them.megaUsed && !oaMon.mega && Object.values(dex.items).some((it: any) => it.megaStone && Object.keys(it.megaStone).some((k: string) => toID(k) === oppSpId || toID(k) === toID(dex.species[oppSpId]?.baseSpecies ?? '')));
   const oppAlive = view.opp.map((o: any, i: number) => ({ o, i })).filter((x: any) => !x.o.fainted);
-  const top = displayTop(result);
   const pend: number[] = view.pending ?? [];
   const ourAlive = us.mons.filter((m: any) => m.hp > 0).length, oppFaintedN = view.opp.filter((o: any) => o.fainted).length;
   const ended = ourAlive === 0 || oppFaintedN >= 3;
@@ -407,20 +416,14 @@ function renderBattle() {
     ${view.notes.length ? `<p class="warn">${view.notes.map(esc).join('<br>')}</p>` : ''}
   </section>
   <section class="box"><h2>おすすめ（上位3手）</h2>
-    <div id="result">${searching ? '<p>計算中…</p>' : top.length ? `<table class="big-table"><tr><th></th><th>行動</th><th>勝率</th><th>誤差</th><th>試した回数</th></tr>${top.map((t: any, i: number) =>
-      `<tr><td>${i + 1}</td><td><strong>${esc(choiceLabel(t.choice))}</strong>${noEffect(t.choice) ? '<span class="warn">（効果なし）</span>' : ''}</td><td>${Math.round(t.winRate * 100)}%</td><td>±${Math.round(2 * t.se * 100)}</td><td>${t.n}</td></tr>`).join('')}</table>
-      <p class="muted">並びは、探索で試した回数の多い順です（良さそうな手ほど何度も試すので、回数の多い手の勝率ほど確か）。勝率が下の手より低く見えることがあります。</p>
-      ${top.some((t: any) => t.closeToNext) ? '<p class="warn">勝率の差が誤差より小さい手があります（どちらを選んでも大きくは変わらない見込み）。</p>' : ''}
-      <p class="muted" id="r-time">再現 ${(result.prepMs / 1000).toFixed(1)}秒＋探索 ${(result.ms / 1000).toFixed(1)}秒（${result.iters}回）＝合計 ${(result.totalMs / 1000).toFixed(1)}秒</p>
-      ${result.totalMs > result.budget + 50 ? `<p class="warn">合計が計算時間（${(result.budget / 1000).toFixed(0)}秒）を超えました。</p>` : ''}` : '<p class="muted">まだ計算していません。</p>'}
-    </div>
+    <div id="result">${resultHtml()}    </div>
   </section>
   ${ended ? `<section class="box"><h2>対戦が終わりました（${ourAlive === 0 ? '負け' : '勝ち'}）</h2>
     <p>${ourAlive === 0 ? 'こちらの3匹がすべて倒れました。' : '相手の3匹がすべて倒れました。'}記録を保存するか、保存せずに終えてください。</p>
     <p><button id="b-end2" class="primary big">対戦を終える（記録を保存）</button> <button id="b-discard2" class="big">保存せずに終える</button></p></section>`
   : pend.length ? `<section class="box turn"><h2>死に出し（倒れたポケモンの交代先）</h2>
     <p class="muted">おすすめ（上）は、出すポケモンごとの勝率です。出したポケモンを押してください。</p>
-    ${pend.includes(0) ? `<h3>こちらが出すポケモン</h3>${faintRecLine()}<div class="choices">${us.mons.map((m: any, i: number) => m.hp > 0 ? `<label class="btn big"><input type="radio" name="r-our" value="${i}"> ${esc(jn('species', m.set.species))}${faintRecOf(i)}</label>` : '').join('')}</div>` : ''}
+    ${pend.includes(0) ? `<h3>こちらが出すポケモン</h3><div id="faint-line">${faintRecLine()}</div><div class="choices">${us.mons.map((m: any, i: number) => m.hp > 0 ? `<label class="btn big"><input type="radio" name="r-our" value="${i}"> ${esc(jn('species', m.set.species))}<span class="faint-rec" data-i="${i}">${faintRecOf(i)}</span></label>` : '').join('')}</div>` : ''}
     ${pend.includes(1) ? `<h3>相手が出したポケモン</h3><div class="choices">${view.opp.map((o: any, i: number) => !o.fainted && i !== oaIdx ? `<label class="btn big"><input type="radio" name="r-opp" value="${i}"> ${esc(jn('species', doc!.setup.oppSpecies[i]))}</label>` : '').join('')}</div>` : ''}
     <div id="r-result" hidden>
       <h3>出てきた後のHP <span class="muted" id="r-predmsg"></span></h3>
@@ -501,7 +504,7 @@ function renderBattle() {
     <p class="muted">${esc(doc!.partyName)}、${doc!.turns.length} ターン記録済み。</p>
     <p><button id="b-search">計算し直す</button> <label class="muted">計算時間 <input id="b-time" type="number" min="2" max="40" value="${Math.round(searchBudget() / 1000)}" style="width:4em">秒</label></p>
     ${illusionButtons()}
-    <p><button id="b-undo">1ターン取り消す</button> <button id="b-end">対戦を終える（記録を保存）</button> <button id="b-discard">保存せずに終える</button> <span>${esc(message)}</span></p>
+    <p><button id="b-undo">1ターン取り消す</button> <button id="b-end">対戦を終える（記録を保存）</button> <button id="b-discard">保存せずに終える</button> <span id="b-message">${esc(message)}</span></p>
   </section>`;
   bindBattle();
 }
@@ -954,15 +957,27 @@ async function recordTurn() {
 /** t0 から数えて、計算時間（既定25秒）の中に収める。探索の後のまとめと表示の分として、少し残して打ち切る。 */
 // おすすめの計算の番号。新しい計算を始めたら、前の計算の答えは表示しない（場のポケモンが変わった後に、前の盤面の答えを出さない）
 let searchGen = 0;
+/**
+ * 計算の始めと終わりに、おすすめの欄・死に出しのおすすめ・知らせだけを書き換える。
+ * 前は画面全体を作り直していたので、計算中に入れた①②③が消えた（2026-12-04 利用者の指摘）
+ */
+function updateResult() {
+  const box = document.getElementById('result');
+  if (!box) { renderBattle(); return; }
+  box.innerHTML = resultHtml();
+  const fl = document.getElementById('faint-line'); if (fl) fl.innerHTML = faintRecLine();
+  document.querySelectorAll<HTMLElement>('.faint-rec').forEach(el => { el.innerHTML = faintRecOf(Number(el.dataset.i)); });
+  const msg = document.getElementById('b-message'); if (msg) msg.textContent = message;
+}
 async function runSearch(t0 = performance.now()) {
   if (!view) return;
   const gen = ++searchGen;
   // 決着していれば探索しない
-  if (!view.pos.sides[0].mons.some((m: any) => m.hp > 0) || view.opp.filter((o: any) => o.fainted).length >= 3) { result = null; searching = false; renderBattle(); return; }
+  if (!view.pos.sides[0].mons.some((m: any) => m.hp > 0) || view.opp.filter((o: any) => o.fainted).length >= 3) { result = null; searching = false; updateResult(); return; }
   // 相手だけが死に出しの場面（相手が出したポケモンを入れるのを待つ）では、こちらの手はないので探索しない
   const pend: number[] = view.pending ?? [];
-  if (pend.length && !pend.includes(0)) { result = null; searching = false; renderBattle(); return; }
-  searching = true; renderBattle();
+  if (pend.length && !pend.includes(0)) { result = null; searching = false; updateResult(); return; }
+  searching = true; updateResult();
   try {
     const budget = searchBudget();
     const { positions } = await ask({ type: 'dets', k: searchSettings.dets, seed: Date.now() & 0xffffffff });
@@ -981,7 +996,7 @@ async function runSearch(t0 = performance.now()) {
       store(KEY_BATTLE, doc);
     }
   } catch (e: any) { if (gen !== searchGen) return; message = `計算のエラー：${e.message}`; }
-  searching = false; renderBattle();
+  searching = false; updateResult();
 }
 
 async function refresh() {
