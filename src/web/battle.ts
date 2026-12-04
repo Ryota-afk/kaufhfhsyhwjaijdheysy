@@ -72,6 +72,7 @@ const pool = new SearchPool(Math.max(2, navigator.hardwareConcurrency || 2), () 
 // ---- 準備の画面 ----
 function partyList(): any[] { return load<any[]>(KEY_PARTIES, []).filter(p => p.mons?.filter((m: any) => m.species).length === 6); }
 function renderSetup() {
+  document.body.classList.remove('battle-mode');
   const parties = partyList();
   app.innerHTML = `
   <section class="box"><h2>対戦の準備</h2>
@@ -381,15 +382,77 @@ function fieldText() {
 }
 function boostsText(b?: Record<string, number>) { return b ? Object.entries(b).filter(([, v]) => v).map(([k, v]) => `${BOOST_JA[k] ?? k}${v > 0 ? '+' : ''}${v}`).join(' ') : ''; }
 
-/** おすすめの欄の中身（計算中・上位3手・時間）。計算の始めと終わりには、この欄だけを書き換える */
+/** おすすめの欄の中身（計算中・上位3手・時間）。計算の始めと終わりには、この欄だけを書き換える。
+ * 3手は押せるカードにする。押すと、その手を「こちらの行動」（死に出しでは出したポケモン）として入れる（2026-12-04 利用者の承認） */
 function resultHtml(): string {
   const top = displayTop(result);
-  return `${searching ? '<p>計算中…</p>' : top.length ? `<table class="big-table"><tr><th></th><th>行動</th><th>勝率</th><th>誤差</th><th>試した回数</th></tr>${top.map((t: any, i: number) =>
-      `<tr><td>${i + 1}</td><td><strong>${esc(choiceLabel(t.choice))}</strong>${noEffect(t.choice) ? '<span class="warn">（効果なし）</span>' : ''}</td><td>${Math.round(t.winRate * 100)}%</td><td>±${Math.round(2 * t.se * 100)}</td><td>${t.n}</td></tr>`).join('')}</table>
-      <p class="muted">並びは、探索で試した回数の多い順です（良さそうな手ほど何度も試すので、回数の多い手の勝率ほど確か）。勝率が下の手より低く見えることがあります。</p>
-      ${top.some((t: any) => t.closeToNext) ? '<p class="warn">勝率の差が誤差より小さい手があります（どちらを選んでも大きくは変わらない見込み）。</p>' : ''}
-      <p class="muted" id="r-time">再現 ${(result.prepMs / 1000).toFixed(1)}秒＋探索 ${(result.ms / 1000).toFixed(1)}秒（${result.iters}回）＝合計 ${(result.totalMs / 1000).toFixed(1)}秒</p>
-      ${result.totalMs > result.budget + 50 ? `<p class="warn">合計が計算時間（${(result.budget / 1000).toFixed(0)}秒）を超えました。</p>` : ''}` : '<p class="muted">まだ計算していません。</p>'}`;
+  if (searching) return '<p>計算中…</p>';
+  if (!top.length) return '<p class="muted">まだ計算していません。</p>';
+  return `<div class="recs">${top.map((t: any, i: number) => {
+      const pct = Math.round(t.winRate * 100);
+      return `<button type="button" class="rec" data-choice="${esc(t.choice)}"><span class="no">${i + 1}</span><span class="mv">${esc(choiceLabel(t.choice))}${noEffect(t.choice) ? '<span class="warn">（効果なし）</span>' : ''}</span>
+        <span class="wr">${pct}%<small>±${Math.round(2 * t.se * 100)}　試した回数 ${t.n}</small></span><span class="bar"><i style="width:${pct}%"></i></span><span class="chk">✓ これを選んだ</span></button>`;
+    }).join('')}</div>
+    <p>${top.some((t: any) => t.closeToNext) ? '<span class="warn">勝率の差が誤差より小さい手があります（どちらを選んでも大きくは変わらない見込み）。</span>' : ''}
+    <span class="muted">並びは探索で試した回数の多い順（回数の多い手ほど勝率が確か）。<span id="r-time">再現 ${(result.prepMs / 1000).toFixed(1)}秒＋探索 ${(result.ms / 1000).toFixed(1)}秒（${result.iters}回）＝合計 ${(result.totalMs / 1000).toFixed(1)}秒</span></span></p>
+    ${result.totalMs > result.budget + 50 ? `<p class="warn">合計が計算時間（${(result.budget / 1000).toFixed(0)}秒）を超えました。</p>` : ''}`;
+}
+/** おすすめの手（探索の選び方の文字列）を、入力のボタン（ラジオ）の名前と値にする。 */
+function choiceToInput(choice: string): { name: string; value: string; mega?: boolean; pivot?: number } | null {
+  const us = ourSide(); const order = [us.active, ...[0, 1, 2].filter((x: number) => x !== us.active)];
+  const [main, after] = choice.split('>');
+  const [kind, num, mega] = main.split(' ');
+  if (document.querySelector('input[name="r-our"]')) return kind === 'switch' ? { name: 'r-our', value: String(order[Number(num) - 1]) } : null;
+  if (kind === 'switch') return { name: 't-our', value: `switch ${order[Number(num) - 1]}` };
+  if (kind === 'move') return { name: 't-our', value: `move ${Number(num) - 1}`, mega: mega === 'mega', ...(after ? { pivot: order[Number(after.split(' ')[1]) - 1] } : {}) };
+  return null;
+}
+/** おすすめのカードの「これを選んだ」の印を、今の入力（こちらの行動）にそろえる。 */
+function syncRecSel() {
+  document.querySelectorAll<HTMLElement>('#result .rec').forEach(card => {
+    const m = choiceToInput(card.dataset.choice ?? '');
+    const el = m ? document.querySelector<HTMLInputElement>(`input[name="${m.name}"][value="${m.value}"]`) : null;
+    let on = !!el?.checked;
+    if (on && m!.mega !== undefined) on = !!(document.getElementById('t-ourmega') as HTMLInputElement | null)?.checked === m!.mega;
+    if (on && m!.pivot !== undefined) on = !!document.querySelector<HTMLInputElement>(`input[name="t-pivot"][value="${m!.pivot}"]`)?.checked;
+    card.classList.toggle('sel', on);
+  });
+}
+/** おすすめのカードを押したとき：その手を入力に入れる（ボタンを押したのと同じ動き）。 */
+function pickRec(choice: string) {
+  const m = choiceToInput(choice);
+  if (!m) return;
+  const el = document.querySelector<HTMLInputElement>(`input[name="${m.name}"][value="${m.value}"]`);
+  if (!el) return;
+  const mg = document.getElementById('t-ourmega') as HTMLInputElement | null;
+  if (mg && m.mega !== undefined && mg.checked !== m.mega) { mg.checked = m.mega; mg.dispatchEvent(new Event('change', { bubbles: true })); }
+  el.checked = true; el.dispatchEvent(new Event('change', { bubbles: true }));
+  if (m.pivot !== undefined) { const pv = document.querySelector<HTMLInputElement>(`input[name="t-pivot"][value="${m.pivot}"]`); if (pv) { pv.checked = true; pv.dispatchEvent(new Event('change', { bubbles: true })); } }
+  syncRecSel();
+}
+/** よく見える相手の持ち物（推定に出ていなくても、④にいつもボタンを出す）。 */
+const COMMON_ITEMS = ['leftovers', 'lifeorb', 'rockyhelmet', 'focussash', 'airballoon', 'sitrusberry', 'choicescarf', 'choiceband', 'choicespecs'];
+/** これまでのターン（右の列）：入れた内容を短い文にする。新しいターンが上。 */
+function historyHtml(): string {
+  if (!doc || !doc.turns.length) return '<p class="muted">まだありません。</p>';
+  const ours = doc.setup.ours as MonSet[];
+  const oName = (i: number) => jn('species', doc!.setup.oppSpecies[i]);
+  const uName = (i: number) => jn('species', ours[i]?.species ?? '');
+  let turnNo = 0, cur = (doc.setup as any).ourLead ?? 0;
+  const rows = doc.turns.map((st: any) => {
+    if (st.replace) {
+      const r = st.replace as ReplaceInput;
+      if (r.ourTo !== undefined) cur = r.ourTo;
+      return `<div class="t"><b>交代</b>${r.ourTo !== undefined ? `こちら→${esc(uName(r.ourTo))}` : ''}${r.ourTo !== undefined && r.oppTo !== undefined ? '、' : ''}${r.oppTo !== undefined ? `相手→${esc(oName(r.oppTo))}${r.oppHpPct !== undefined ? ` ${r.oppHpPct}%` : ''}` : ''}</div>`;
+    }
+    turnNo++;
+    const t = st.input as TurnInput;
+    const ourAct = t.ours.kind === 'none' ? '動けなかった' : t.ours.kind === 'switch' ? `交代→${uName(t.ours.to)}` : jn('moves', ours[cur]?.moves?.[(t.ours as any).slot] ?? '');
+    cur = t.after.ourActive;
+    return `<div class="t"><b>${turnNo}</b>こちら ${esc(ourAct)} ／ 相手 ${esc(t.opp.kind === 'none' ? '動けなかった' : t.opp.kind === 'switch' ? `交代→${oName(t.opp.to)}` : jn('moves', t.opp.move))}${t.first ? `（先：${t.first === 'us' ? 'こちら' : '相手'}）` : ''}。
+      後：相手 ${esc(oName(t.after.oppActive))} ${t.after.oppHpPct}%、こちら ${esc(uName(t.after.ourActive))} ${t.after.ourHp}${t.oppItem ? `。持ち物 ${esc(jn('items', t.oppItem))}` : ''}${t.oppAbility ? `。特性 ${esc(jn('abilities', t.oppAbility))}` : ''}</div>`;
+  });
+  return `<div class="hist-list">${rows.reverse().join('')}</div>`;
 }
 function renderBattle() {
   const us = ourSide(), them = oppSide();
@@ -406,17 +469,47 @@ function renderBattle() {
   // 相手の技のボタン：見えた技を先に、続いて推定で多い技（合わせて最大6つ）
   const oppMoveBtns = [...new Set([...(sum?.revealed ?? []).map(toID), ...(sum?.moves ?? []).map((x: any) => toID(x.name))])].slice(0, 6);
   const revealedSet = new Set((sum?.revealed ?? []).map(toID));
+  // 3列の配置（2026-12-04 利用者の承認）：左＝盤面（相手が上、こちらが下）、中央＝おすすめと入力（演出の順）、右＝これまでのターン。1920×950 で1画面に収める
+  document.body.classList.add('battle-mode');
+  const hpCls = (r: number) => r > 0.5 ? '' : r > 0.2 ? ' y' : ' r';
+  const oppHpR = oa.hpPct / 100, ourHpR = ua.hp / maxhp(ua.set);
+  const oppTags = [statusText({ ...oaMon, status: oa.status }), boostsText(oaMon.boosts), volText(oaMon.vol)].filter(Boolean);
+  const ourTags = [statusText(ua), boostsText(ua.boosts), volText(ua.vol)].filter(Boolean);
+  // 持ち物のボタン：推定に出ている持ち物（2%以上）と、場に出ると見えることが多い持ち物（いつも出す）
+  const estItems = (sum?.items ?? []).filter((x: any) => x.name && x.p >= 0.02).slice(0, 6).map((x: any) => toID(x.name));
+  const itemChips = [...new Set([...estItems, ...COMMON_ITEMS])].map(id => `<button type="button" class="chip" data-fill="t-oppitem" data-v="${esc(jn('items', id))}">${esc(jn('items', id))}${estItems.includes(id) ? '<small>推定</small>' : ''}</button>`).join('');
+  const abChips = (sum?.abilities ?? []).filter((x: any) => x.name && x.p >= 0.02).slice(0, 4).map((x: any) => `<button type="button" class="chip" data-fill="t-oppab" data-v="${esc(jn('abilities', x.name))}">${esc(jn('abilities', x.name))}<small>推定</small></button>`).join('');
   app.innerHTML = `
-  <section class="box"><h2>ターン ${view.turn + 1}</h2>
-    <p><strong>こちら</strong>：${esc(jn('species', ua.set.species))} HP ${ua.hp}/${maxhp(ua.set)} ${esc(statusText(ua))} ${esc(boostsText(ua.boosts))} ${esc(volText(ua.vol))}
-      ／ 控え：${us.mons.map((m: MonSet & any, i: number) => i === us.active ? '' : `${esc(jn('species', m.set.species))} ${m.hp}/${maxhp(m.set)}`).filter(Boolean).join('、')}</p>
-    <p><strong>相手</strong>：${esc(jn('species', view.pos.sides[1].mons[them.active].set.species))} HP ${oa.hpPct}% ${esc(statusText({ ...oaMon, status: oa.status }))} ${esc(boostsText(oaMon.boosts))} ${esc(volText(oaMon.vol))}
-      ／ 見えたポケモン：${view.opp.map((o: any, i: number) => o.seen ? `${esc(jn('species', doc!.setup.oppSpecies[i]))}${o.fainted ? '（ひんし）' : ` ${o.hpPct}%`}` : '').filter(Boolean).join('、')}</p>
-    ${fieldText() ? `<p><strong>場</strong>：${esc(fieldText())}<span class="muted">（壁の残りは推定の持ち物（ひかりのねんど等）で決まる。違うときは「今の状態」で直す）</span></p>` : ''}
+  <div class="bt-head"><strong>ターン ${view.turn + 1}</strong><span>${esc(doc!.partyName)}</span><span class="muted">相手：${doc!.setup.oppSpecies.map((s: string) => esc(jn('species', s))).join('・')}</span><span class="grow"></span>
+    <button id="b-search">計算し直す</button><button id="b-undo">1ターン取り消す</button><button id="b-end">対戦を終える（記録を保存）</button><button id="b-discard">保存せずに終える</button><a href="./">トップ</a></div>
+  <div class="bt-grid">
+  <div class="bt-col">
+    <section class="box side"><h2>相手</h2>
+      <div class="mon-line"><span class="mon-name">${esc(jn('species', view.pos.sides[1].mons[them.active].set.species))}</span><span class="mon-hp">${oa.hpPct}%</span></div>
+      <div class="hpbar${hpCls(oppHpR)}"><i style="width:${Math.max(0, Math.min(100, oa.hpPct))}%"></i></div>
+      ${oppTags.length ? `<div class="tags">${oppTags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
+      ${sum ? `<div class="est">
+        <div><b>持ち物</b>${sum.items.map((x: any) => `${esc(jn('items', x.name))} ${Math.round(x.p * 100)}%`).join('、')}</div>
+        <div><b>特性</b>${sum.abilities.map((x: any) => `${esc(jn('abilities', x.name))} ${Math.round(x.p * 100)}%`).join('、')}</div>
+        <div><b>技</b>${sum.moves.map((x: any) => revealedSet.has(toID(x.name)) ? `<u>${esc(jn('moves', x.name))}</u>` : `${esc(jn('moves', x.name))} ${Math.round(x.p * 100)}%`).join('、')}</div>
+        ${sum.ok ? '' : '<div class="warn">どの型の候補とも合いません。入力を確かめてください。</div>'}</div>` : ''}
+      <div class="bench">${doc!.setup.oppSpecies.map((s: string, i: number) => { const o = view.opp[i]; return `<span class="bm${o.fainted ? ' fnt' : o.seen ? '' : ' unk'}">${esc(jn('species', s))}${o.seen && !o.fainted ? ` ${o.hpPct}%` : ''}</span>`; }).join('')}</div>
+    </section>
+    <section class="box side field">場：${esc(fieldText() || 'なし')}${fieldText() ? '<br><span class="muted">壁の残りは推定の持ち物（ひかりのねんど等）で決まる。違うときは下の「今の状態を直す」で直す</span>' : ''}</section>
+    <section class="box side"><h2>こちら</h2>
+      <div class="mon-line"><span class="mon-name">${esc(jn('species', ua.set.species))}</span><span class="mon-hp">${ua.hp} / ${maxhp(ua.set)}</span></div>
+      <div class="hpbar${hpCls(ourHpR)}"><i style="width:${Math.round(Math.max(0, Math.min(1, ourHpR)) * 100)}%"></i></div>
+      ${ourTags.length ? `<div class="tags">${ourTags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
+      <div class="bench">${us.mons.map((m: MonSet & any, i: number) => i === us.active ? '' : `<span class="bm${m.hp <= 0 ? ' fnt' : ''}">${esc(jn('species', m.set.species))} ${m.hp}/${maxhp(m.set)}</span>`).join('')}</div>
+    </section>
     ${view.notes.length ? `<p class="warn">${view.notes.map(esc).join('<br>')}</p>` : ''}
-  </section>
-  <section class="box"><h2>おすすめ（上位3手）</h2>
-    <div id="result">${resultHtml()}    </div>
+    <details class="box side"><summary>今の状態を直す（能力ランク・天気・まきびし等。画面と違うときだけ）</summary>${stateForm()}
+      <p><button id="v-apply">状態を直して計算</button></p></details>
+    ${illusionButtons()}
+  </div>
+  <div class="bt-col">
+  <section class="box"><h2>おすすめ（押すと「こちらはこれを選んだ」になります）</h2>
+    <div id="result">${resultHtml()}</div>
   </section>
   ${ended ? `<section class="box"><h2>対戦が終わりました（${ourAlive === 0 ? '負け' : '勝ち'}）</h2>
     <p>${ourAlive === 0 ? 'こちらの3匹がすべて倒れました。' : '相手の3匹がすべて倒れました。'}記録を保存するか、保存せずに終えてください。</p>
@@ -431,81 +524,73 @@ function renderBattle() {
         ${pend.includes(1) ? `<div class="hp"><span id="r-oppname">相手</span><span><input id="r-opphp" class="big num" type="number" inputmode="numeric" min="0" max="100" value="100"> %</span></div>` : ''}
         ${us.mons.map((m: any, i: number) => m.hp > 0 ? `<div class="hp"><span>${esc(jn('species', m.set.species))}</span><span><input class="r-ourhp big num" data-i="${i}" type="number" inputmode="numeric" min="0" max="${maxhp(m.set)}" value="${m.hp}"> /${maxhp(m.set)}</span></div>` : '').join('')}
       </div>
-      ${pend.includes(1) ? `<details><summary>相手の特性・持ち物の発動（出たとき。あったときだけ）</summary><p>特性 <input id="r-oppab" list="dl-ab2" placeholder="なし"><datalist id="dl-ab2">${Object.values(ja.abilities).map(v => `<option value="${esc(v as string)}">`).join('')}</datalist> 持ち物 <input id="r-oppitem" list="dl-items4" placeholder="なし"><datalist id="dl-items4">${Object.values(ja.items).map(v => `<option value="${esc(v as string)}">`).join('')}</datalist></p></details>` : ''}
+      ${pend.includes(1) ? `<p>出たときに見えた相手の特性 <input id="r-oppab" list="dl-ab2" placeholder="なし"><datalist id="dl-ab2">${Object.values(ja.abilities).map(v => `<option value="${esc(v as string)}">`).join('')}</datalist> 持ち物 <input id="r-oppitem" list="dl-items4" placeholder="なし"><datalist id="dl-items4">${Object.values(ja.items).map(v => `<option value="${esc(v as string)}">`).join('')}</datalist> <span class="muted">（あったときだけ）</span></p>` : ''}
       <details><summary>見えただけの相手の持ち物（こちらのおみとおし等で表示されたときだけ。使っていない）</summary><p>持ち物 <input id="r-oppitemseen" list="dl-items4b" placeholder="なし"><datalist id="dl-items4b">${Object.values(ja.items).map(v => `<option value="${esc(v as string)}">`).join('')}</datalist></p></details>
     </div>
     <p><button id="r-record" class="primary big">出して計算</button> <span class="warn" id="r-msg"></span></p></section>`
-  : `<section class="box turn"><h2>このターンに起きたこと</h2>
-    <h3>① 相手の行動</h3>
-    <div class="choices">${oppMoveBtns.map(m => `<label class="btn big"><input type="radio" name="t-opp" value="move ${esc(m)}"> ${esc(jn('moves', m))}${revealedSet.has(m) ? '' : '<small>（推定）</small>'}</label>`).join('')}
-      ${oppAlive.filter((x: any) => x.i !== oaIdx).map((x: any) => `<label class="btn big"><input type="radio" name="t-opp" value="switch ${x.i}"> 交代→${esc(jn('species', doc!.setup.oppSpecies[x.i]))}</label>`).join('')}
-      <label class="btn big"><input type="radio" name="t-opp" value="none"> 動けなかった</label>
-      <label class="btn big"><input type="radio" name="t-opp" value="other"> ほかの技</label></div>
-    <p id="row-othermove" hidden><input id="t-oppmove" class="big" list="dl-oppmoves" placeholder="技の名前"><datalist id="dl-oppmoves">${Object.values(ja.moves).map(v => `<option value="${esc(v as string)}">`).join('')}</datalist></p>
-    <div id="row-opppivot" hidden><h3>相手の交代技の交代先</h3>
-      <p class="muted">交代先が同じターンにドラゴンテール等で入れ替わり、ターンの終わりの場のポケモンと違うときだけ選ぶ（ふだんは「相手の場のポケモン」の欄だけでよい）</p>
-      <div class="choices">${oppAlive.filter((x: any) => x.i !== oaIdx).map((x: any) => `<label class="btn big"><input type="radio" name="t-opppivot" value="${x.i}"> ${esc(jn('species', doc!.setup.oppSpecies[x.i]))}</label>`).join('')}</div></div>
-    <p><span id="row-oppmiss" hidden><label class="btn big"><input type="checkbox" id="t-oppmiss"> 相手の技が外れた</label></span>
-      ${canMegaOpp ? '<label class="btn"><input type="checkbox" id="t-oppmega"> 相手がメガシンカした</label>' : ''}</p>
-    <div id="row-opprev" hidden><h3>さいきのいのりで復活した相手のポケモン</h3>
-      <div class="choices">${view.opp.map((o: any, i: number) => o.fainted ? `<label class="btn big"><input type="radio" name="t-opprev" value="${i}"> ${esc(jn('species', doc!.setup.oppSpecies[i]))}</label>` : '').join('')}</div></div>
-    <h3>② こちらの行動</h3>
-    <div class="choices">${ua.set.moves.map((m: string, k: number) => `<label class="btn big"><input type="radio" name="t-our" value="move ${k}"> ${esc(jn('moves', m))}</label>`).join('')}
-      ${us.mons.map((m: any, i: number) => i !== us.active && m.hp > 0 ? `<label class="btn big"><input type="radio" name="t-our" value="switch ${i}"> 交代→${esc(jn('species', m.set.species))}</label>` : '').join('')}
-      <label class="btn big"><input type="radio" name="t-our" value="none"> 動けなかった</label></div>
-    <p><span id="row-ourmiss" hidden><label class="btn big"><input type="checkbox" id="t-ourmiss"> こちらの技が外れた</label></span>
-      ${canMegaUs ? '<label class="btn"><input type="checkbox" id="t-ourmega"> メガシンカした</label>' : ''}</p>
-    <div id="row-ourrev" hidden><h3>さいきのいのりで復活させたポケモン</h3>
-      <div class="choices">${us.mons.map((m: any, i: number) => m.hp <= 0 ? `<label class="btn big"><input type="radio" name="t-ourrev" value="${i}"> ${esc(jn('species', m.set.species))}</label>` : '').join('')}</div></div>
-    <div id="row-pivot" hidden><h3>交代先（交代技で出したポケモン）</h3>
-      <div class="choices">${us.mons.map((m: any, i: number) => i !== us.active && m.hp > 0 ? `<label class="btn big"><input type="radio" name="t-pivot" value="${i}"> ${esc(jn('species', m.set.species))}</label>` : '').join('')}</div></div>
+  : `<section class="box turn"><h2>このターンに起きたこと（演出を見ながら、上から順に）</h2>
+    <div class="step"><div class="lb">こちらの行動<small>おすすめを押すと入る</small></div><div>
+      <div class="choices small">${ua.set.moves.map((m: string, k: number) => `<label class="btn"><input type="radio" name="t-our" value="move ${k}"> ${esc(jn('moves', m))}</label>`).join('')}
+        ${us.mons.map((m: any, i: number) => i !== us.active && m.hp > 0 ? `<label class="btn"><input type="radio" name="t-our" value="switch ${i}"> 交代→${esc(jn('species', m.set.species))}</label>` : '').join('')}
+        <label class="btn"><input type="radio" name="t-our" value="none"> 動けなかった</label>
+        ${canMegaUs ? '<label class="btn"><input type="checkbox" id="t-ourmega"> メガシンカした</label>' : ''}</div>
+      <div id="row-ourrev" hidden><h3>さいきのいのりで復活させたポケモン</h3>
+        <div class="choices">${us.mons.map((m: any, i: number) => m.hp <= 0 ? `<label class="btn big"><input type="radio" name="t-ourrev" value="${i}"> ${esc(jn('species', m.set.species))}</label>` : '').join('')}</div></div>
+      <div id="row-pivot" hidden><h3>交代先（交代技で出したポケモン）</h3>
+        <div class="choices">${us.mons.map((m: any, i: number) => i !== us.active && m.hp > 0 ? `<label class="btn big"><input type="radio" name="t-pivot" value="${i}"> ${esc(jn('species', m.set.species))}</label>` : '').join('')}</div></div>
+    </div></div>
+    <div class="step"><div class="lb">① 相手の行動</div><div>
+      <div class="choices">${oppMoveBtns.map(m => `<label class="btn big"><input type="radio" name="t-opp" value="move ${esc(m)}"> ${esc(jn('moves', m))}${revealedSet.has(m) ? '' : '<small>（推定）</small>'}</label>`).join('')}
+        <label class="btn big"><input type="radio" name="t-opp" value="other"> ほかの技</label>
+        ${oppAlive.filter((x: any) => x.i !== oaIdx).map((x: any) => `<label class="btn big sw"><input type="radio" name="t-opp" value="switch ${x.i}"> 交代→${esc(jn('species', doc!.setup.oppSpecies[x.i]))}</label>`).join('')}
+        <label class="btn big"><input type="radio" name="t-opp" value="none"> 動けなかった</label>
+        ${canMegaOpp ? '<label class="btn"><input type="checkbox" id="t-oppmega"> 相手がメガシンカした</label>' : ''}</div>
+      <p id="row-othermove" hidden><input id="t-oppmove" class="big" list="dl-oppmoves" placeholder="技の名前"><datalist id="dl-oppmoves">${Object.values(ja.moves).map(v => `<option value="${esc(v as string)}">`).join('')}</datalist></p>
+      <div id="row-opppivot" hidden><h3>相手の交代技の交代先</h3>
+        <p class="muted">交代先が同じターンにドラゴンテール等で入れ替わり、ターンの終わりの場のポケモンと違うときだけ選ぶ（ふだんは③の「相手の場のポケモン」の欄だけでよい）</p>
+        <div class="choices">${oppAlive.filter((x: any) => x.i !== oaIdx).map((x: any) => `<label class="btn big"><input type="radio" name="t-opppivot" value="${x.i}"> ${esc(jn('species', doc!.setup.oppSpecies[x.i]))}</label>`).join('')}</div></div>
+      <div id="row-opprev" hidden><h3>さいきのいのりで復活した相手のポケモン</h3>
+        <div class="choices">${view.opp.map((o: any, i: number) => o.fainted ? `<label class="btn big"><input type="radio" name="t-opprev" value="${i}"> ${esc(jn('species', doc!.setup.oppSpecies[i]))}</label>` : '').join('')}</div></div>
+    </div></div>
     <div id="t-result" hidden>
-    <h3>③ 結果 <span class="muted" id="t-predmsg"></span></h3>
-    <p class="muted">黄色の欄は予想です。ゲームの画面と違う所だけ直してください。</p>
-    <div class="choices"><label class="btn big"><input type="checkbox" id="t-oppdown"> 相手の<span id="t-oppdown-name"></span>が倒れた</label><label class="btn big"><input type="checkbox" id="t-ourdown"> こちらの<span id="t-ourdown-name"></span>が倒れた</label></div>
-    <p id="row-first" hidden><strong>先に動いた</strong>：<label class="btn big"><input type="radio" name="t-first" value="us"> こちら</label><label class="btn big"><input type="radio" name="t-first" value="them"> 相手</label></p>
-    <div class="hps">
-      <div class="hp"><span>相手の場のポケモン</span><select id="t-oppactive" class="big">${oppAlive.map((x: any) => `<option value="${x.i}" ${x.i === oaIdx ? 'selected' : ''}>${esc(jn('species', doc!.setup.oppSpecies[x.i]))}</option>`).join('')}</select><span><input id="t-opphp" class="big num" type="number" inputmode="numeric" min="0" max="100" value="${oa.hpPct}"> %</span></div>
-      <div class="hp" id="opp-other-wrap"></div>
-      <div class="hp"><span>こちらの場のポケモン</span><select id="t-ouractive" class="big">${us.mons.map((m: any, i: number) => `<option value="${i}" ${i === us.active ? 'selected' : ''}>${esc(jn('species', m.set.species))}</option>`).join('')}</select></div>
-      ${[us.active, ...us.mons.map((_: any, i: number) => i).filter((i: number) => i !== us.active)].map((i: number) => { const m = us.mons[i]; return `<div class="hp"><span class="t-ourname" data-i="${i}">${esc(jn('species', m.set.species))}</span><span><input class="t-ourhp big num" data-i="${i}" type="number" inputmode="numeric" min="0" max="${maxhp(m.set)}" value="${m.hp}"> /${maxhp(m.set)}</span></div>`; }).join('')}
-    </div>
-    <p>状態異常：こちらの場のポケモン <select id="t-ourstatus" class="big">${Object.entries(STATUS_JA).map(([k, v]) => `<option value="${k}" ${k === (ua.status || '') ? 'selected' : ''}>${v}</option>`).join('')}</select>
-      相手の場のポケモン <select id="t-oppstatus" class="big">${Object.entries(STATUS_JA).map(([k, v]) => `<option value="${k}" ${k === (oa.status || '') ? 'selected' : ''}>${v}</option>`).join('')}</select></p>
-    <p><strong>追加効果で下がった能力</strong>（ムーンフォースのとくこう等。あったときだけ）：<br>
-      相手 ${Object.entries(BOOST_JA).map(([k, v]) => `<button type="button" class="chip drop" data-side="1" data-k="${k}">${v}↓</button>`).join('')}
-      ／ こちら ${Object.entries(BOOST_JA).map(([k, v]) => `<button type="button" class="chip drop" data-side="0" data-k="${k}">${v}↓</button>`).join('')}</p>
-    <p><strong>かなしばりにされた</strong>（画面に出たときだけ。のろわれボディも）：<button type="button" class="chip disabled" data-side="1">相手</button><button type="button" class="chip disabled" data-side="0">こちら</button></p>
-    <p><strong>こんらんした</strong>（画面に「こんらんした」と出たときだけ。げきりん等の後の「つかれはてて」も）：<button type="button" class="chip confused" data-side="1">相手</button><button type="button" class="chip confused" data-side="0">こちら</button></p>
-    <p><strong>みがわりが壊れた</strong>（あったときだけ）：<button type="button" class="chip subbroken" data-side="1">相手のみがわり</button><button type="button" class="chip subbroken" data-side="0">こちらのみがわり</button></p>
-    ${ua.vol?.bound || oppSide().mons[oppSide().active]?.vol?.bound ? `<p><strong>しめつけが解けた</strong>（画面に「解放された」と出たときだけ）：${oppSide().mons[oppSide().active]?.vol?.bound ? '<button type="button" class="chip unbound" data-side="1">相手</button>' : ''}${ua.vol?.bound ? '<button type="button" class="chip unbound" data-side="0">こちら</button>' : ''}</p>` : ''}
-    <p><strong>相手の持ち物が出た</strong>（あったときだけ）：${(sum?.items ?? []).filter((x: any) => x.name && x.p >= 0.02).slice(0, 6).map((x: any) => `<button type="button" class="chip" data-fill="t-oppitem" data-v="${esc(jn('items', x.name))}">${esc(jn('items', x.name))}</button>`).join('')}
-      <br><strong>相手の特性が出た</strong>（あったときだけ）：${(sum?.abilities ?? []).filter((x: any) => x.name && x.p >= 0.02).slice(0, 4).map((x: any) => `<button type="button" class="chip" data-fill="t-oppab" data-v="${esc(jn('abilities', x.name))}">${esc(jn('abilities', x.name))}</button>`).join('')}</p>
-    <details><summary>ほかに起きたこと（急所・ほかの持ち物や特性。あったときだけ）</summary>
-    <p><strong>急所</strong>：<label class="btn"><input type="checkbox" id="t-critopp"> こちらの攻撃が急所</label> <label class="btn"><input type="checkbox" id="t-critus"> 相手の攻撃が急所</label>
-      <span class="muted">（入れなければ「分からない」として計算します）</span></p>
-    <p><strong>相手の持ち物の発動</strong> <input id="t-oppitem" list="dl-items2" placeholder="なし">
-       <datalist id="dl-items2">${(sum?.items ?? []).map((x: any) => `<option value="${esc(jn('items', x.name))}">`).join('')}${Object.values(ja.items).map(v => `<option value="${esc(v as string)}">`).join('')}</datalist>
-       <strong>見えただけの相手の持ち物</strong>（こちらのおみとおし等で表示された。使っていない） <input id="t-oppitemseen" list="dl-items2" placeholder="なし">
-       <strong>相手の特性の発動</strong> <input id="t-oppab" list="dl-ab" placeholder="なし"><datalist id="dl-ab">${Object.values(ja.abilities).map(v => `<option value="${esc(v as string)}">`).join('')}</datalist></p>
+    <div class="step" id="row-first" hidden><div class="lb">② 先に動いたのは<small>どちらか分からないときだけ出る</small></div><div class="choices"><label class="btn big"><input type="radio" name="t-first" value="us"> こちら</label><label class="btn big"><input type="radio" name="t-first" value="them"> 相手</label></div></div>
+    <div class="step"><div class="lb">③ ターンの後のHP・状態<small>黄色は予想。違うときだけ直す</small><small id="t-predmsg"></small></div><div>
+      <div class="hps">
+        <div class="hp"><span>相手の場のポケモン</span><select id="t-oppactive" class="big">${oppAlive.map((x: any) => `<option value="${x.i}" ${x.i === oaIdx ? 'selected' : ''}>${esc(jn('species', doc!.setup.oppSpecies[x.i]))}</option>`).join('')}</select><span><input id="t-opphp" class="big num" type="number" inputmode="numeric" min="0" max="100" value="${oa.hpPct}"> %</span></div>
+        <div class="hp" id="opp-other-wrap"></div>
+        <div class="hp"><span>こちらの場のポケモン</span><select id="t-ouractive" class="big">${us.mons.map((m: any, i: number) => `<option value="${i}" ${i === us.active ? 'selected' : ''}>${esc(jn('species', m.set.species))}</option>`).join('')}</select></div>
+        ${[us.active, ...us.mons.map((_: any, i: number) => i).filter((i: number) => i !== us.active)].map((i: number) => { const m = us.mons[i]; return `<div class="hp"><span class="t-ourname" data-i="${i}">${esc(jn('species', m.set.species))}</span><span><input class="t-ourhp big num" data-i="${i}" type="number" inputmode="numeric" min="0" max="${maxhp(m.set)}" value="${m.hp}"> /${maxhp(m.set)}</span></div>`; }).join('')}
+        <div class="hp"><span>相手の状態</span><select id="t-oppstatus" class="big">${Object.entries(STATUS_JA).map(([k, v]) => `<option value="${k}" ${k === (oa.status || '') ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+        <div class="hp"><span>こちらの状態</span><select id="t-ourstatus" class="big">${Object.entries(STATUS_JA).map(([k, v]) => `<option value="${k}" ${k === (ua.status || '') ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+      </div>
+      <div class="choices"><label class="btn"><input type="checkbox" id="t-oppdown"> 相手の<span id="t-oppdown-name"></span>が倒れた</label><label class="btn"><input type="checkbox" id="t-ourdown"> こちらの<span id="t-ourdown-name"></span>が倒れた</label>
+        <span id="row-oppmiss" hidden><label class="btn"><input type="checkbox" id="t-oppmiss"> 相手の技が外れた</label></span><span id="row-ourmiss" hidden><label class="btn"><input type="checkbox" id="t-ourmiss"> こちらの技が外れた</label></span>
+        <label class="btn"><input type="checkbox" id="t-critopp"> こちらの攻撃が急所</label><label class="btn"><input type="checkbox" id="t-critus"> 相手の攻撃が急所</label></div>
+    </div></div>
+    <div class="step"><div class="lb">④ 見えた相手の持ち物・特性<small>出たときだけ押す</small></div><div>
+      <div class="chips">${itemChips} <input id="t-oppitem" list="dl-items2" placeholder="ほかの持ち物"><datalist id="dl-items2">${Object.values(ja.items).map(v => `<option value="${esc(v as string)}">`).join('')}</datalist></div>
+      <div class="chips">${abChips} <input id="t-oppab" list="dl-ab" placeholder="ほかの特性"><datalist id="dl-ab">${Object.values(ja.abilities).map(v => `<option value="${esc(v as string)}">`).join('')}</datalist></div>
+    </div></div>
+    <details class="rare"><summary>まれなこと（追加効果の能力ダウン・かなしばり・こんらん・みがわり・しめつけ・見えただけの持ち物）</summary>
+      <p><strong>追加効果で下がった能力</strong>（ムーンフォースのとくこう等）：<br>
+        相手 ${Object.entries(BOOST_JA).map(([k, v]) => `<button type="button" class="chip drop" data-side="1" data-k="${k}">${v}↓</button>`).join('')}
+        ／ こちら ${Object.entries(BOOST_JA).map(([k, v]) => `<button type="button" class="chip drop" data-side="0" data-k="${k}">${v}↓</button>`).join('')}</p>
+      <p><strong>かなしばりにされた</strong>（のろわれボディも）：<button type="button" class="chip disabled" data-side="1">相手</button><button type="button" class="chip disabled" data-side="0">こちら</button>
+        <strong>こんらんした</strong>（「つかれはてて」も）：<button type="button" class="chip confused" data-side="1">相手</button><button type="button" class="chip confused" data-side="0">こちら</button>
+        <strong>みがわりが壊れた</strong>：<button type="button" class="chip subbroken" data-side="1">相手のみがわり</button><button type="button" class="chip subbroken" data-side="0">こちらのみがわり</button></p>
+      ${ua.vol?.bound || oppSide().mons[oppSide().active]?.vol?.bound ? `<p><strong>しめつけが解けた</strong>（画面に「解放された」と出たときだけ）：${oppSide().mons[oppSide().active]?.vol?.bound ? '<button type="button" class="chip unbound" data-side="1">相手</button>' : ''}${ua.vol?.bound ? '<button type="button" class="chip unbound" data-side="0">こちら</button>' : ''}</p>` : ''}
+      <p><strong>見えただけの相手の持ち物</strong>（こちらのおみとおし等で表示された。使っていない） <input id="t-oppitemseen" list="dl-items2" placeholder="なし"></p>
     </details>
     </div>
-    <p><button id="t-record" class="primary big">記録して計算</button> <span class="warn" id="t-msg"></span></p>
+    <p class="go"><button id="t-record" class="primary big">記録して計算</button> <span class="warn" id="t-msg"></span></p>
   </section>`}
-  <section class="box"><h2>相手の型の推定（${esc(jn('species', doc!.setup.oppSpecies[oaIdx]))}）</h2>
-    ${sum ? `<p>持ち物：${sum.items.map((x: any) => `${esc(jn('items', x.name))} ${Math.round(x.p * 100)}%`).join('、')}</p>
-    <p>特性：${sum.abilities.map((x: any) => `${esc(jn('abilities', x.name))} ${Math.round(x.p * 100)}%`).join('、')}</p>
-    <p>技：${sum.moves.map((x: any) => `${esc(jn('moves', x.name))} ${Math.round(x.p * 100)}%`).join('、')}</p>
-    ${sum.ok ? '' : '<p class="warn">どの型の候補とも合いません。入力を確かめてください。</p>'}` : ''}
-  </section>
-  <details class="box"><summary>今の状態（能力ランク・天気・まきびし等。画面と違うときだけ直す）</summary>${stateForm()}
-    <p><button id="v-apply">状態を直して計算</button></p></details>
-  <section class="box"><h2>記録</h2>
-    <p class="muted">${esc(doc!.partyName)}、${doc!.turns.length} ターン記録済み。</p>
-    <p><button id="b-search">計算し直す</button> <label class="muted">計算時間 <input id="b-time" type="number" min="2" max="40" value="${Math.round(searchBudget() / 1000)}" style="width:4em">秒</label></p>
-    ${illusionButtons()}
-    <p><button id="b-undo">1ターン取り消す</button> <button id="b-end">対戦を終える（記録を保存）</button> <button id="b-discard">保存せずに終える</button> <span id="b-message">${esc(message)}</span></p>
-  </section>`;
+  </div>
+  <div class="bt-col">
+    <section class="box side hist"><h2>これまでのターン（入力の確かめ用）</h2>${historyHtml()}</section>
+    <section class="box side"><label class="muted">計算時間 <input id="b-time" type="number" min="2" max="40" value="${Math.round(searchBudget() / 1000)}" style="width:4em">秒</label>
+      <p class="muted">${esc(doc!.partyName)}、${doc!.turns.length} ターン記録済み。</p><p id="b-message">${esc(message)}</p></section>
+  </div>
+  </div>`;
   bindBattle();
 }
 
@@ -553,6 +638,9 @@ function readVisible(): VisibleState {
 
 function bindBattle() {
   document.getElementById('b-search')!.onclick = () => runSearch();
+  // おすすめのカード：押すと、その手を入力に入れる。入力を変えたら、カードの印もそろえる
+  document.getElementById('result')!.onclick = ev => { const card = (ev.target as HTMLElement).closest<HTMLElement>('.rec'); if (card) pickRec(card.dataset.choice ?? ''); };
+  document.querySelectorAll<HTMLInputElement>('input[name="t-our"], input[name="r-our"], input[name="t-pivot"], #t-ourmega').forEach(x => x.addEventListener('change', syncRecSel));
   (document.getElementById('b-time') as HTMLInputElement).onchange = e => store(KEY_TIME, Math.max(2, Math.min(40, Number((e.target as HTMLInputElement).value))) * 1000);
   document.getElementById('v-apply')!.onclick = async () => {
     const visible = readVisible();
@@ -965,6 +1053,7 @@ function updateResult() {
   const box = document.getElementById('result');
   if (!box) { renderBattle(); return; }
   box.innerHTML = resultHtml();
+  syncRecSel();
   const fl = document.getElementById('faint-line'); if (fl) fl.innerHTML = faintRecLine();
   document.querySelectorAll<HTMLElement>('.faint-rec').forEach(el => { el.innerHTML = faintRecOf(Number(el.dataset.i)); });
   const msg = document.getElementById('b-message'); if (msg) msg.textContent = message;

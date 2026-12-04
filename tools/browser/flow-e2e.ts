@@ -240,7 +240,7 @@ for (let g = 0; g < GAMES; g++) {
     if (msg) { note('記録できない', `試合${g} ターン${t}：${msg}`); break; }
     await waitIdle();
     // おすすめの表：交代技の交代先つきの手（「とんぼがえり→○○」）と、効果なしの印が出た回数
-    const rows: string[] = await page.$$eval('#result tr', (xs: any[]) => xs.map(x => x.textContent ?? ''));
+    const rows: string[] = await page.$$eval('#result .rec', (xs: any[]) => xs.map(x => x.textContent ?? ''));
     for (const r of rows) { if (/→/.test(r) && !/交代→/.test(r)) { pivotRows++; if (process.env.SHOWTOP) console.log(`試合${g} ターン${t}：${r}`); } if (/効果なし/.test(r)) noEffectRows++; }
     opsTotal += ops; opsTurns++; turns++;
     const v = await compare(`試合${g} ターン${t}`);
