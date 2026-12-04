@@ -15,6 +15,7 @@ import { likelySet } from '../select/likely.ts';
 import { mergePriors } from '../learn/merge.ts';
 import { DEFAULT_SETTINGS, type SearchSettings } from '../learn/decide.ts';
 import { top3 } from '../search/mcts.ts';
+import { pickCalibration, calibrateRows, type Calibration } from '../search/calibrate.ts';
 import { remapIllusion } from '../battle/illusion.ts';
 import { FORMAT } from '../format.ts';
 
@@ -44,7 +45,7 @@ const maxhp = (set: MonSet) => dex.species[toID(set.species)].baseStats.hp + set
 // shown：そのターンに画面が予想で入れた値の移り変わり（あとで「勝手に変わった」等を調べるため。当て直しには使わない）
 interface BattleDoc { id: string; format?: string; partyName: string; setup: BattleSetup; start: StartInput; turns: { input: TurnInput; visible?: VisibleState; shown?: ShownLog[] }[]; startedAt: string; recs?: RecLog[] }
 /** 画面に出したおすすめ（上位3手と勝率）。step：記録の手順（turns）がいくつの時点か（その後のターン、または死に出しのおすすめ）。同じ時点で計算し直したら置き換える */
-interface RecLog { step: number; turn: number; faint: boolean; top: { choice: string; label: string; winRate: number; se: number; n: number; closeToNext?: boolean }[]; iters: number; ms: number; budget: number; at: string }
+interface RecLog { step: number; turn: number; faint: boolean; top: { choice: string; label: string; winRate: number; se: number; n: number; closeToNext?: boolean }[]; iters: number; ms: number; budget: number; calibrated?: boolean; at: string }
 interface ShownLog { ms: number; acts?: any; how?: any; pred: { ourHps: number[]; ourActive: number; oppActive: number; oppHpPct: number; oppHps?: Record<number, number>; first?: string } | null; fields?: { ourHps: Record<number, string>; ourActive: string; oppActive: string; oppHp: string } }
 // 今のターン（または死に出し）で、画面が予想で入れた値の移り変わり。記録するときに一緒に残す（最大20件）
 let shownLog: ShownLog[] = [];
@@ -55,6 +56,8 @@ let view: any = null;
 let result: any = null;
 // 探索の設定（AIどうしの比べで採用したもの。data/learn/settings.json。読めなければ最初の設定）
 let searchSettings: SearchSettings = { ...DEFAULT_SETTINGS };
+// 表示の勝率の補正（data/learn/calibration.json。今の探索の方式で採用したものだけ。なければ補正しない）
+let calibration: Calibration | null = null;
 let searching = false;
 let message = '';
 
@@ -302,14 +305,14 @@ function noEffect(choice: string): boolean {
 function displayTop(res: any): any[] {
   if (!res) return [];
   const allStats: any[] = res.ours ?? [];
-  return allStats.length ? [...top3(allStats.filter(x => !noEffect(x.choice))), ...top3(allStats.filter(x => noEffect(x.choice)))].slice(0, 3) : res.top ?? [];
+  return calibrateRows(allStats.length ? [...top3(allStats.filter(x => !noEffect(x.choice))), ...top3(allStats.filter(x => noEffect(x.choice)))].slice(0, 3) : res.top ?? [], calibration);
 }
 /** 死に出しのおすすめ：探索の結果の「交代→○○」から、こちらの3匹の番号ごとの順位と勝率（倒れた場のポケモンの場面で、おすすめの表と同じ探索） */
 function faintRecs(): Map<number, { rank: number; winRate: number; se: number }> {
   const out = new Map<number, { rank: number; winRate: number; se: number }>();
   if (!result || searching) return out;
   const us = ourSide(); const order = [us.active, ...[0, 1, 2].filter((x: number) => x !== us.active)];
-  const sw = top3((result.ours ?? []).filter((x: any) => x.choice.startsWith('switch ')));
+  const sw = calibrateRows(top3((result.ours ?? []).filter((x: any) => x.choice.startsWith('switch '))), calibration);
   sw.forEach((x: any, k: number) => out.set(order[Number(x.choice.split(' ')[1]) - 1], { rank: k + 1, winRate: x.winRate, se: x.se }));
   return out;
 }
@@ -1080,7 +1083,7 @@ async function runSearch(t0 = performance.now()) {
     if (doc) {
       const rec: RecLog = { step: doc.turns.length, turn: view.turn, faint: pend.includes(0),
         top: displayTop(result).map((x: any) => ({ choice: x.choice, label: choiceLabel(x.choice) + (noEffect(x.choice) ? '（効果なし）' : ''), winRate: +x.winRate.toFixed(3), se: +x.se.toFixed(3), n: x.n, ...(x.closeToNext ? { closeToNext: true } : {}) })),
-        iters: r.iters, ms: Math.round(r.ms), budget, at: new Date().toISOString() };
+        iters: r.iters, ms: Math.round(r.ms), budget, ...(calibration ? { calibrated: true } : {}), at: new Date().toISOString() };
       doc.recs = [...(doc.recs ?? []).filter(x => x.step !== rec.step), rec];
       store(KEY_BATTLE, doc);
     }
@@ -1105,6 +1108,7 @@ async function main() {
   for (const [id, al] of Object.entries(ja.speciesAliases ?? {}) as [string, string[]][]) for (const a of al) lookup.species.set(kata(a), id);
   const ls = await fetchJson(`${base}data/learn/settings.json`);
   if (ls?.settings) searchSettings = { ...DEFAULT_SETTINGS, ...ls.settings };
+  calibration = pickCalibration(await fetchJson(`${base}data/learn/calibration.json`), searchSettings.mode);
   await ask({ type: 'load', priorsUrl: `${base}data/priors/sets.json`, teamsUrl: `${base}data/seed/teams_m7.json`, selectionsUrl: `${base}data/seed/selections_m7.json`, learnedUrl: `${base}data/priors/learned.json` });
   await refresh();
 }

@@ -1,0 +1,91 @@
+# 表示の勝率の補正に使う試合を集めて、補正を当てはめ直す（手で動かす）。
+# 今の探索の設定どうしで対戦させ、手ごとに「サイトに出す勝率」と最後の勝ち負けを data/learn/calib/ に残す（tools/learn/calib-run.ts）。
+# 全部の記録で当てはめ直し、試合単位の交差検証で外れが減ると言える（95%の幅が0より上）ときだけ adopted を true にする（tools/learn/calib-fit.ts）。
+# サイトは data/learn/calibration.json の adopted が true のときだけ補正した勝率を出す。
+# 3つに分けて並べ、それぞれ4つの試合を同時に打つ（Actions の計算機は論理コア4）。
+name: 勝率の補正
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: '試合を打つ分数（確かめ用に短くできる）'
+        default: '300'
+      iters:
+        description: '1手の探索の回数（i5-5300 で25秒の計算に近い 20000）'
+        default: '20000'
+permissions:
+  contents: write
+concurrency:
+  group: calibration
+  cancel-in-progress: false
+jobs:
+  games:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: vendor/showdown
+          key: showdown-${{ hashFiles('tools/showdown/COMMIT') }}
+      - run: npm run showdown:setup
+      - name: 試合を打つ（分担 ${{ matrix.shard }}/3、4つ同時）
+        run: |
+          echo "論理コア数: $(nproc)"
+          mkdir -p data/learn/calib
+          for k in 0 1 2 3; do
+            seed=$(( ${{ github.run_number }} * 100 + ${{ matrix.shard }} * 10 + k ))
+            npx tsx tools/learn/calib-run.ts "data/learn/calib/run${{ github.run_number }}-${{ matrix.shard }}-$k.jsonl" 1000 ${{ github.event.inputs.iters }} $seed ${{ github.event.inputs.minutes }} > "calib-$k.log" 2>&1 &
+          done
+          wait
+          tail -n 3 calib-*.log
+      - name: 記録をリポジトリに保存
+        if: always()
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add data/learn/calib || true
+          if git diff --cached --quiet; then echo '保存するものなし'; exit 0; fi
+          git commit -m "勝率の補正の試合（分担 ${{ matrix.shard }}、$(date -u '+%Y-%m-%d %H:%M')）"
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            git pull --rebase origin ${{ github.ref_name }} && git push origin HEAD:${{ github.ref_name }} && exit 0
+            sleep $((i * 10))
+          done
+          exit 1
+  fit:
+    needs: games
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: 補正を当てはめ直す
+        run: npx tsx tools/learn/calib-fit.ts --write data/learn/calib/*.jsonl
+      - name: 保存
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add data/learn/calibration.json || true
+          if git diff --cached --quiet; then echo '保存するものなし'; exit 0; fi
+          git commit -m "勝率の補正の当てはめ（$(date -u '+%Y-%m-%d %H:%M')）"
+          for i in 1 2 3 4 5; do
+            git pull --rebase origin ${{ github.ref_name }} && git push origin HEAD:${{ github.ref_name }} && exit 0
+            sleep $((i * 10))
+          done
+          exit 1
