@@ -1,0 +1,744 @@
+{
+ "id": "b20261204044242",
+ "format": "gen9championsbssregmd",
+ "partyName": "M-Dお試しパ",
+ "setup": {
+  "ours": [
+   {
+    "species": "greninja",
+    "item": "focussash",
+    "ability": "protean",
+    "nature": "Timid",
+    "evs": {
+     "hp": 2,
+     "atk": 0,
+     "def": 0,
+     "spa": 32,
+     "spd": 0,
+     "spe": 32
+    },
+    "moves": [
+     "sludgewave",
+     "icebeam",
+     "darkpulse",
+     "watershuriken"
+    ]
+   },
+   {
+    "species": "gholdengo",
+    "item": "choicespecs",
+    "ability": "goodasgold",
+    "nature": "Timid",
+    "evs": {
+     "hp": 1,
+     "atk": 0,
+     "def": 1,
+     "spa": 32,
+     "spd": 0,
+     "spe": 32
+    },
+    "moves": [
+     "makeitrain",
+     "shadowball",
+     "thunderbolt",
+     "trick"
+    ]
+   },
+   {
+    "species": "floetteeternal",
+    "item": "floettite",
+    "ability": "flowerveil",
+    "nature": "Timid",
+    "evs": {
+     "hp": 18,
+     "atk": 0,
+     "def": 15,
+     "spa": 1,
+     "spd": 0,
+     "spe": 32
+    },
+    "moves": [
+     "moonblast",
+     "synthesis",
+     "calmmind",
+     "substitute"
+    ]
+   }
+  ],
+  "ourLead": 1,
+  "oppSpecies": [
+   "toxapex",
+   "slowbro",
+   "ditto",
+   "delphox",
+   "latias",
+   "corviknight"
+  ],
+  "ourTeamJa": [
+   "ゲッコウガ",
+   "サーフゴー",
+   "カイリュー",
+   "フラエッテ",
+   "ブリジュラス",
+   "セグレイブ"
+  ]
+ },
+ "start": {
+  "oppLead": 3
+ },
+ "turns": [
+  {
+   "input": {
+    "ours": {
+     "kind": "move",
+     "slot": 1,
+     "mega": false
+    },
+    "opp": {
+     "kind": "move",
+     "move": "substitute",
+     "mega": true
+    },
+    "first": "them",
+    "ourMega": false,
+    "oppMega": true,
+    "after": {
+     "ourActive": 1,
+     "ourHp": 163,
+     "ourStatus": "",
+     "oppActive": 3,
+     "oppHpPct": 75,
+     "oppStatus": "",
+     "ourHps": [
+      149,
+      163,
+      167
+     ]
+    },
+    "subBroken": [
+     false,
+     true
+    ]
+   },
+   "shown": [
+    {
+     "ms": 11341,
+     "acts": {
+      "ours": {
+       "kind": "move",
+       "slot": 1,
+       "mega": false
+      },
+      "opp": {
+       "kind": "move",
+       "move": "flamethrower",
+       "mega": true
+      }
+     },
+     "how": {},
+     "pred": {
+      "ourHps": [
+       149,
+       0,
+       167
+      ],
+      "ourActive": 1,
+      "oppActive": 3,
+      "oppHpPct": 100,
+      "oppHps": {
+       "1": 100,
+       "3": 100,
+       "5": 100
+      },
+      "first": "them"
+     },
+     "fields": {
+      "ourHps": {
+       "0": "149",
+       "1": "0",
+       "2": "167"
+      },
+      "ourActive": "1",
+      "oppActive": "3",
+      "oppHp": "100"
+     }
+    },
+    {
+     "ms": 18453,
+     "acts": {
+      "ours": {
+       "kind": "move",
+       "slot": 1,
+       "mega": false
+      },
+      "opp": {
+       "kind": "move",
+       "move": "substitute",
+       "mega": true
+      }
+     },
+     "how": {},
+     "pred": {
+      "ourHps": [
+       149,
+       163,
+       167
+      ],
+      "ourActive": 1,
+      "oppActive": 3,
+      "oppHpPct": 75,
+      "oppHps": {
+       "1": 100,
+       "3": 75,
+       "5": 100
+      },
+      "first": "them"
+     },
+     "fields": {
+      "ourHps": {
+       "0": "149",
+       "1": "163",
+       "2": "167"
+      },
+      "ourActive": "1",
+      "oppActive": "3",
+      "oppHp": "75"
+     }
+    }
+   ]
+  },
+  {
+   "input": {
+    "ours": {
+     "kind": "switch",
+     "to": 0
+    },
+    "opp": {
+     "kind": "move",
+     "move": "flamethrower",
+     "mega": false
+    },
+    "ourMega": false,
+    "oppMega": false,
+    "after": {
+     "ourActive": 0,
+     "ourHp": 89,
+     "ourStatus": "",
+     "oppActive": 3,
+     "oppHpPct": 75,
+     "oppStatus": "",
+     "ourHps": [
+      89,
+      163,
+      167
+     ]
+    }
+   },
+   "shown": [
+    {
+     "ms": 19862,
+     "acts": {
+      "ours": {
+       "kind": "switch",
+       "to": 0
+      },
+      "opp": {
+       "kind": "move",
+       "move": "flamethrower",
+       "mega": false
+      }
+     },
+     "how": {},
+     "pred": {
+      "ourHps": [
+       85,
+       163,
+       167
+      ],
+      "ourActive": 0,
+      "oppActive": 3,
+      "oppHpPct": 75,
+      "oppHps": {
+       "1": 100,
+       "3": 75,
+       "5": 100
+      },
+      "first": "them"
+     },
+     "fields": {
+      "ourHps": {
+       "0": "85",
+       "1": "163",
+       "2": "167"
+      },
+      "ourActive": "0",
+      "oppActive": "3",
+      "oppHp": "75"
+     }
+    }
+   ]
+  },
+  {
+   "input": {
+    "ours": {
+     "kind": "move",
+     "slot": 3,
+     "mega": false
+    },
+    "opp": {
+     "kind": "move",
+     "move": "dazzlinggleam",
+     "mega": false
+    },
+    "first": "us",
+    "ourMega": false,
+    "oppMega": false,
+    "after": {
+     "ourActive": 0,
+     "ourHp": 19,
+     "ourStatus": "",
+     "oppActive": 3,
+     "oppHpPct": 32,
+     "oppStatus": "",
+     "ourHps": [
+      19,
+      163,
+      167
+     ]
+    }
+   },
+   "shown": [
+    {
+     "ms": 34714,
+     "acts": {
+      "ours": {
+       "kind": "move",
+       "slot": 3,
+       "mega": false
+      },
+      "opp": {
+       "kind": "move",
+       "move": "dazzlinggleam",
+       "mega": false
+      }
+     },
+     "how": {},
+     "pred": {
+      "ourHps": [
+       14,
+       163,
+       167
+      ],
+      "ourActive": 0,
+      "oppActive": 3,
+      "oppHpPct": 30,
+      "oppHps": {
+       "1": 100,
+       "3": 30,
+       "5": 100
+      },
+      "first": "us"
+     },
+     "fields": {
+      "ourHps": {
+       "0": "14",
+       "1": "163",
+       "2": "167"
+      },
+      "ourActive": "0",
+      "oppActive": "3",
+      "oppHp": "30"
+     }
+    }
+   ]
+  },
+  {
+   "input": {
+    "ours": {
+     "kind": "move",
+     "slot": 3,
+     "mega": false
+    },
+    "opp": {
+     "kind": "switch",
+     "to": 0
+    },
+    "oppItem": "leftovers",
+    "ourMega": false,
+    "oppMega": false,
+    "after": {
+     "ourActive": 0,
+     "ourHp": 19,
+     "ourStatus": "",
+     "oppActive": 0,
+     "oppHpPct": 92,
+     "oppStatus": "",
+     "ourHps": [
+      19,
+      163,
+      167
+     ],
+     "oppHps": {
+      "3": 32
+     }
+    }
+   },
+   "shown": [
+    {
+     "ms": 8715,
+     "acts": {
+      "ours": {
+       "kind": "move",
+       "slot": 3,
+       "mega": false
+      },
+      "opp": {
+       "kind": "switch",
+       "to": 0
+      }
+     },
+     "how": {},
+     "pred": {
+      "ourHps": [
+       19,
+       163,
+       167
+      ],
+      "ourActive": 0,
+      "oppActive": 0,
+      "oppHpPct": 92,
+      "oppHps": {
+       "0": 92,
+       "3": 32,
+       "5": 100
+      },
+      "first": "us"
+     },
+     "fields": {
+      "ourHps": {
+       "0": "19",
+       "1": "163",
+       "2": "167"
+      },
+      "ourActive": "0",
+      "oppActive": "0",
+      "oppHp": "92"
+     }
+    }
+   ]
+  },
+  {
+   "input": {
+    "ours": {
+     "kind": "switch",
+     "to": 1
+    },
+    "opp": {
+     "kind": "move",
+     "move": "toxic",
+     "mega": false
+    },
+    "ourMega": false,
+    "oppMega": false,
+    "after": {
+     "ourActive": 1,
+     "ourHp": 163,
+     "ourStatus": "",
+     "oppActive": 0,
+     "oppHpPct": 100,
+     "oppStatus": "",
+     "ourHps": [
+      19,
+      163,
+      167
+     ]
+    }
+   },
+   "shown": [
+    {
+     "ms": 14322,
+     "acts": {
+      "ours": {
+       "kind": "switch",
+       "to": 1
+      },
+      "opp": {
+       "kind": "move",
+       "move": "toxic",
+       "mega": false
+      }
+     },
+     "how": {},
+     "pred": {
+      "ourHps": [
+       19,
+       163,
+       167
+      ],
+      "ourActive": 1,
+      "oppActive": 0,
+      "oppHpPct": 98,
+      "oppHps": {
+       "0": 98,
+       "3": 32,
+       "5": 100
+      },
+      "first": "them"
+     },
+     "fields": {
+      "ourHps": {
+       "0": "19",
+       "1": "163",
+       "2": "167"
+      },
+      "ourActive": "1",
+      "oppActive": "0",
+      "oppHp": "98"
+     }
+    }
+   ]
+  },
+  {
+   "input": {
+    "ours": {
+     "kind": "move",
+     "slot": 2,
+     "mega": false
+    },
+    "opp": {
+     "kind": "switch",
+     "to": 1
+    },
+    "ourMega": false,
+    "oppMega": false,
+    "after": {
+     "ourActive": 1,
+     "ourHp": 163,
+     "ourStatus": "",
+     "oppActive": 1,
+     "oppHpPct": 0,
+     "oppStatus": "",
+     "ourHps": [
+      19,
+      163,
+      167
+     ],
+     "oppHps": {
+      "0": 100
+     }
+    }
+   },
+   "shown": [
+    {
+     "ms": 6851,
+     "acts": {
+      "ours": {
+       "kind": "move",
+       "slot": 2,
+       "mega": false
+      },
+      "opp": {
+       "kind": "switch",
+       "to": 1
+      }
+     },
+     "how": {},
+     "pred": {
+      "ourHps": [
+       19,
+       163,
+       167
+      ],
+      "ourActive": 1,
+      "oppActive": 1,
+      "oppHpPct": 29,
+      "oppHps": {
+       "0": 66,
+       "1": 29,
+       "3": 32
+      },
+      "first": "us"
+     },
+     "fields": {
+      "ourHps": {
+       "0": "19",
+       "1": "163",
+       "2": "167"
+      },
+      "ourActive": "1",
+      "oppActive": "1",
+      "oppHp": "29"
+     }
+    }
+   ]
+  }
+ ],
+ "startedAt": "2026-12-04T04:42:42.662Z",
+ "recs": [
+  {
+   "step": 0,
+   "turn": 0,
+   "faint": false,
+   "top": [
+    {
+     "choice": "switch 2",
+     "label": "交代→ゲッコウガ",
+     "winRate": 0.397,
+     "se": 0.005,
+     "n": 9418
+    },
+    {
+     "choice": "switch 3",
+     "label": "交代→フラエッテ",
+     "winRate": 0.356,
+     "se": 0.006,
+     "n": 5683
+    },
+    {
+     "choice": "move 2",
+     "label": "シャドーボール",
+     "winRate": 0.594,
+     "se": 0.007,
+     "n": 4463
+    }
+   ],
+   "iters": 22872,
+   "ms": 24694,
+   "budget": 25000,
+   "at": "2026-12-04T04:43:07.523Z"
+  },
+  {
+   "step": 1,
+   "turn": 1,
+   "faint": false,
+   "top": [
+    {
+     "choice": "switch 2",
+     "label": "交代→ゲッコウガ",
+     "winRate": 0.513,
+     "se": 0.004,
+     "n": 12348
+    },
+    {
+     "choice": "switch 3",
+     "label": "交代→フラエッテ",
+     "winRate": 0.447,
+     "se": 0.007,
+     "n": 5071
+    },
+    {
+     "choice": "move 2",
+     "label": "シャドーボール",
+     "winRate": 0.589,
+     "se": 0.008,
+     "n": 3773
+    }
+   ],
+   "iters": 21192,
+   "ms": 24679,
+   "budget": 25000,
+   "at": "2026-12-04T04:44:07.878Z"
+  },
+  {
+   "step": 2,
+   "turn": 2,
+   "faint": false,
+   "top": [
+    {
+     "choice": "move 3",
+     "label": "あくのはどう",
+     "winRate": 0.497,
+     "se": 0.005,
+     "n": 9011,
+     "closeToNext": true
+    },
+    {
+     "choice": "move 4",
+     "label": "みずしゅりけん",
+     "winRate": 0.487,
+     "se": 0.006,
+     "n": 6107
+    },
+    {
+     "choice": "move 1",
+     "label": "ヘドロウェーブ",
+     "winRate": 0.434,
+     "se": 0.01,
+     "n": 2469
+    }
+   ],
+   "iters": 22728,
+   "ms": 24680,
+   "budget": 25000,
+   "at": "2026-12-04T04:45:00.371Z"
+  },
+  {
+   "step": 3,
+   "turn": 3,
+   "faint": false,
+   "top": [
+    {
+     "choice": "move 4",
+     "label": "みずしゅりけん",
+     "winRate": 0.524,
+     "se": 0.005,
+     "n": 9462,
+     "closeToNext": true
+    },
+    {
+     "choice": "move 3",
+     "label": "あくのはどう",
+     "winRate": 0.526,
+     "se": 0.007,
+     "n": 4549,
+     "closeToNext": true
+    },
+    {
+     "choice": "move 2",
+     "label": "れいとうビーム",
+     "winRate": 0.524,
+     "se": 0.009,
+     "n": 3109
+    }
+   ],
+   "iters": 22496,
+   "ms": 24515,
+   "budget": 25000,
+   "at": "2026-12-04T04:46:18.540Z"
+  },
+  {
+   "step": 5,
+   "turn": 5,
+   "faint": false,
+   "top": [
+    {
+     "choice": "move 3",
+     "label": "１０まんボルト",
+     "winRate": 0.691,
+     "se": 0.004,
+     "n": 15320
+    },
+    {
+     "choice": "move 2",
+     "label": "シャドーボール",
+     "winRate": 0.593,
+     "se": 0.009,
+     "n": 3158
+    },
+    {
+     "choice": "move 4",
+     "label": "トリック",
+     "winRate": 0.489,
+     "se": 0.019,
+     "n": 680
+    }
+   ],
+   "iters": 20504,
+   "ms": 29090,
+   "budget": 25000,
+   "at": "2026-12-04T04:47:42.641Z"
+  }
+ ],
+ "endedAt": "2026-12-04T04:48:03.904Z",
+ "outcome": "勝ち"
+}
