@@ -1,7 +1,7 @@
 {
  "id": "p202611270338021706",
  "name": "攻めパ",
- "updatedAt": "2026-11-28T11:26:23.838Z",
+ "updatedAt": "2026-12-04T03:25:43.707Z",
  "precompute": true,
  "mons": [
   {
@@ -48,7 +48,7 @@
   },
   {
    "species": "Garchomp",
-   "item": "Chesto Berry",
+   "item": "Sitrus Berry",
    "ability": "Rough Skin",
    "nature": "Adamant",
    "evs": {
@@ -63,13 +63,13 @@
     "Earthquake",
     "Dragon Tail",
     "Stealth Rock",
-    "Rest"
+    "Spikes"
    ],
    "gender": "M"
   },
   {
    "species": "Primarina",
-   "item": "Sitrus Berry",
+   "item": "Assault Vest",
    "ability": "Liquid Voice",
    "nature": "Modest",
    "evs": {
@@ -89,23 +89,23 @@
    "gender": "M"
   },
   {
-   "species": "Rotom-Heat",
-   "item": "Leftovers",
-   "ability": "Levitate",
-   "nature": "Bold",
+   "species": "Cinderace",
+   "item": "Choice Band",
+   "ability": "Libero",
+   "nature": "Jolly",
    "evs": {
-    "hp": 32,
-    "atk": 0,
-    "def": 32,
+    "hp": 2,
+    "atk": 32,
+    "def": 0,
     "spa": 0,
-    "spd": 1,
-    "spe": 1
+    "spd": 0,
+    "spe": 32
    },
    "moves": [
-    "Overheat",
-    "Will-O-Wisp",
-    "Volt Switch",
-    "Pain Split"
+    "Pyro Ball",
+    "High Jump Kick",
+    "U-turn",
+    "Gunk Shot"
    ],
    "gender": ""
   },
