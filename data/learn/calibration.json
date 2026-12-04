@@ -1,16 +1,18 @@
 {
  "depth": {
-  "a": 2.0582,
-  "b": 0.1193,
+  "a": 1.1276,
+  "b": 0.0947,
   "adopted": false,
-  "games": 30,
-  "moves": 846,
-  "iters": [],
-  "brierBefore": 0.1511,
-  "brierAfter": 0.1393,
+  "games": 196,
+  "moves": 5600,
+  "iters": [
+   20000
+  ],
+  "brierBefore": 0.1739,
+  "brierAfter": 0.1747,
   "ci95": [
-   -0.0041,
-   0.0256
+   -0.0051,
+   0.0026
   ],
   "fittedAt": "2026-12-04"
  }
