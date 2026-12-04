@@ -1,7 +1,7 @@
 {
  "id": "p202612040410175419",
  "name": "M-Dお試しパ",
- "updatedAt": "2026-12-04T04:25:20.421Z",
+ "updatedAt": "2026-12-04T04:31:12.632Z",
  "precompute": false,
  "mons": [
   {
@@ -89,25 +89,25 @@
    "gender": "F"
   },
   {
-   "species": "Rotom-Heat",
-   "item": "オボン",
-   "ability": "Levitate",
-   "nature": "Bold",
+   "species": "Archaludon",
+   "item": "Assault Vest",
+   "ability": "Stamina",
+   "nature": "Modest",
    "evs": {
     "hp": 32,
     "atk": 0,
-    "def": 32,
-    "spa": 0,
-    "spd": 1,
+    "def": 0,
+    "spa": 22,
+    "spd": 11,
     "spe": 1
    },
    "moves": [
-    "Overheat",
-    "Will-O-Wisp",
-    "Volt Switch",
-    "Pain Split"
+    "Draco Meteor",
+    "Flash Cannon",
+    "Thunderbolt",
+    "Aura Sphere"
    ],
-   "gender": ""
+   "gender": "M"
   },
   {
    "species": "Baxcalibur",
