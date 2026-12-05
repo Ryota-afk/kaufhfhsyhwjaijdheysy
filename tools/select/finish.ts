@@ -4,6 +4,7 @@
 import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { fitPairModel, type TrainTable } from '../../src/select/model.ts';
 import { partyKey } from '../../src/select/key.ts';
+import { TABLE_FAINT } from '../../src/select/cell.ts';
 
 const argRoot = process.argv.indexOf('--root');
 const root = argRoot >= 0 ? process.argv[argRoot + 1] : 'data/precomputed';
@@ -20,6 +21,8 @@ if (existsSync(root)) {
     const latest = [...saved].sort((a, b) => String(b.s.updatedAt).localeCompare(String(a.s.updatedAt)))[0];
     const key = existsSync(pf) ? partyKey(JSON.parse(readFileSync(pf, 'utf8')).mons) : latest?.s.partyKey ?? null;
     for (const { f, s } of saved) {
+      // 死に出しの選び方が今と違う表（2026-12-05 より前の無作為の表）は、一覧にも見積もりにも使わない（作り直すまで、選出の画面はその場の試合で補う）
+      if ((s.ai?.faint ?? 'random') !== TABLE_FAINT) continue;
       index.push({ party, partyKey: s.partyKey, rank: s.team.rank, season: s.team.season, species: s.team.species, level: s.level, done: s.done, games: s.games, value: s.solution?.value ?? null, file: `${party}/${f}` });
       if (s.games > 0 && s.partyKey === key) train.push({ species: s.team.species, stats: { n: s.n, w: s.w } });
     }
