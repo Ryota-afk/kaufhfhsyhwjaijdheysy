@@ -1,0 +1,126 @@
+# OS-4b の実験（docs/plan.md）：選出の表を、今の作り方の試合と、相手の型が見えない前提の試合の2通りで作り、表のずれを見る。
+# 試合を打つのは tools/select/hidden-compare.ts（6分担×300分。1試合ずつ data/experiments/os4b/s<分担>.jsonl に足すので、途中で止まっても続きから打てる）。
+# まとめは tools/select/hidden-analyze.ts（data/experiments/os4b/result.json）。全部の試合（約17万）を打つまで、次の回を自分で予約して続ける。
+# 決まった時刻の実行はない（手で始める）。予約を止めるには、リポジトリの変数 OS4B_CHAIN を off にする。
+name: 見えない前提の表の実験
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: '試合を打つ分数（確かめ用に短くできる。空なら300分）'
+        default: ''
+      chain:
+        description: '終わったら次の回を予約するか（true / false）'
+        default: 'true'
+permissions:
+  contents: write
+concurrency:
+  group: os4b
+  cancel-in-progress: false
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.p.outputs.mode }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        name: 何をするか決める
+        run: |
+          mode=$(node -e "const f=require('fs');const p='data/experiments/os4b/status.json';const s=f.existsSync(p)?JSON.parse(f.readFileSync(p,'utf8')):{};console.error('打った試合: '+(s.finished??0)+'/'+(s.total??'?'));process.stdout.write(s.done?'idle':'run')")
+          echo "すること: $mode"
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+  run:
+    needs: plan
+    if: needs.plan.outputs.mode == 'run'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: vendor/showdown
+          key: showdown-${{ hashFiles('tools/showdown/COMMIT') }}
+      - run: npm run showdown:setup
+      - name: 2通りの試合を打つ（分担 ${{ matrix.shard }}/6）
+        run: |
+          echo "論理コア数: $(nproc)"
+          npx tsx tools/select/hidden-compare.ts --minutes ${{ github.event.inputs.minutes || '300' }} --shard ${{ matrix.shard }} --shards 6
+      - name: 結果をリポジトリに保存
+        if: always()
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add data/experiments/os4b/s${{ matrix.shard }}.jsonl || true
+          if git diff --cached --quiet; then echo '保存するものなし'; exit 0; fi
+          git commit -m "見えない前提の表の実験（分担 ${{ matrix.shard }}、$(date -u '+%Y-%m-%d %H:%M')）"
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            git pull --rebase origin ${{ github.ref_name }} && git push origin HEAD:${{ github.ref_name }} && exit 0
+            sleep $((i * 10))
+          done
+          exit 1
+  fin:
+    needs: [plan, run]
+    if: ${{ !cancelled() && needs.plan.outputs.mode == 'run' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: vendor/showdown
+          key: showdown-${{ hashFiles('tools/showdown/COMMIT') }}
+      - run: npm run showdown:setup
+      - name: 打った試合の数と、今までの試合でのまとめ
+        run: |
+          npx tsx tools/select/hidden-compare.ts --status
+          npx tsx tools/select/hidden-analyze.ts
+      - name: 保存
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add data/experiments/os4b/status.json data/experiments/os4b/result.json || true
+          if git diff --cached --quiet; then echo '保存するものなし'; exit 0; fi
+          git commit -m "見えない前提の表の実験のまとめ（$(date -u '+%Y-%m-%d %H:%M')）"
+          for i in 1 2 3 4 5; do
+            git pull --rebase origin ${{ github.ref_name }} && git push origin HEAD:${{ github.ref_name }} && exit 0
+            sleep $((i * 10))
+          done
+          exit 1
+  next:
+    # 次の回を予約する（まだ全部打てていないときだけ）。手で止められたとき（cancelled）は予約しない
+    needs: [plan, fin]
+    if: ${{ !cancelled() && needs.plan.outputs.mode == 'run' && vars.OS4B_CHAIN != 'off' && github.event.inputs.chain == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - name: 次の回を予約
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          done=$(node -e "const s=JSON.parse(require('fs').readFileSync('data/experiments/os4b/status.json','utf8'));process.stdout.write(String(!!s.done))")
+          if [ "$done" = "true" ]; then echo '全部打ち終わった。予約しない'; exit 0; fi
+          gh workflow run os4b.yml --ref ${{ github.ref_name }} -f chain=true
