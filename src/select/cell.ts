@@ -1,5 +1,7 @@
 // 選出の表の1マス：こちらの「3匹＋先発」と相手の「3匹＋先発」で、AIどうしを対戦させて勝ち負けを数える。
 // どちらのAIも、同時手番の木探索（src/search/mcts.ts）を1手ごとに iters 回だけ回す。両者の型は分かっている前提で打つ。
+// 倒れた後に出すポケモン（死に出し）：'random' は無作為（2026-12-05 までの表はすべてこれ）、'search' は同じ探索で選ぶ（docs/plan.md の OS-4a）。
+// 表は 'search' で作る（2026-12-05 利用者の承認「作り直して」。無作為と2064試合比べて、探索側の勝率0.543）。
 import { search, legalChoices, step } from '../search/mcts.ts';
 
 /** 6匹から3匹の選び方（20通り、番号の小さい順）。 */
@@ -27,7 +29,10 @@ const toShowdown = (m: PlainSet) => ({ name: '', species: m.species, item: m.ite
  * 1試合を打つ。ours / theirs は6匹、rowK / colK は行・列の番号。戻り値：こちらの勝ち 1、負け 0、決着なし 0.5。
  * PS は速さの層を当てた Showdown、clone は速い複製。
  */
-export function playCell(PS: any, FORMAT: string, clone: (b: any) => any, ours: PlainSet[], theirs: PlainSet[], rowK: number, colK: number, iters: number, seed: number): number {
+export type FaintMode = 'random' | 'search';
+/** 選出の表を作る試合の死に出しの選び方。変えたら、保存した表は作り直しになる（tools/select/precompute.ts）、古い表は一覧に載せない（tools/select/finish.ts） */
+export const TABLE_FAINT: FaintMode = 'search';
+export function playCell(PS: any, FORMAT: string, clone: (b: any) => any, ours: PlainSet[], theirs: PlainSet[], rowK: number, colK: number, iters: number, seed: number, faint: [FaintMode, FaintMode] = [TABLE_FAINT, TABLE_FAINT]): number {
   let st = (seed >>> 0) || 1;
   const rand = () => { st = (st * 1664525 + 1013904223) >>> 0; return st / 4294967296; };
   const b = new PS.Battle({ formatid: FORMAT, seed: [seed & 0xffff, (seed >>> 16) & 0xffff, 7, 11].join(',') });
@@ -43,7 +48,22 @@ export function playCell(PS: any, FORMAT: string, clone: (b: any) => any, ours: 
     const list = si === 0 ? r.ours : r.theirs;
     return list[0]?.choice ?? legalChoices(side)[0];
   };
-  for (let guard = 0; guard < 150 && !b.ended; guard++) step(b, choose(0), choose(1), rand);
+  const anySearch = faint[0] === 'search' || faint[1] === 'search';
+  for (let guard = 0; guard < 150 && !b.ended; guard++) {
+    if (anySearch && b.requestState === 'switch') {
+      // 死に出し：両者が同時に選ぶ（片方だけ倒れたときは、もう片方は待つだけ）。探索の根元が交代先を選ぶ節になる
+      const r = search([b], clone, { timeMs: 1e9, maxIters: iters, rand });
+      for (const si of [0, 1] as const) {
+        const side = b.sides[si], req = side.activeRequest;
+        if (!req || req.wait || !req.forceSwitch) continue;
+        const opts = legalChoices(side);
+        const best = (si === 0 ? r.ours : r.theirs).find(x => opts.includes(x.choice))?.choice;
+        b.choose(side.id, faint[si] === 'search' && best ? best : opts[Math.floor(rand() * opts.length)]);
+      }
+      continue;
+    }
+    step(b, choose(0), choose(1), rand, anySearch);
+  }
   if (!b.ended || !b.winner) return 0.5;
   return b.winner === 'p1' ? 1 : 0;
 }

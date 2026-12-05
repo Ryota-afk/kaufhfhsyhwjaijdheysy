@@ -8,6 +8,7 @@ import { partyKey as keyOf, plainSet } from '../../src/select/key.ts';
 import { Worker } from 'node:worker_threads';
 import { loadShowdown, showdownCommit, FORMAT } from '../showdown/load.ts';
 import { emptyStats, nextWork, solveTable, allowedRows, SIZE, type TableStats } from '../../src/select/table.ts';
+import { TABLE_FAINT } from '../../src/select/cell.ts';
 
 const arg = (name: string, d: string) => { const i = process.argv.indexOf(`--${name}`); return i >= 0 ? process.argv[i + 1] : d; };
 const MINUTES = Number(arg('minutes', '10')), SHARD = Number(arg('shard', '0')), SHARDS = Number(arg('shards', '1'));
@@ -15,7 +16,8 @@ const THREADS = Number(arg('threads', String(availableParallelism())));
 const SAVE_EVERY_MS = 3 * 60 * 1000;
 // AI と試合数の設定（docs/select.md の測定で決めた値）。AI の探索の回数か最初の試合数を変えたら、保存済みの表は作り直しになる。
 // 試合を足す段階（levels）は、増やしても前の試合をそのまま使い、続きから足す（2026-11-28、利用者の承認で 16,32 → 16,32,64,128）
-const AI = { iters: Number(arg('iters', '100')), n0: Number(arg('n0', '4')), levels: arg('levels', '16,32,64,128').split(',').filter(Boolean).map(Number) };
+// faint：死に出しの選び方（src/select/cell.ts の TABLE_FAINT）。変えたら作り直し
+const AI = { iters: Number(arg('iters', '100')), n0: Number(arg('n0', '4')), levels: arg('levels', '16,32,64,128').split(',').filter(Boolean).map(Number), faint: TABLE_FAINT };
 // 保存先（確かめ用に別の場所へ書ける）
 const OUT = arg('out', 'data/precomputed');
 const deadline = Date.now() + MINUTES * 60 * 1000;
@@ -66,7 +68,7 @@ function load(party: any, team: any): Saved {
     return fresh;
   }
   // パーティを直した、または AI の設定を変えたときは作り直す
-  if (s.partyKey !== partyKey(party) || s.ai?.iters !== AI.iters || s.ai?.n0 !== AI.n0) { console.log(`作り直し：${f}（パーティか AI の設定が変わった）`); return fresh; }
+  if (s.partyKey !== partyKey(party) || s.ai?.iters !== AI.iters || s.ai?.n0 !== AI.n0 || (s.ai?.faint ?? 'random') !== AI.faint) { console.log(`作り直し：${f}（パーティか AI の設定が変わった）`); return fresh; }
   // 段階だけが違う：前の試合はそのまま使い、今の段階で続きから足す
   if (JSON.stringify(s.ai.levels) !== JSON.stringify(AI.levels)) { s.ai = AI; s.done = false; }
   return s;

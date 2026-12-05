@@ -103,6 +103,9 @@ for (let g = 0; g < GAMES; g++) {
       ourMega: lines.some(l => l.startsWith('|-mega|p1a')), oppMega: lines.some(l => l.startsWith('|-mega|p2a')),
       after: { ourActive, ourHp: b.sides[0].active[0].hp, ourStatus: (b.sides[0].active[0].status || '') as StatusID, oppActive: oppActiveIdx, oppHpPct: shownPercent(s1.hp, s1.maxhp), oppStatus: (s1.status || '') as StatusID, ourHps },
     };
+    // 技が外れたか（画面に「当たらなかった」と出るので、利用者は「外れた」を押す。src/learn/viewer.ts と同じ）。技を出した側だけに入れる
+    if (oursAct.kind === 'move') input.ourMissed = lines.some(l => l.startsWith('|-miss|p1a'));
+    if (opp.kind === 'move') input.oppMissed = lines.some(l => l.startsWith('|-miss|p2a'));
     // 利用者が「今の状態」欄を画面どおりに直した、という前提で、見えるものは本当の値を渡す
     const boostsOf = (p: any): Record<string, number> => Object.fromEntries(Object.entries(p.boosts as Record<string, number>).filter(([, v]) => v));
     const condOf = (side: any) => { const c: any = {}; for (const k of ['stealthrock', 'spikes', 'toxicspikes', 'stickyweb', 'reflect', 'lightscreen', 'auroraveil', 'tailwind']) if (side.sideConditions[k]) c[k] = side.sideConditions[k].layers ?? 1; return c; };
