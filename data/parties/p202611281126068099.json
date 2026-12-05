@@ -1,7 +1,7 @@
 {
  "id": "p202611281126068099",
  "name": "受けパ",
- "updatedAt": "2026-11-28T11:35:19.794Z",
+ "updatedAt": "2026-12-05T11:39:31.339Z",
  "precompute": false,
  "mons": [
   {
@@ -27,7 +27,7 @@
   },
   {
    "species": "Toxapex",
-   "item": "シュカ",
+   "item": "Shuca Berry",
    "ability": "Regenerator",
    "nature": "Bold",
    "evs": {
