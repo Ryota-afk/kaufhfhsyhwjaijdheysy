@@ -20,16 +20,19 @@ if (existsSync(root)) {
     // パーティのファイルがないとき（確かめ用）は、いちばん新しい表のパーティの目印を使う
     const latest = [...saved].sort((a, b) => String(b.s.updatedAt).localeCompare(String(a.s.updatedAt)))[0];
     const key = existsSync(pf) ? partyKey(JSON.parse(readFileSync(pf, 'utf8')).mons) : latest?.s.partyKey ?? null;
+    // 死に出しの選び方が今と違う表（2026-12-05 より前の、死に出しが無作為の表）は「古い作り方の表」として一覧に載せる（faint）。
+    // 相性の見積もりは、今の作り方の表がそのパーティに1つでもあればそれだけで、なければ古い作り方の表で作る
+    // （2026-12-05 利用者の承認「よろしい」。作り直しが止まって今の作り方の表が0になり、選出の画面が勝率50%の決め打ちになっていたため）
+    const isNew = (s: any) => (s.ai?.faint ?? 'random') === TABLE_FAINT;
+    const anyNew = saved.some(({ s }) => isNew(s) && s.games > 0 && s.partyKey === key);
     for (const { f, s } of saved) {
-      // 死に出しの選び方が今と違う表（2026-12-05 より前の無作為の表）は、一覧にも見積もりにも使わない（作り直すまで、選出の画面はその場の試合で補う）
-      if ((s.ai?.faint ?? 'random') !== TABLE_FAINT) continue;
-      index.push({ party, partyKey: s.partyKey, rank: s.team.rank, season: s.team.season, species: s.team.species, level: s.level, done: s.done, games: s.games, value: s.solution?.value ?? null, file: `${party}/${f}` });
-      if (s.games > 0 && s.partyKey === key) train.push({ species: s.team.species, stats: { n: s.n, w: s.w } });
+      index.push({ party, partyKey: s.partyKey, rank: s.team.rank, season: s.team.season, species: s.team.species, level: s.level, done: s.done, games: s.games, value: s.solution?.value ?? null, faint: s.ai?.faint ?? 'random', file: `${party}/${f}` });
+      if (s.games > 0 && s.partyKey === key && isNew(s) === anyNew) train.push({ species: s.team.species, stats: { n: s.n, w: s.w } });
     }
     const t0 = Date.now();
     const model = fitPairModel(train);
-    writeFileSync(`${dir}/model.json`, JSON.stringify({ partyKey: key, ...model, W: round(model.W), V: round(model.V), b: Math.round(model.b * 1e4) / 1e4, fittedAt: new Date().toISOString() }));
-    console.log(`${party}：表 ${train.length}、試合 ${model.games}、相性の見積もりを作った（${((Date.now() - t0) / 1000).toFixed(1)}秒）`);
+    writeFileSync(`${dir}/model.json`, JSON.stringify({ partyKey: key, faint: anyNew ? TABLE_FAINT : 'random', ...model, W: round(model.W), V: round(model.V), b: Math.round(model.b * 1e4) / 1e4, fittedAt: new Date().toISOString() }));
+    console.log(`${party}：表 ${train.length}（${anyNew ? '今の作り方' : '古い作り方'}）、試合 ${model.games}、相性の見積もりを作った（${((Date.now() - t0) / 1000).toFixed(1)}秒）`);
   }
   writeFileSync(`${root}/index.json`, JSON.stringify({ updatedAt: new Date().toISOString(), tables: index.sort((a, b) => a.rank - b.rank) }));
 }
