@@ -6,6 +6,7 @@
 //   でたらめ        ：3匹の組20通りが同じ確率
 //   でたらめ（メガ1）：相手のメガストーン持ち（型の候補でいちばん多い持ち物）がちょうど1匹の組だけ、同じ確率
 //   控えの予想      ：対戦中の控えの予想（src/infer/bench.ts の BenchModel。記事の選出の傾向。B では、その構築自身の記事を外して作る）
+//   人の選び方      ：src/select/human.ts（docs/plan.md の OS-2）。記事の選出から学ぶ。B では、その構築（同じ6匹の構築も）を外して学ぶ
 //   選出の画面      ：選出の画面の「読み合いで釣り合う相手の選び方」（保存した表、なければ近い構築からの見積もり。その場の試合は打たない）
 // 物差し：正解の3匹に付けた確率、予測の上位3匹（1匹ずつの選ばれやすさの順）の当たり数、先発に付けた確率。
 // 幅は、正解データを引き直して（3000回）出す。
@@ -19,6 +20,8 @@ import { solveTable, emptyStats, allowedRows, SIZE } from '../../src/select/tabl
 import { pickOf } from '../../src/select/cell.ts';
 import { partyKey } from '../../src/select/key.ts';
 import { likelySet } from '../../src/select/likely.ts';
+import { fitHuman, predictHuman, ruleTable, type HumanOpts } from '../../src/select/human.ts';
+import { articleData, ctx as hctx, megaProb } from './human-data.ts';
 
 const WRITE = process.argv.includes('--write');
 const toID = (s: string) => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -102,6 +105,18 @@ function screenPred(v: PartyVer, oppSpecies: string[]): { pred: Pred; basis: str
   return { pred: { trio, lead }, basis };
 }
 
+// 人の選び方（OS-2）。式の部品と強さは tools/select/human-cv.ts で決めたもの
+const HUMAN_OPTS: HumanOpts = JSON.parse(process.env.HUMAN_OPTS ?? '{"pair":false}');
+const art = articleData(teams7, sels7);
+const humanFull = fitHuman(hctx, art.rows, ruleTable(hctx, art.rules), HUMAN_OPTS);
+const humanLoo = new Map<string, ReturnType<typeof fitHuman>>();
+function humanPred(team: string[], mega: number[], ours: string[], leaveGroup?: string): Pred {
+  let m = humanFull;
+  if (leaveGroup) { if (!humanLoo.has(leaveGroup)) humanLoo.set(leaveGroup, fitHuman(hctx, art.rows.filter(r => r.group !== leaveGroup), ruleTable(hctx, art.rules.filter(r => r.group !== leaveGroup)), HUMAN_OPTS)); m = humanLoo.get(leaveGroup)!; }
+  const p = predictHuman(hctx, m, team, mega, ours);
+  return { trio: p.trio, lead: p.lead };
+}
+
 // 物差し
 interface Score { pTrio: number | null; pSeen: number; hits: number | null; pLead: number | null; leadTop: number | null }
 function score(pred: Pred, seen: number[], lead: number | null, complete: boolean): Score {
@@ -129,7 +144,7 @@ for (const f of readdirSync('data/logs').filter(f => f.endsWith('.json')).sort()
   const v = versionOf(ours, Date.parse(d.startedAt ?? d.endedAt ?? '') || Date.now());
   const sp = v ? screenPred(v, opp) : null;
   casesA.push({ name: f, seen: sv, lead, complete: sv.length === 3, note: `${d.partyName}${sp ? '・' + sp.basis : v ? '・表なし' : '・パーティの中身が見つからない'}`,
-    preds: { 'でたらめ': uniformPred(), 'でたらめ（メガ1）': uniformMegaPred(oppMega(opp)), '控えの予想': benchPred(opp, (v?.mons ?? ours).map((m: any) => toID(m.species))), '選出の画面': sp?.pred ?? null } });
+    preds: { 'でたらめ': uniformPred(), 'でたらめ（メガ1）': uniformMegaPred(oppMega(opp)), '控えの予想': benchPred(opp, (v?.mons ?? ours).map((m: any) => toID(m.species))), '人の選び方': humanPred(opp.map(toID), opp.map(id => megaProb(priors.species?.[toID(id)])), (v?.mons ?? ours).map((m: any) => toID(m.species))), '選出の画面': sp?.pred ?? null } });
 }
 
 // B. 記事の基本選出（3匹とも決まっているもの）。こちらは表のあるパーティの中身（その構築との表がある中身だけ）
@@ -145,7 +160,7 @@ for (const sel of sels7) {
   const v = versions.find(x => tablesFor(x).some(t => t.species.map(toID).sort().join(',') === [...opp].sort().join(',')));
   const sp = v ? screenPred(v, team.mons.map((m: any) => m.species)) : null;
   casesB.push({ name: `M-7 ${sel.rank}位`, seen: trio, lead, complete: true, note: sp ? sp.basis : '表なし',
-    preds: { 'でたらめ': uniformPred(), 'でたらめ（メガ1）': uniformMegaPred(team.mons.map((m: any, i: number) => isMegaItem(m.item) ? i : -1).filter((i: number) => i >= 0)), '控えの予想（その構築の記事を外す）': benchPred(opp, v ? v.mons.map((m: any) => toID(m.species)) : [], sel.rank), '選出の画面': sp?.pred ?? null } });
+    preds: { 'でたらめ': uniformPred(), 'でたらめ（メガ1）': uniformMegaPred(team.mons.map((m: any, i: number) => isMegaItem(m.item) ? i : -1).filter((i: number) => i >= 0)), '控えの予想（その構築の記事を外す）': benchPred(opp, v ? v.mons.map((m: any) => toID(m.species)) : [], sel.rank), '人の選び方（その構築の記事を外す）': humanPred(opp, team.mons.map((m: any) => (isMegaItem(m.item) ? 1 : 0)), v ? v.mons.map((m: any) => toID(m.species)) : [], [...opp].sort().join(',')), '選出の画面': sp?.pred ?? null } });
 }
 
 // まとめ（引き直しで幅）
@@ -169,6 +184,24 @@ function summarize(cases: Case[], name: string) {
   out.push('', '</details>', '');
   return out.join('\n');
 }
+// 2つの予測の差（同じ正解データどうし）。3匹とも分かるときは正解の組の確率、一部だけ見えたときは見えたポケモンを全部含む組の確率
+function paired(cases: Case[], a: string, b: string, label: string) {
+  const d: number[] = [];
+  for (const c of cases) { const pa = c.preds[a], pb = c.preds[b]; if (!pa || !pb) continue; const sa = score(pa, c.seen, c.lead, c.complete), sb = score(pb, c.seen, c.lead, c.complete); d.push((sa.pTrio ?? sa.pSeen) - (sb.pTrio ?? sb.pSeen)); }
+  if (!d.length) return `| ${label} | 0 | — | — |`;
+  const bs: number[] = []; for (let k = 0; k < 3000; k++) { let s = 0; for (let i = 0; i < d.length; i++) s += d[Math.floor(rnd() * d.length)]; bs.push(s / d.length); }
+  bs.sort((x, y) => x - y);
+  const pc = (x: number) => `${x >= 0 ? '+' : ''}${(x * 100).toFixed(1)}`;
+  return `| ${label} | ${d.length} | ${pc(d.reduce((x, y) => x + y, 0) / d.length)} | ${pc(bs[75])}〜${pc(bs[2925])} |`;
+}
+const HB = '人の選び方（その構築の記事を外す）';
+const pairedTable = ['### C. 人の選び方 − 選出の画面（同じ正解データどうしの差、ポイント）', '',
+  '3匹とも分かるときは正解の組に付けた確率の差、一部だけ見えたときは見えたポケモンを全部含む組の確率の差。完成条件は、幅が0をまたがずに＋であること。', '',
+  '| 正解データ | 件数 | 差の平均 | 95%の幅 |', '|---|---|---|---|',
+  paired(casesA, '人の選び方', '選出の画面', 'A. 対戦記録'),
+  paired(casesB, HB, '選出の画面', 'B. 記事の基本選出'),
+  paired([...casesA.map(c => ({ ...c, preds: { h: c.preds['人の選び方'], s: c.preds['選出の画面'] } })), ...casesB.map(c => ({ ...c, preds: { h: c.preds[HB], s: c.preds['選出の画面'] } }))], 'h', 's', 'A と B を合わせる'),
+  '', `人の選び方の式の設定：${JSON.stringify(HUMAN_OPTS)}`, ''].join('\n');
 const report = [
   '# 相手の選出の予測の答え合わせ（tools/select/opp-eval.ts）', '',
   `作った日：${new Date().toISOString().slice(0, 10)}。docs/plan.md の OS-1。`, '',
@@ -177,6 +210,7 @@ const report = [
   '選出の画面の予測は、その場の試合を打たない（保存した表、または近い構築からの見積もりだけ）。', '',
   summarize(casesA, 'A. 対戦記録（相手が実際に出したポケモン）'),
   summarize(casesB, 'B. 記事の基本選出（その構築の「いつもの3匹」）'),
+  pairedTable,
 ].join('\n');
 console.log(report);
 if (WRITE) { writeFileSync('docs/opp-eval.md', report + '\n'); console.error('docs/opp-eval.md に書いた'); }
