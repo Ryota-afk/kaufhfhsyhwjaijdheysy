@@ -2,10 +2,12 @@
 // 足す決まり：勝率0.52以上、かつ勝率−2×誤差>0.5（指示文 4-5. の設定の比べと同じ）、かつ1000試合以上。同じ構築が複数の分担で見つかったら試合を合わせる。
 // 終わる決まり（docs/plan.md の MT-2）：1回で1つも足せなかった。または100回。または最初の回のまとめから3日。
 // 使い方：npx tsx tools/meta/step.ts（data/meta/search/eval/i<回>-*.txt を読み、data/meta/search/state.json を書く）
+// あわせて、対戦中の推定に使う見つけた構築の使われ方 data/meta/prior.json を書く（MT-4、src/meta/prior.ts）
 import { readFileSync, writeFileSync, readdirSync, existsSync, mkdirSync } from 'node:fs';
 import { type PoolSet } from '../../src/meta/team.ts';
 import { type MetaModel } from '../../src/meta/model.ts';
 import { metaNash } from '../../src/meta/search.ts';
+import { buildMetaPrior } from '../../src/meta/prior.ts';
 import { readState, STATE } from './state.ts';
 
 export const RULE = { rate: 0.52, minGames: 1000, maxIters: 100, maxDays: 3 };
@@ -54,5 +56,6 @@ else if (state.iter >= RULE.maxIters) state.done = `${RULE.maxIters}回で打ち
 else if (days >= RULE.maxDays) state.done = `${RULE.maxDays}日で打ち切り`;
 mkdirSync('data/meta/search', { recursive: true });
 writeFileSync(STATE, JSON.stringify(state, null, 1) + '\n');
+if (files.length) writeFileSync('data/meta/prior.json', JSON.stringify(buildMetaPrior(model, pool, state.population.map(p => p.team), nash.w)));
 for (const c of cands) console.log(`${c.added ? '足す' : '足さない'}：${c.species.join('・')} 勝率 ${c.rate}（誤差 ${c.se}、${c.games}試合、式の値 ${c.model}）`);
 console.log(`集まり ${before} → ${state.population.length}${state.done ? `。終わり：${state.done}` : ''}`);

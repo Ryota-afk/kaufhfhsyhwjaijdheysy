@@ -92,3 +92,52 @@ import { pairValue, metaNash, bestResponse, valueVs, legalTeam } from '../src/me
     assert.ok(br.value > 0.5);
   });
 }
+
+import { buildMetaPrior, applyMetaPrior, metaSetKey, META_MIX } from '../src/meta/prior.ts';
+import { BenchModel } from '../src/infer/bench.ts';
+{
+  test('見つけた構築の型の割合：使われた型に寄り、型の重みの合計は変わらない（MT-4）', () => {
+    const A = { w: 3, item: 'Leftovers', ability: 'X', nature: 'Calm', evs: {} as any, moves: ['a', 'b', 'c', 'd'] };
+    const B = { w: 1, item: 'Life Orb', ability: 'X', nature: 'Calm', evs: {} as any, moves: ['a', 'b', 'c', 'e'] };
+    const C = { w: 1, item: 'Choice Scarf', ability: 'X', nature: 'Calm', evs: {} as any, moves: ['a', 'b', 'c', 'f'] }; // 見つけた構築の型の候補にない型
+    const priors = { species: { foo: { name: 'Foo', seedCount: 5, otherWeight: 0.3, seed: [A, B, C], generic: [] }, bar: { name: 'Bar', seedCount: 1, otherWeight: 0.5, seed: [A], generic: [] } } } as any;
+    const mp = { teams: 1, sets: { foo: { [metaSetKey(A)]: 0, [metaSetKey(B)]: 0.7 } }, rates: {}, updatedAt: '' };
+    const out = applyMetaPrior(priors, mp);
+    const [a, b, c] = out.species.foo.seed.map((s: any) => s.w);
+    // A と B の合計 4 は変えず、中の割合を 0.9×使われ方 ＋ 0.1×今の割合 にする：B = 0.9×1 ＋ 0.1×0.25
+    assert.ok(Math.abs(a + b - 4) < 1e-9);
+    assert.ok(Math.abs(b / 4 - (META_MIX * 1 + (1 - META_MIX) * 0.25)) < 1e-9);
+    assert.equal(c, 1);
+    assert.equal(out.species.foo.otherWeight, 0.3);
+    assert.equal(out.species.bar, priors.species.bar); // 見つけた構築に出ない種族は今のまま
+    assert.equal(applyMetaPrior(priors, null), priors);
+  });
+
+  test('見つけた構築の使われ方：型の使われ方は構築の使われ方の合計、選出に入る割合は0〜1で3匹分（MT-4）', () => {
+    const n = pool.length;
+    const m: MetaModel = { d: 0, n, bias: 0, s: pool.map((_, i) => ((i * 37) % 101) / 100 - 0.5), l: new Array(n).fill(0), u: [], v: [] };
+    let st = 5; const rand = () => { st = (st * 16807) % 2147483647; return st / 2147483647; };
+    const teams = [randomTeam(pool, rand)!, randomTeam(pool, rand)!];
+    const mp = buildMetaPrior(m, pool, teams, [0.75, 0.25]);
+    assert.equal(mp.teams, 2);
+    const sid = (id: number) => pool[id].species.toLowerCase().replace(/[^a-z0-9]/g, '');
+    for (const id of teams[0]) assert.ok(mp.sets[sid(id)][metaSetKey(pool[id])] >= 0.75 - 1e-4);
+    // 同じ種族のほかの型の候補は、使われ方0で表に入る
+    const other = pool.find(s => sid(s.id) === sid(teams[0][0]) && metaSetKey(s) !== metaSetKey(pool[teams[0][0]]));
+    if (other && !teams[1].includes(other.id)) assert.equal(mp.sets[sid(teams[0][0])][metaSetKey(other)], 0);
+    // 1つの構築の6匹の「選出に入る割合」の合計は3（種族が2つの構築で重なると平均されるので、重ならない構築で見る）
+    const only0 = teams[0].filter(id => !teams[1].some(j => sid(j) === sid(id)));
+    for (const id of only0) assert.ok(mp.rates[sid(id)] >= 0 && mp.rates[sid(id)] <= 1);
+    if (only0.length === 6) assert.ok(Math.abs(teams[0].reduce((a, id) => a + mp.rates[sid(id)], 0) - 3) < 1e-3);
+  });
+
+  test('選出に入る割合：見つけた構築の割合を記事の割合の代わりに使う（MT-4）', () => {
+    const plainBm = new BenchModel([], []);
+    assert.equal(plainBm.speciesRate('Garchomp'), 0.5);
+    const bm = new BenchModel([], [], undefined, { garchomp: 0.9 });
+    assert.ok(Math.abs(bm.speciesRate('Garchomp') - 0.9) < 1e-12);
+    // 対戦記録の数え（選出に入った確率の合計1、出会った1回）は、その上に1件分として足す：(0.9×1 ＋ 1) / 2
+    const bm2 = new BenchModel([], [], { rates: { garchomp: [1, 1] }, teams: {} }, { garchomp: 0.9 });
+    assert.ok(Math.abs(bm2.speciesRate('Garchomp') - 0.95) < 1e-12);
+  });
+}

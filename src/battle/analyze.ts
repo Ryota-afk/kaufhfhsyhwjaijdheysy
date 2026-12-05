@@ -10,6 +10,7 @@ void clueAbility;
 import { makeCalc, shownPercent, type Residual } from '../infer/calc.ts';
 import { BenchModel } from '../infer/bench.ts';
 import { mergePriors, type Learned } from '../learn/merge.ts';
+import { applyMetaPrior, type MetaPrior } from '../meta/prior.ts';
 
 const toID = (s: string) => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -74,12 +75,13 @@ export interface ReplaceInput { ourTo?: number; oppTo?: number; ourHps?: number[
 interface OppMonState { seen: boolean; hpPct: number; status: StatusID; fainted: boolean }
 
 /** learned：対戦記録から数えた型の割合と選出の傾向（data/priors/learned.json）。あれば最初の確率に混ぜる。 */
-export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Record<string, PriorEntry> }, teams: any[], selections: any[], learned?: Learned | null) {
-  const priors = mergePriors(basePriors, learned);
+/** meta：見つけた構築の使われ方（docs/plan.md の MT-4、data/meta/prior.json）。あれば型の割合と選出に入る割合をそれに寄せる（対戦記録の数えはその上に混ぜる）。 */
+export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Record<string, PriorEntry> }, teams: any[], selections: any[], learned?: Learned | null, meta?: MetaPrior | null) {
+  const priors = mergePriors(applyMetaPrior(basePriors, meta), learned);
   const Runner = makeRunner(PS, FORMAT);
   const dex = PS.Dex.forFormat(FORMAT);
   const calc = makeCalc(PS, FORMAT);
-  const bench = new BenchModel(teams, selections, learned?.bench);
+  const bench = new BenchModel(teams, selections, learned?.bench, meta?.rates);
   /** 今の特性：メガシンカしていればメガシンカ後の姿の特性（Showdown のメガストーンの megaStone から姿を引く）。 */
   const abilityNow = (m: { set: MonSet; mega?: boolean }): string => {
     if (!m.mega) return m.set.ability;

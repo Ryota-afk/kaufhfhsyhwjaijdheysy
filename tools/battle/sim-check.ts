@@ -141,7 +141,8 @@ for (let g = 0; g < GAMES; g++) {
       if (!an.opp[i].seen) continue;
       const tset = team.mons[i];
       const post = an.sets[i].posterior();
-      const idx = an.sets[i].cands.findIndex(c => !c.generic && toID(c.item) === toID(tset.item) && toID(c.nature) === toID(tset.nature) && JSON.stringify(c.evs) === JSON.stringify(tset.evs) && c.moves.every(m => tset.moves.map(toID).includes(toID(m))));
+      // 特性も比べる（特性だけが違う同じ型の候補があると、違う特性の候補を本当の型とみなし、特性が見えて正しく消えたのを「消えた」と数えていた。2026-12-05、種155のポットデス）
+      const idx = an.sets[i].cands.findIndex(c => !c.generic && toID(c.item) === toID(tset.item) && toID(c.ability) === toID(tset.ability) && toID(c.nature) === toID(tset.nature) && JSON.stringify(c.evs) === JSON.stringify(tset.evs) && c.moves.every(m => tset.moves.map(toID).includes(toID(m))));
       if (!post || idx < 0 || post[idx] <= 0) {
         lost++;
         if (problems.length < 60) {

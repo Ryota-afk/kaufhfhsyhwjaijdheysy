@@ -13,6 +13,7 @@ import { partyKey, plainSet } from '../select/key.ts';
 import { predictCell } from '../select/model.ts';
 import { likelySet } from '../select/likely.ts';
 import { mergePriors } from '../learn/merge.ts';
+import { applyMetaPrior, type MetaPrior } from '../meta/prior.ts';
 import { DEFAULT_SETTINGS, type SearchSettings } from '../learn/decide.ts';
 import { top3 } from '../search/mcts.ts';
 import { pickCalibration, calibrateRows, type Calibration } from '../search/calibrate.ts';
@@ -158,17 +159,24 @@ let selectGen = 0;
 let selectWorkers: Worker[] | null = null;
 let selectReady: Promise<void> | null = null;
 /**
- * 相手の選出の傾向（上位構築の記事から。対戦中の記録係と同じ src/infer/bench.ts）を、選出の表の列（相手の3匹＋先発）の重みにする。
+ * 相手の選出の傾向（上位構築の記事から。見つけた構築の使われ方 data/meta/prior.json があれば、種族の選出に入る割合はそれから。対戦中の記録係と同じ src/infer/bench.ts）を、選出の表の列（相手の3匹＋先発）の重みにする。
  * 記事には先発が書かれていないことが多いので、先発は3匹から同じ割合と仮定する（推定）。species は表の列の並びの相手の6匹。
  */
-let benchModel: Promise<BenchModel | null> | null = null;
+let benchModel: Promise<{ bm: BenchModel; meta: boolean } | null> | null = null;
+/** 選出の傾向が、見つけた構築の使われ方から作ったものか（画面の言葉を変える） */
+let tendencyFromMeta = false;
+/** 見つけた構築の使われ方（docs/plan.md の MT-4、data/meta/prior.json）。まだなければ null */
+let metaPriorP: Promise<MetaPrior | null> | null = null;
+const metaPrior = () => (metaPriorP ??= fetchJson(`${base}data/meta/prior.json`));
 async function tendencyWeights(species: string[], ourJa: string[]): Promise<number[] | null> {
   benchModel ??= (async () => {
-    const [teams, sels, learned] = await Promise.all([fetchJson(`${base}data/seed/teams_m7.json`), fetchJson(`${base}data/seed/selections_m7.json`), fetchJson(`${base}data/priors/learned.json`)]);
-    return teams && sels ? new BenchModel(teams, sels, learned?.bench) : null;
+    const [teams, sels, learned, meta] = await Promise.all([fetchJson(`${base}data/seed/teams_m7.json`), fetchJson(`${base}data/seed/selections_m7.json`), fetchJson(`${base}data/priors/learned.json`), metaPrior()]);
+    return teams && sels ? { bm: new BenchModel(teams, sels, learned?.bench, meta?.rates), meta: !!meta } : null;
   })();
-  const bm = await benchModel;
-  if (!bm) return null;
+  const got = await benchModel;
+  if (!got) return null;
+  const bm = got.bm;
+  tendencyFromMeta = got.meta;
   const w = new Array(SIZE).fill(0);
   for (const [k, v] of bm.prior(species, ourJa)) { const t = k.split(',').map(Number); for (const lead of t) w[cellIndex(t, lead)] += v / 3; }
   return w;
@@ -217,7 +225,7 @@ async function computeSelection(p: any, ids: string[]) {
   if (basis.length) {
     sol = solveTable(stats, prior, 0.01, allowed);
   } else {
-    const priors = mergePriors(await fetchJson(`${base}data/priors/sets.json`), await fetchJson(`${base}data/priors/learned.json`));
+    const priors = mergePriors(applyMetaPrior(await fetchJson(`${base}data/priors/sets.json`), await metaPrior()), await fetchJson(`${base}data/priors/learned.json`));
     theirs = ids.map(id => likelySet(priors?.species?.[id]));
     if (theirs.some(x => !x)) { el.innerHTML = `<p class="warn">型の候補がない相手がいるため、選出を計算できません：${esc(ids.filter((_, i) => !theirs[i]).map(id => jn('species', id)).join('、'))}</p>`; return; }
     basis.push(prior ? `近い構築からの見積もり（保存した表 ${model.tables}個・${model.games}試合から作った相性）` : '保存した表も近い構築の結果もありません（確率はあてになりません）');
@@ -261,8 +269,8 @@ async function computeSelection(p: any, ids: string[]) {
   document.querySelectorAll<HTMLInputElement>('.s-pick').forEach(x => { x.checked = pk.trio.includes(Number(x.dataset.i)); });
   document.querySelectorAll<HTMLInputElement>('input[name="s-lead"]').forEach(x => { x.checked = Number(x.value) === pk.lead; });
   el.innerHTML = `<p><strong>くじの結果：${name(pick)}</strong>（準備欄に入れました。選び直してもかまいません）</p>
-    <table><tr><th>選出（3匹）</th><th>確率</th><th>記事の傾向に対する勝率</th></tr>${rows.map((r: any) => { const v = vsTend(r.i); return `<tr${r.i === pick ? ' class="hl"' : ''}><td>${name(r.i)}</td><td>${Math.round(r.x * 100)}%</td><td>${v === null ? '－' : `${Math.round(v * 100)}%`}</td></tr>`; }).join('')}</table>
-    <p class="muted">記事の傾向に対する勝率：相手が上位構築の記事に多い選び方で選出してきたときの勝率（先発は3匹から同じ割合と仮定）。確率の列は、相手がこちらの確率を読んで最善に選ぶ前提の釣り合いの選び方。</p>
+    <table><tr><th>選出（3匹）</th><th>確率</th><th>${tendencyFromMeta ? '見つけた構築の傾向' : '記事の傾向'}に対する勝率</th></tr>${rows.map((r: any) => { const v = vsTend(r.i); return `<tr${r.i === pick ? ' class="hl"' : ''}><td>${name(r.i)}</td><td>${Math.round(r.x * 100)}%</td><td>${v === null ? '－' : `${Math.round(v * 100)}%`}</td></tr>`; }).join('')}</table>
+    <p class="muted">${tendencyFromMeta ? '見つけた構築の傾向に対する勝率：相手の6匹それぞれが選出に入る割合を、裏の計算で見つけた強い構築での割合（上位構築の記事と同じ6匹のときは記事の選出）にして選出してきたときの勝率' : '記事の傾向に対する勝率：相手が上位構築の記事に多い選び方で選出してきたときの勝率'}（先発は3匹から同じ割合と仮定）。確率の列は、相手がこちらの確率を読んで最善に選ぶ前提の釣り合いの選び方。</p>
     <p class="muted">釣り合いの勝率 ${Math.round(sol.value * 100)}%（相手がこちらの確率を読んで一番よい選出をしても、この勝率が見込める）。もとにしたもの：${basis.map(esc).join('、')}。</p>`;
 }
 
@@ -1109,7 +1117,7 @@ async function main() {
   const ls = await fetchJson(`${base}data/learn/settings.json`);
   if (ls?.settings) searchSettings = { ...DEFAULT_SETTINGS, ...ls.settings };
   calibration = pickCalibration(await fetchJson(`${base}data/learn/calibration.json`), searchSettings.mode);
-  await ask({ type: 'load', priorsUrl: `${base}data/priors/sets.json`, teamsUrl: `${base}data/seed/teams_m7.json`, selectionsUrl: `${base}data/seed/selections_m7.json`, learnedUrl: `${base}data/priors/learned.json` });
+  await ask({ type: 'load', priorsUrl: `${base}data/priors/sets.json`, teamsUrl: `${base}data/seed/teams_m7.json`, selectionsUrl: `${base}data/seed/selections_m7.json`, learnedUrl: `${base}data/priors/learned.json`, metaUrl: `${base}data/meta/prior.json` });
   await refresh();
 }
 (window as any).__battle = { get doc() { return doc; }, get view() { return view; }, get result() { return result; }, get searching() { return searching; } };

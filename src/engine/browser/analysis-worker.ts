@@ -23,7 +23,9 @@ self.onmessage = async (ev: MessageEvent) => {
       const [priors, teams, selections] = await Promise.all([msg.priorsUrl, msg.teamsUrl, msg.selectionsUrl].map((u: string) => fetch(u, { cache: 'no-cache' }).then(r => r.json())));
       // 対戦記録から数えた割合（まだ記録がなければ、ないまま）
       const learned = msg.learnedUrl ? await fetch(msg.learnedUrl, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null) : null;
-      AnalyzerClass = makeAnalyzer(PS, FORMAT, priors, teams, selections, learned);
+      // 見つけた構築の使われ方（docs/plan.md の MT-4。まだなければ、ないまま）
+      const meta = msg.metaUrl ? await fetch(msg.metaUrl, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null) : null;
+      AnalyzerClass = makeAnalyzer(PS, FORMAT, priors, teams, selections, learned, meta);
       (self as any).postMessage({ type: 'load' });
     } else if (msg.type === 'replay') {
       // 対戦の記録（準備・始まり・各ターン・状態の直し）を最初から当て直す
