@@ -1,7 +1,7 @@
 {
  "id": "p202612041349491330",
  "name": "M-D 初期結論パ",
- "updatedAt": "2026-12-05T11:39:19.139Z",
+ "updatedAt": "2026-12-05T13:11:17.419Z",
  "precompute": true,
  "mons": [
   {
@@ -89,23 +89,23 @@
    "gender": "M"
   },
   {
-   "species": "Baxcalibur",
+   "species": "Archaludon",
    "item": "Weakness Policy",
-   "ability": "Thermal Exchange",
-   "nature": "Adamant",
+   "ability": "Sturdy",
+   "nature": "Modest",
    "evs": {
-    "hp": 32,
-    "atk": 32,
+    "hp": 2,
+    "atk": 0,
     "def": 0,
-    "spa": 0,
+    "spa": 32,
     "spd": 0,
-    "spe": 2
+    "spe": 32
    },
    "moves": [
-    "Icicle Crash",
-    "Ice Shard",
-    "Glaive Rush",
-    "Earthquake"
+    "Draco Meteor",
+    "Flash Cannon",
+    "Thunderbolt",
+    "Stealth Rock"
    ],
    "gender": "M"
   },
