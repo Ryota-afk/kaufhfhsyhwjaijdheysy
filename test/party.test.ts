@@ -33,6 +33,21 @@ test('検査：同じポケモン・同じ持ち物・能力ポイントの合�
   assert.match(texts, /同じポケモンは1匹まで/);
 });
 
+test('入力の確認：名前が分からない持ち物を知らせる（「オボン」のまま保存されて、持ち物なしで計算されていた）', () => {
+  const mons: PartyMon[] = screen.map((m: any) => ({ species: m.species, item: m.item, ability: m.ability, nature: m.nature, evs: { ...m.evs }, moves: [...m.moves] }));
+  const info = (s: string) => {
+    const sp = dex.species[toID(s)]; if (!sp) return undefined;
+    return { baseStats: sp.baseStats, abilities: Object.values(sp.abilities) as string[], movepool: new Set<string>(mons.flatMap(x => x.moves.map(toID))) };
+  };
+  const ja = (_k: string, n: string) => n;
+  const known = new Set(mons.map(m => toID(m.item)));
+  const unknownItem = (n: string) => known.has(toID(n)) ? null : `持ち物「${n}」が分かりません`;
+  assert.deepEqual(checkParty(mons, info, ja, toID, unknownItem), []);
+  mons[0].item = 'オボン';
+  const ps = checkParty(mons, info, ja, toID, unknownItem);
+  assert.deepEqual(ps, [{ slot: 0, text: '持ち物「オボン」が分かりません' }]);
+});
+
 test('GitHub への書き込み：新しいファイルは sha なし、上書きは sha つきで PUT する', async () => {
   const calls: any[] = [];
   let exists = false;
