@@ -60,3 +60,35 @@ test('試合の行を読む：形の違う行は捨てる', () => {
   const g = parseGames('1,2,3|4,5,6|1\n1,2|4,5,6|0\n\n7,8,9|1,2,3|0.5\n');
   assert.deepEqual(g, [{ a: [1, 2, 3], b: [4, 5, 6], y: 1 }, { a: [7, 8, 9], b: [1, 2, 3], y: 0.5 }]);
 });
+
+import { pairValue, metaNash, bestResponse, valueVs, legalTeam } from '../src/meta/search.ts';
+{
+  // 型ごとの強さだけの式（相性なし）：強い型を集めた構築ほど値が大きい
+  const n = pool.length;
+  const m: MetaModel = { d: 0, n, bias: 0, s: pool.map((_, i) => ((i * 37) % 101) / 100 - 0.5), l: new Array(n).fill(0), u: [], v: [] };
+  let st = 21; const rand = () => { st = (st * 16807) % 2147483647; return st / 2147483647; };
+  const teams = Array.from({ length: 4 }, () => randomTeam(pool, rand)!);
+
+  test('構築どうしの値：入れ替えると 1−値、選出の確率は合計1', () => {
+    const a = pairValue(m, pool, teams[0], teams[1]), b = pairValue(m, pool, teams[1], teams[0]);
+    assert.ok(Math.abs(a.value + b.value - 1) < 1e-6);
+    assert.ok(Math.abs(a.row.reduce((x, y) => x + y, 0) - 1) < 1e-9);
+    assert.equal(a.row.length, a.rows.length);
+  });
+
+  test('集まりの使われ方：合計1で、釣り合いの値は0.5（対称なゲーム）', () => {
+    const N = metaNash(m, pool, teams);
+    assert.ok(Math.abs(N.w.reduce((x, y) => x + y, 0) - 1) < 1e-9);
+    assert.ok(Math.abs(N.value - 0.5) < 1e-6);
+  });
+
+  test('最善の応手：決まりを守り、出発点より値が下がらない', () => {
+    const N = metaNash(m, pool, teams);
+    const start = randomTeam(pool, rand)!;
+    const v0 = valueVs(m, pool, start, teams, N.w);
+    const br = bestResponse(m, pool, teams, N.w, rand, { start });
+    assert.ok(legalTeam(pool, br.team));
+    assert.ok(br.value >= v0 - 1e-9);
+    assert.ok(br.value > 0.5);
+  });
+}
