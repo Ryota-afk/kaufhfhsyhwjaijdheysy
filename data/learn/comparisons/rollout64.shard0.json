@@ -1,0 +1,39 @@
+{
+ "base": {
+  "c": 0.7,
+  "depth": 4,
+  "dets": 8
+ },
+ "cand": {
+  "c": 0.7,
+  "depth": 4,
+  "dets": 64,
+  "mode": "rollout",
+  "eps": 0.1
+ },
+ "iters": 8000,
+ "shard": 0,
+ "shards": 6,
+ "done": {
+  "978": [
+   0,
+   0
+  ],
+  "984": [
+   0,
+   0
+  ],
+  "990": [
+   1,
+   0
+  ],
+  "996": [
+   1,
+   0
+  ]
+ },
+ "halves": {},
+ "errors": 0,
+ "errorSamples": [],
+ "gameSeconds": 1220.79
+}
