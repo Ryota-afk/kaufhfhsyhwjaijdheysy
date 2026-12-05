@@ -1,7 +1,7 @@
 {
  "id": "p202612041349491330",
  "name": "M-D 初期結論パ",
- "updatedAt": "2026-12-05T13:11:17.419Z",
+ "updatedAt": "2026-12-05T14:14:19.735Z",
  "precompute": true,
  "mons": [
   {
@@ -47,25 +47,25 @@
    "gender": "M"
   },
   {
-   "species": "Garchomp",
-   "item": "Garchompite Z",
-   "ability": "Rough Skin",
-   "nature": "Timid",
+   "species": "Salamence",
+   "item": "Salamencite",
+   "ability": "Intimidate",
+   "nature": "Adamant",
    "evs": {
-    "hp": 0,
-    "atk": 0,
-    "def": 0,
-    "spa": 32,
-    "spd": 2,
+    "hp": 1,
+    "atk": 32,
+    "def": 1,
+    "spa": 0,
+    "spd": 0,
     "spe": 32
    },
    "moves": [
-    "Draco Meteor",
-    "Flamethrower",
-    "Earth Power",
-    "Stealth Rock"
+    "Double-Edge",
+    "Earthquake",
+    "Fire Blast",
+    "Dragon Dance"
    ],
-   "gender": "F"
+   "gender": "M"
   },
   {
    "species": "Primarina",
