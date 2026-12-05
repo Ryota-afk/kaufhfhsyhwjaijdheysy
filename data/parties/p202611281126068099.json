@@ -1,7 +1,7 @@
 {
  "id": "p202611281126068099",
  "name": "受けパ",
- "updatedAt": "2026-12-05T12:00:31.611Z",
+ "updatedAt": "2026-12-05T13:14:38.980Z",
  "precompute": false,
  "mons": [
   {
@@ -110,23 +110,23 @@
    "gender": "F"
   },
   {
-   "species": "Archaludon",
-   "item": "Weakness Policy",
-   "ability": "Sturdy",
-   "nature": "Modest",
+   "species": "Baxcalibur",
+   "item": "Baxcalibrite",
+   "ability": "Thermal Exchange",
+   "nature": "Adamant",
    "evs": {
-    "hp": 2,
-    "atk": 0,
+    "hp": 32,
+    "atk": 32,
     "def": 0,
-    "spa": 32,
+    "spa": 0,
     "spd": 0,
-    "spe": 32
+    "spe": 2
    },
    "moves": [
-    "Draco Meteor",
-    "Flash Cannon",
-    "Thunderbolt",
-    "Stealth Rock"
+    "Glaive Rush",
+    "Ice Shard",
+    "Earthquake",
+    "Dragon Dance"
    ],
    "gender": "M"
   }
