@@ -1,0 +1,162 @@
+{
+ "lines": 70867,
+ "complete": false,
+ "boot": 1000,
+ "rule": "τ ≥ 0.04、かつ τ² の95%の幅の下 > 0",
+ "tau": 0.1725,
+ "tau2": 0.0298,
+ "tau2ci95": [
+  0.0263,
+  0.0332
+ ],
+ "tauCi95": [
+  0.1621,
+  0.1821
+ ],
+ "adopted": false,
+ "reference": {
+  "note": "最初の提案の比べ（判定には使わない）",
+  "boot": 200,
+  "gain": 0.056,
+  "ci95": [
+   -0.0331,
+   0.1085
+  ],
+  "gainVsAllPerfect": 0.0258,
+  "ci95VsAllPerfect": [
+   -0.0211,
+   0.1261
+  ]
+ },
+ "pairs": [
+  {
+   "party": "p202611270338021706",
+   "rank": 1,
+   "cells": 1296,
+   "tau": 0.1592,
+   "tau2": 0.0253,
+   "shift": -0.02,
+   "folds": [
+    {
+     "hidden": 0.4577,
+     "perfect": 0.3155,
+     "perfectAll": 0.3867
+    },
+    {
+     "hidden": 0.4809,
+     "perfect": 0.3596,
+     "perfectAll": 0.3991
+    }
+   ],
+   "coverage": [
+    {
+     "m": "perfect",
+     "games": 9430,
+     "need": 20736
+    },
+    {
+     "m": "hidden",
+     "games": 9070,
+     "need": 20736
+    }
+   ]
+  },
+  {
+   "party": "p202611270338021706",
+   "rank": 4,
+   "cells": 1296,
+   "tau": 0.1614,
+   "tau2": 0.026,
+   "shift": -0.1376,
+   "folds": [
+    {
+     "hidden": 0.4896,
+     "perfect": 0.4962,
+     "perfectAll": 0.4547
+    },
+    {
+     "hidden": 0.4792,
+     "perfect": 0.4275,
+     "perfectAll": 0.388
+    }
+   ],
+   "coverage": [
+    {
+     "m": "perfect",
+     "games": 8856,
+     "need": 20736
+    },
+    {
+     "m": "hidden",
+     "games": 8856,
+     "need": 20736
+    }
+   ]
+  },
+  {
+   "party": "p202612040410175419",
+   "rank": 1,
+   "cells": 1296,
+   "tau": 0.1876,
+   "tau2": 0.0352,
+   "shift": -0.0889,
+   "folds": [
+    {
+     "hidden": 0.1892,
+     "perfect": 0.1684,
+     "perfectAll": 0.3961
+    },
+    {
+     "hidden": 0.4158,
+     "perfect": 0.347,
+     "perfectAll": 0.304
+    }
+   ],
+   "coverage": [
+    {
+     "m": "perfect",
+     "games": 8856,
+     "need": 20736
+    },
+    {
+     "m": "hidden",
+     "games": 8667,
+     "need": 20736
+    }
+   ]
+  },
+  {
+   "party": "p202612040410175419",
+   "rank": 4,
+   "cells": 1296,
+   "tau": 0.1803,
+   "tau2": 0.0325,
+   "shift": -0.0596,
+   "folds": [
+    {
+     "hidden": 0.2493,
+     "perfect": 0.181,
+     "perfectAll": 0.2573
+    },
+    {
+     "hidden": 0.2127,
+     "perfect": 0.2315,
+     "perfectAll": 0.1823
+    }
+   ],
+   "coverage": [
+    {
+     "m": "perfect",
+     "games": 8640,
+     "need": 20736
+    },
+    {
+     "m": "hidden",
+     "games": 8492,
+     "need": 20736
+    }
+   ]
+  }
+ ],
+ "at": "2026-12-05T16:40:38.866Z"
+}
