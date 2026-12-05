@@ -50,7 +50,11 @@ export class BenchModel {
   /** learned：対戦記録から数えた選出（src/learn/merge.ts の Learned['bench']）。記録1件を上位構築1件分として足す。 */
   private teams: any[];
   private selections: SelectionEntry[];
-  constructor(teams: any[], selections: SelectionEntry[], learned?: { rates: Record<string, [number, number]>; teams: Record<string, { n: number; trios: Record<string, number> }> }) {
+  /**
+   * metaRates：見つけた構築（docs/plan.md の MT-4、data/meta/prior.json の rates）での、種族の選出に入る割合。あれば、記事から数えた割合の代わりに使う。
+   * 重みは記事の構築の数のまま（記事に出ない種族は1件分）にして、対戦記録の数え（learned）はその上に足す。
+   */
+  constructor(teams: any[], selections: SelectionEntry[], learned?: { rates: Record<string, [number, number]>; teams: Record<string, { n: number; trios: Record<string, number> }> }, metaRates?: Record<string, number> | null) {
     this.teams = teams; this.selections = selections;
     const byRank = new Map(teams.map(t => [t.rank, t]));
     const sum = new Map<string, [number, number]>();
@@ -67,6 +71,7 @@ export class BenchModel {
         const s = sum.get(toID(m.species)) ?? [0, 0]; s[0] += p; s[1]++; sum.set(toID(m.species), s);
       });
     }
+    if (metaRates) for (const [sp, r] of Object.entries(metaRates)) { const n = Math.max(1, sum.get(sp)?.[1] ?? 0); sum.set(sp, [r * n, n]); }
     if (learned) {
       for (const [sp, [p, n]] of Object.entries(learned.rates)) { const s = sum.get(sp) ?? [0, 0]; sum.set(sp, [s[0] + p, s[1] + n]); }
       for (const [rank, lt] of Object.entries(learned.teams)) {

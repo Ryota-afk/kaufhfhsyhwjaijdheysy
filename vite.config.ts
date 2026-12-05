@@ -16,7 +16,9 @@ export default defineConfig({
       // data/ をそのまま公開用の出力に写す（サイトから読み出すため）。
       name: 'copy-data',
       closeBundle() {
-        cpSync(resolve(__dirname, 'data'), resolve(__dirname, 'dist/data'), { recursive: true });
+        // 強い構築を探す仕組みの試合の材料（data/meta/games、data/meta/search/eval）は、裏の計算だけが使い、大きい（50万試合で約12MB）ので写さない
+        const skip = [resolve(__dirname, 'data/meta/games'), resolve(__dirname, 'data/meta/search/eval')];
+        cpSync(resolve(__dirname, 'data'), resolve(__dirname, 'dist/data'), { recursive: true, filter: src => !skip.some(d => src === d || src.startsWith(d + '/') || src.startsWith(d + '\\')) });
         // リポジトリにあるパーティの一覧（画面から「読み込む」に使う）
         const files = readdirSync(resolve(__dirname, 'data/parties')).filter(f => f.endsWith('.json') && f !== 'index.json');
         writeFileSync(resolve(__dirname, 'dist/data/parties/index.json'), JSON.stringify({ files }));

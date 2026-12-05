@@ -195,7 +195,7 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add data/meta/model.json data/meta/fit-report.json data/meta/search data/meta/tables.json data/precomputed || true
+          git add data/meta/model.json data/meta/fit-report.json data/meta/search data/meta/prior.json data/meta/tables.json data/precomputed || true
           if git diff --cached --quiet; then echo '保存するものなし'; exit 0; fi
           git commit -m "相性の式・強い構築のまとめ（$(date -u '+%Y-%m-%d %H:%M')）"
           # 表の一覧（data/precomputed/index.json 等）は裏の計算 background.yml のまとめも書く。ぶつかったら、こちらが今作り直したものを使う
