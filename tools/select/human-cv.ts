@@ -21,6 +21,8 @@ const variants: [string, HumanOpts][] = [
   ['＋両方 α弱め(L2=0.03)', { pair: false, l2a: 0.03 }],
 ];
 const only = process.argv[2];
+// 名前と設定（JSON）を直接渡すこともできる：npx tsx tools/select/human-cv.ts 名前 '{"l2a":10}'
+if (process.argv[3]) variants.splice(0, variants.length, [only, JSON.parse(process.argv[3])]);
 for (const [name, opts] of variants) {
   if (only && !name.includes(only)) continue;
   const t0 = Date.now();

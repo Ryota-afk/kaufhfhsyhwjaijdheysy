@@ -163,13 +163,18 @@ for (const sel of sels7) {
     preds: { 'でたらめ': uniformPred(), 'でたらめ（メガ1）': uniformMegaPred(team.mons.map((m: any, i: number) => isMegaItem(m.item) ? i : -1).filter((i: number) => i >= 0)), '控えの予想（その構築の記事を外す）': benchPred(opp, v ? v.mons.map((m: any) => toID(m.species)) : [], sel.rank), '人の選び方（その構築の記事を外す）': humanPred(opp, team.mons.map((m: any) => (isMegaItem(m.item) ? 1 : 0)), v ? v.mons.map((m: any) => toID(m.species)) : [], [...opp].sort().join(',')), '選出の画面': sp?.pred ?? null } });
 }
 
+// 外れの大きさ（3匹とも分かるときだけ）。ブライアー：20通りの組それぞれの（確率−正解なら1・違えば0）の2乗の和。小さいほど良い（0〜2）。
+// 対数：正解の組（一部だけ見えたときは、見えたポケモンを全部含む組）の確率の自然対数。確率0は1%として数える。大きいほど良い。
+// 「正解の組の確率の平均」は1つの組に全部を賭ける予測ほど得をする（外れても0で済む）が、この2つは外れた分を正しく罰する（どちらも確率を正直に出すのが得になる物差し）。
+const brier = (p: Pred, seen: number[]) => { let s = 0; for (const [k, v] of p.trio) s += (v - (k === tkey(seen) ? 1 : 0)) ** 2; return s; };
+const logS = (p: Pred, seen: number[]) => { let q = 0; for (const [k, v] of p.trio) { const t = k.split(',').map(Number); if (seen.every(i => t.includes(i))) q += v; } return Math.log(Math.max(q, 0.01)); };
 // まとめ（引き直しで幅）
 let seed = 5; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 function summarize(cases: Case[], name: string) {
   const out: string[] = [];
   const names = [...new Set(cases.flatMap(c => Object.keys(c.preds)))];
   out.push(`### ${name}`, '', `正解データ ${cases.length}件（3匹とも分かる ${cases.filter(c => c.complete).length}件、先発が分かる ${cases.filter(c => c.lead !== null).length}件）`, '');
-  out.push('| 予測 | 使えた件数 | 正解の3匹に付けた確率（平均） | 見えたポケモンを全部含む組の確率（平均） | 上位3匹の当たり数（平均、3が満点） | 先発に付けた確率（平均） | 先発の1位が当たった割合 | 正解の3匹の確率の95%の幅 |', '|---|---|---|---|---|---|---|---|');
+  out.push('| 予測 | 使えた件数 | 正解の3匹に付けた確率（平均） | 見えたポケモンを全部含む組の確率（平均） | 上位3匹の当たり数（平均、3が満点） | 先発に付けた確率（平均） | 先発の1位が当たった割合 | 正解の3匹の確率の95%の幅 | ブライアー（平均、3匹とも分かるとき、小さいほど良い） | 対数（平均、大きいほど良い） |', '|---|---|---|---|---|---|---|---|---|---|');
   for (const nm of names) {
     const rows = cases.map(c => c.preds[nm] ? score(c.preds[nm]!, c.seen, c.lead, c.complete) : null).filter(Boolean) as Score[];
     const avg = (xs: (number | null)[]) => { const v = xs.filter((x): x is number => x !== null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : NaN; };
@@ -177,7 +182,7 @@ function summarize(cases: Case[], name: string) {
     const bs: number[] = []; for (let b = 0; b < 3000 && pt.length; b++) { let s = 0; for (let i = 0; i < pt.length; i++) s += pt[Math.floor(rnd() * pt.length)]; bs.push(s / pt.length); }
     bs.sort((a, b) => a - b);
     const pc = (x: number) => Number.isNaN(x) ? '—' : `${(x * 100).toFixed(1)}%`;
-    out.push(`| ${nm} | ${rows.length} | ${pc(avg(rows.map(r => r.pTrio)))} | ${pc(avg(rows.map(r => r.pSeen)))} | ${Number.isNaN(avg(rows.map(r => r.hits))) ? '—' : avg(rows.map(r => r.hits)).toFixed(2)} | ${pc(avg(rows.map(r => r.pLead)))} | ${pc(avg(rows.map(r => r.leadTop)))} | ${bs.length ? `${pc(bs[75])}〜${pc(bs[2925])}` : '—'} |`);
+    out.push(`| ${nm} | ${rows.length} | ${pc(avg(rows.map(r => r.pTrio)))} | ${pc(avg(rows.map(r => r.pSeen)))} | ${Number.isNaN(avg(rows.map(r => r.hits))) ? '—' : avg(rows.map(r => r.hits)).toFixed(2)} | ${pc(avg(rows.map(r => r.pLead)))} | ${pc(avg(rows.map(r => r.leadTop)))} | ${bs.length ? `${pc(bs[75])}〜${pc(bs[2925])}` : '—'} | ${(() => { const v = cases.filter(c => c.preds[nm] && c.complete).map(c => brier(c.preds[nm]!, c.seen)); return v.length ? (v.reduce((a, b) => a + b, 0) / v.length).toFixed(3) : '—'; })()} | ${(() => { const v = cases.filter(c => c.preds[nm]).map(c => logS(c.preds[nm]!, c.seen)); return v.length ? (v.reduce((a, b) => a + b, 0) / v.length).toFixed(3) : '—'; })()} |`);
   }
   out.push('', '<details><summary>1件ずつ</summary>', '', '| 正解データ | もとにしたもの | ' + names.map(n => `${n}：正解の組／先発`).join(' | ') + ' |', '|---|---|' + names.map(() => '---|').join(''));
   for (const c of cases) out.push(`| ${c.name} | ${c.note} | ` + names.map(n => { const p = c.preds[n]; if (!p) return '—'; const s = score(p, c.seen, c.lead, c.complete); return `${s.pTrio === null ? `（${c.seen.length}匹だけ見えた：${(s.pSeen * 100).toFixed(0)}%）` : (s.pTrio * 100).toFixed(1) + '%'}／${s.pLead === null ? '—' : (s.pLead * 100).toFixed(0) + '%'}`; }).join(' | ') + ' |');
@@ -185,13 +190,18 @@ function summarize(cases: Case[], name: string) {
   return out.join('\n');
 }
 // 2つの予測の差（同じ正解データどうし）。3匹とも分かるときは正解の組の確率、一部だけ見えたときは見えたポケモンを全部含む組の確率
-function paired(cases: Case[], a: string, b: string, label: string) {
+function paired(cases: Case[], a: string, b: string, label: string, kind: 'p' | 'brier' | 'log' = 'p') {
   const d: number[] = [];
-  for (const c of cases) { const pa = c.preds[a], pb = c.preds[b]; if (!pa || !pb) continue; const sa = score(pa, c.seen, c.lead, c.complete), sb = score(pb, c.seen, c.lead, c.complete); d.push((sa.pTrio ?? sa.pSeen) - (sb.pTrio ?? sb.pSeen)); }
+  for (const c of cases) {
+    const pa = c.preds[a], pb = c.preds[b]; if (!pa || !pb) continue;
+    if (kind === 'brier') { if (c.complete) d.push(brier(pb, c.seen) - brier(pa, c.seen)); continue; }
+    if (kind === 'log') { d.push(logS(pa, c.seen) - logS(pb, c.seen)); continue; }
+    const sa = score(pa, c.seen, c.lead, c.complete), sb = score(pb, c.seen, c.lead, c.complete); d.push((sa.pTrio ?? sa.pSeen) - (sb.pTrio ?? sb.pSeen));
+  }
   if (!d.length) return `| ${label} | 0 | — | — |`;
   const bs: number[] = []; for (let k = 0; k < 3000; k++) { let s = 0; for (let i = 0; i < d.length; i++) s += d[Math.floor(rnd() * d.length)]; bs.push(s / d.length); }
   bs.sort((x, y) => x - y);
-  const pc = (x: number) => `${x >= 0 ? '+' : ''}${(x * 100).toFixed(1)}`;
+  const pc = (x: number) => kind === 'p' ? `${x >= 0 ? '+' : ''}${(x * 100).toFixed(1)}` : `${x >= 0 ? '+' : ''}${x.toFixed(3)}`;
   return `| ${label} | ${d.length} | ${pc(d.reduce((x, y) => x + y, 0) / d.length)} | ${pc(bs[75])}〜${pc(bs[2925])} |`;
 }
 const HB = '人の選び方（その構築の記事を外す）';
@@ -201,6 +211,13 @@ const pairedTable = ['### C. 人の選び方 − 選出の画面（同じ正解�
   paired(casesA, '人の選び方', '選出の画面', 'A. 対戦記録'),
   paired(casesB, HB, '選出の画面', 'B. 記事の基本選出'),
   paired([...casesA.map(c => ({ ...c, preds: { h: c.preds['人の選び方'], s: c.preds['選出の画面'] } })), ...casesB.map(c => ({ ...c, preds: { h: c.preds[HB], s: c.preds['選出の画面'] } }))], 'h', 's', 'A と B を合わせる'),
+  '', '外れを罰する物差しでの差（どちらも＋なら人の選び方が良い）。ブライアーは3匹とも分かるときだけ（選出の画面の外れの大きさ − 人の選び方の外れの大きさ）。対数は人の選び方 − 選出の画面。', '',
+  '| 正解データ | 件数 | ブライアーの差 | 95%の幅 |', '|---|---|---|---|',
+  paired(casesA, '人の選び方', '選出の画面', 'A. 対戦記録', 'brier'),
+  paired(casesB, HB, '選出の画面', 'B. 記事の基本選出', 'brier'),
+  '', '| 正解データ | 件数 | 対数の差 | 95%の幅 |', '|---|---|---|---|',
+  paired(casesA, '人の選び方', '選出の画面', 'A. 対戦記録', 'log'),
+  paired(casesB, HB, '選出の画面', 'B. 記事の基本選出', 'log'),
   '', `人の選び方の式の設定：${JSON.stringify(HUMAN_OPTS)}`, ''].join('\n');
 const report = [
   '# 相手の選出の予測の答え合わせ（tools/select/opp-eval.ts）', '',
