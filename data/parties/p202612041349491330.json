@@ -1,7 +1,7 @@
 {
  "id": "p202612041349491330",
  "name": "M-D 初期結論パ",
- "updatedAt": "2026-12-04T13:58:52.530Z",
+ "updatedAt": "2026-12-05T11:39:19.139Z",
  "precompute": true,
  "mons": [
   {
@@ -69,7 +69,7 @@
   },
   {
    "species": "Primarina",
-   "item": "オボン",
+   "item": "Sitrus Berry",
    "ability": "Torrent",
    "nature": "Modest",
    "evs": {
