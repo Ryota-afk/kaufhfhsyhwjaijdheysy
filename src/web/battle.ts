@@ -205,7 +205,7 @@ async function computeSelection(p: any, ids: string[]) {
     const saved = await fetchJson(`${base}data/precomputed/${entry.file}`);
     if (saved) {
       stats = { n: saved.n, w: saved.w }; species = saved.team.species;
-      basis.push(`保存した表（${saved.team.season} ${saved.team.rank}位の構築、${saved.games}試合${saved.done ? '' : '、まだ途中'}）`);
+      basis.push(`保存した表（${saved.team.season === 'meta' ? `裏の計算で見つけた構築 ${saved.team.rank}番` : `${saved.team.season} ${saved.team.rank}位の構築`}、${saved.games}試合${saved.done ? '' : '、まだ途中'}）`);
     }
   }
   const model = await fetchJson(`${base}data/precomputed/${p.id}/model.json`);

@@ -5,6 +5,8 @@
 #   12の分担がそれぞれ最善の応手を探し、集まりの使われ方と2000試合（最大40分）対戦させる（tools/meta/br.ts）。
 #   まとめで勝ち越した構築を集まりに足し（tools/meta/step.ts）、試合も材料に足して式を学び直す。終われば（data/meta/search/state.json の done）止まる。
 #   式が確かめに不合格なら、MT-2 は始めない（利用者に報告して決める）。
+# MT-3：強い構築の探しが終わったら、見つけた構築のうち使われ方が2%以上のもの × 「よく使う」のパーティで選出の表を作る
+#   （tools/select/precompute.ts --source meta、12分担×300分、使われ方の多い順）。全部の表が終われば（data/meta/tables.json の done）止まる。
 # 1回が終わったら次の回を自分で予約して続けて動く（裏の計算 background.yml と同じ仕組み）。決まった時刻の実行は、予約が途切れたときの立て直し。
 # 予約を止めるには、リポジトリの変数 META_CHAIN を off にする。打つものがない（材料が目標に届いた）ときも予約しない。
 # 1回の作業は GitHub の上限（6時間）より短く区切り、試合は1試合ずつファイルに書き足すので、途中で止まっても次の回に続きから集められる。
@@ -15,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       minutes:
-        description: '試合を打つ分数（確かめ用に短くできる。空なら材料集め300分・強い構築の確かめ40分）'
+        description: '試合を打つ分数（確かめ用に短くできる。空なら材料集め・表は300分、強い構築の確かめ40分）'
         default: ''
       chain:
         description: '終わったら次の回を予約するか（true / false）'
@@ -42,7 +44,7 @@ jobs:
           echo "集めた試合: $n / 目標 $MT1_GAMES"
           if [ "$n" -lt "$MT1_GAMES" ]; then mode=sample
           else
-            mode=$(node -e "const f=require('fs');const r=(p,d)=>f.existsSync(p)?JSON.parse(f.readFileSync(p,'utf8')):d;const rep=r('data/meta/fit-report.json',{});const st=r('data/meta/search/state.json',{});if(!rep.passed){console.error('相性の式が確かめに合格していないので、強い構築は探さない');process.stdout.write('idle')}else if(st.done){console.error('強い構築の探しは終わっている: '+st.done);process.stdout.write('idle')}else process.stdout.write('search')")
+            mode=$(node -e "const f=require('fs');const r=(p,d)=>f.existsSync(p)?JSON.parse(f.readFileSync(p,'utf8')):d;const rep=r('data/meta/fit-report.json',{});const st=r('data/meta/search/state.json',{});if(!rep.passed){console.error('相性の式が確かめに合格していないので、強い構築は探さない');process.stdout.write('idle')}else if(st.done){const tb=r('data/meta/tables.json',{});console.error('強い構築の探しは終わっている: '+st.done+'。選出の表: '+(tb.finished??0)+'/'+(tb.tables??'?'));process.stdout.write(tb.done?'idle':'tables')}else process.stdout.write('search')")
           fi
           echo "すること: $mode"
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
@@ -121,8 +123,45 @@ jobs:
             sleep $((i * 10))
           done
           exit 1
+  tables:
+    # MT-3：見つけた構築を相手にした選出の表を作る
+    needs: plan
+    if: needs.plan.outputs.mode == 'tables'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: vendor/showdown
+          key: showdown-${{ hashFiles('tools/showdown/COMMIT') }}
+      - run: npm run showdown:setup
+      - name: 見つけた構築を相手にした選出の表（分担 ${{ matrix.shard }}/12）
+        run: npx tsx tools/select/precompute.ts --source meta --minutes ${{ github.event.inputs.minutes || '300' }} --shard ${{ matrix.shard }} --shards 12
+      - name: 結果をリポジトリに保存
+        if: always()
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add data/precomputed || true
+          if git diff --cached --quiet; then echo '保存するものなし'; exit 0; fi
+          git commit -m "見つけた構築の選出の表（分担 ${{ matrix.shard }}、$(date -u '+%Y-%m-%d %H:%M')）"
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            git pull --rebase origin ${{ github.ref_name }} && git push origin HEAD:${{ github.ref_name }} && exit 0
+            sleep $((i * 10))
+          done
+          exit 1
   fit:
-    needs: [plan, sample, search]
+    needs: [plan, sample, search, tables]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -138,24 +177,38 @@ jobs:
       - name: 強い構築の1回のまとめ（勝ち越した構築を集まりに足す）
         if: needs.plan.outputs.mode == 'search'
         run: npx tsx tools/meta/step.ts
+      - uses: actions/cache@v4
+        if: needs.plan.outputs.mode == 'tables'
+        with:
+          path: vendor/showdown
+          key: showdown-${{ hashFiles('tools/showdown/COMMIT') }}
+      - if: needs.plan.outputs.mode == 'tables'
+        run: npm run showdown:setup
+      - name: 選出の表のまとめ（表の一覧・近い構築の見積もり）と、全部終わったか
+        if: needs.plan.outputs.mode == 'tables'
+        run: |
+          npx tsx tools/select/finish.ts
+          npx tsx tools/select/precompute.ts --source meta --status
       - name: 相性の式を学ぶ（学びに使わない試合で、強さだけの式と比べる）
         run: npx tsx tools/meta/fit.ts --write
       - name: 保存
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add data/meta/model.json data/meta/fit-report.json data/meta/search || true
+          git add data/meta/model.json data/meta/fit-report.json data/meta/search data/meta/tables.json data/precomputed || true
           if git diff --cached --quiet; then echo '保存するものなし'; exit 0; fi
-          git commit -m "相性の式（$(date -u '+%Y-%m-%d %H:%M')）"
+          git commit -m "相性の式・強い構築のまとめ（$(date -u '+%Y-%m-%d %H:%M')）"
+          # 表の一覧（data/precomputed/index.json 等）は裏の計算 background.yml のまとめも書く。ぶつかったら、こちらが今作り直したものを使う
           for i in 1 2 3 4 5; do
-            git pull --rebase origin ${{ github.ref_name }} && git push origin HEAD:${{ github.ref_name }} && exit 0
+            git pull --rebase -X theirs origin ${{ github.ref_name }} && git push origin HEAD:${{ github.ref_name }} && exit 0
+            git rebase --abort 2>/dev/null || true
             sleep $((i * 10))
           done
           exit 1
   next:
-    # 次の回を予約する（試合を集めている間と、強い構築を探している間だけ）。手で止められたとき（cancelled）は予約しない
+    # 次の回を予約する（試合を集めている間、強い構築を探している間、表を作っている間だけ）。手で止められたとき（cancelled）は予約しない
     needs: [plan, fit]
-    if: ${{ !cancelled() && (needs.plan.outputs.mode == 'sample' || needs.plan.outputs.mode == 'search') && vars.META_CHAIN != 'off' && (github.event_name == 'schedule' || github.event.inputs.chain == 'true') }}
+    if: ${{ !cancelled() && (needs.plan.outputs.mode == 'sample' || needs.plan.outputs.mode == 'search' || needs.plan.outputs.mode == 'tables') && vars.META_CHAIN != 'off' && (github.event_name == 'schedule' || github.event.inputs.chain == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
