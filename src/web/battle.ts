@@ -8,7 +8,7 @@ import { putFile } from '../party/github.ts';
 import { spotSolve } from '../select/spot.ts';
 import { emptyStats, solveTable, allowedRows, estimate, SIZE, type TableStats } from '../select/table.ts';
 import { BenchModel } from '../infer/bench.ts';
-import { pickOf, indexOf as cellIndex } from '../select/cell.ts';
+import { pickOf, indexOf as cellIndex, TABLE_FAINT } from '../select/cell.ts';
 import { partyKey, plainSet } from '../select/key.ts';
 import { predictCell } from '../select/model.ts';
 import { likelySet } from '../select/likely.ts';
@@ -206,14 +206,15 @@ async function computeSelection(p: any, ids: string[]) {
   // 同じ6匹の表が複数のシーズンにあれば、新しいシーズンのものを使う
   const seasonNo = (x: string) => Number(String(x ?? '').replace(/\D/g, '')) || 0;
   const entry = (index?.tables ?? []).filter((t: any) => t.party === p.id && t.partyKey === key && t.species.map(toID).sort().join(',') === sorted && t.games > 0)
-    .sort((a: any, b: any) => seasonNo(b.season) - seasonNo(a.season))[0];
+    // 今の作り方（死に出しを探索で選ぶ）の表を先に、同じなら新しいシーズンを先に
+    .sort((a: any, b: any) => Number(b.faint === TABLE_FAINT) - Number(a.faint === TABLE_FAINT) || seasonNo(b.season) - seasonNo(a.season))[0];
   const basis: string[] = [];
   let stats: TableStats = emptyStats(), species: string[] = ids, theirs: any[] = [];
   if (entry) {
     const saved = await fetchJson(`${base}data/precomputed/${entry.file}`);
     if (saved) {
       stats = { n: saved.n, w: saved.w }; species = saved.team.species;
-      basis.push(`保存した表（${saved.team.season === 'meta' ? `裏の計算で見つけた構築 ${saved.team.rank}番` : `${saved.team.season} ${saved.team.rank}位の構築`}、${saved.games}試合${saved.done ? '' : '、まだ途中'}）`);
+      basis.push(`保存した${(saved.ai?.faint ?? 'random') === TABLE_FAINT ? '' : '古い作り方の（死に出しが無作為の）'}表（${saved.team.season === 'meta' ? `裏の計算で見つけた構築 ${saved.team.rank}番` : `${saved.team.season} ${saved.team.rank}位の構築`}、${saved.games}試合${saved.done ? '' : '、まだ途中'}）`);
     }
   }
   const model = await fetchJson(`${base}data/precomputed/${p.id}/model.json`);
@@ -228,7 +229,7 @@ async function computeSelection(p: any, ids: string[]) {
     const priors = mergePriors(applyMetaPrior(await fetchJson(`${base}data/priors/sets.json`), await metaPrior()), await fetchJson(`${base}data/priors/learned.json`));
     theirs = ids.map(id => likelySet(priors?.species?.[id]));
     if (theirs.some(x => !x)) { el.innerHTML = `<p class="warn">型の候補がない相手がいるため、選出を計算できません：${esc(ids.filter((_, i) => !theirs[i]).map(id => jn('species', id)).join('、'))}</p>`; return; }
-    basis.push(prior ? `近い構築からの見積もり（保存した表 ${model.tables}個・${model.games}試合から作った相性）` : '保存した表も近い構築の結果もありません（確率はあてになりません）');
+    basis.push(prior ? `近い構築からの見積もり（保存した${(model.faint ?? 'random') === TABLE_FAINT ? '' : '古い作り方の（死に出しが無作為の）'}表 ${model.tables}個・${model.games}試合から作った相性）` : '保存した表も近い構築の結果もありません（確率はあてになりません）');
     if (selectBudget() <= 0) { sol = solveTable(stats, prior, 0.01, allowed); }
     else {
     const { workers, ready } = getSelectWorkers();
