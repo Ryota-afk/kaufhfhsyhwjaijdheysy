@@ -4,6 +4,7 @@
 // 3. その構築を、使われ方どおりに引いた相手と --games 試合（または --minutes 分）対戦させる。選出はお互いに、式で解いた読み合いの確率から引く。左右は交互。
 // 書くもの：data/meta/search/eval/i<回>-<分担>.txt（1行目は構築と式の値の JSON、2行目からは1試合1行で、見つけた構築から見た勝ち 1・0・0.5）、
 //          data/meta/games/s<回>-<分担>.txt（相性の式の材料。tools/meta/sample.ts と同じ形）。
+// 同じ回をもう一度動かすと、もう打った試合の続きから打つ（打ち終わっていれば何もしない）。
 // 使い方：npx tsx tools/meta/br.ts --shard 番号 [--games 2000] [--minutes 40] [--restarts 10] [--threads 数]
 import { readFileSync, appendFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
@@ -63,6 +64,12 @@ const drawOpp = () => { let u = rand(); for (const s of support) { u -= s.w; if 
 
 const deadline = t0 + MINUTES * 60000;
 let started = 0, done = 0, errors = 0, score = 0;
+// 同じ回をやり直したとき（前の回のまとめが保存されなかった等）は、もう打った試合の続きから打つ。
+// 乱数を、打った試合の数だけ同じ順に進めてから始める（前は最初の試合から打ち直し、同じ試合が重複して材料に入った。2026-12-05）
+const already = readFileSync(EVAL, 'utf8').split('\n').slice(1).filter(Boolean).length;
+for (; started < already; started++) { const j = drawOpp(); draw(pv[j].row); draw(pv[j].col); rand(); }
+if (already) console.log(`もう打った試合 ${already}。続きから打つ`);
+if (started >= GAMES) { console.log('この回の試合はもう打ち終わっている'); process.exit(0); }
 await new Promise<void>(resolveAll => {
   let alive = THREADS;
   const next = (w: Worker) => {
