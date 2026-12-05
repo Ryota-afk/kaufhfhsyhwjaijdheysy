@@ -24,7 +24,7 @@ const t0 = Date.now();
 let done = 0, wins = 0, games = 0;
 while (done < PAIRS && (!MINUTES || Date.now() - t0 < MINUTES * 60000)) {
   const party = parties[Math.floor(rnd() * parties.length)], team = teams[Math.floor(rnd() * teams.length)];
-  const rows = allowedRows(i => isMega(party.mons[i]?.item));
+  const rows = allowedRows(i => isMega(party.mons[i]?.item)) ?? Array.from({ length: 60 }, (_, k) => k); // メガがいなければ全部の行
   const r = rows[Math.floor(rnd() * rows.length)], c = Math.floor(rnd() * 60);
   const seed = Math.floor(rnd() * 2 ** 31);
   // a：探索側が p1（こちら）。b：探索側が p2（相手）。どちらも「探索側の勝ち」で数える
