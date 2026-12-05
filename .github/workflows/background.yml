@@ -1,12 +1,13 @@
 # 裏の計算。1回が終わったら、次の回を自分で予約して続けて動く（下の next）。決まった時刻（6時間ごと）の実行は、予約が途切れたときの立て直し。
 # 決まった時刻の実行は、GitHub が混んでいると遅れたり捨てられたりする（2026-11-28〜29 は1日4回の予定に対して約1回しか動かなかった）。
 # 予約を止めるには、リポジトリの変数 BACKGROUND_CHAIN を off にする（Settings → Secrets and variables → Actions → Variables）。
-# 前の回が終わっていなければ、終わるまで待つ（同じ名前の実行は同時に1つ）。全部で18並べる
-# （無料のアカウントで同時に動かせるのは20まで。残りの2はサイトの公開とシーズンの取り込み用）。
-# 先回りの計算：「よく使う」の印をつけたパーティ × 上位構築の選出の表を、12に分けて並べて埋める。
+# 前の回が終わっていなければ、終わるまで待つ（同じ名前の実行は同時に1つ）。ここでは6並べる
+# （無料のアカウントで同時に動かせるのは20まで。強い構築を探す meta.yml が12、残りの2はサイトの公開とシーズンの取り込み用）。
+# 先回りの計算（パーティ × 上位構築の選出の表）は 2026-12-05 に止めた。上位構築を相手にする代わりに、
+# 裏の計算で見つけた強い構築を相手に表を作る（docs/plan.md の MT-3）ので、その計算は meta.yml に移る。
 # 設定の比べ：探索の設定の候補を、今の設定と AIどうしで対戦させる（6つに分けて並べ、後でまとめる）。
-# まとめ：先回りの計算の後に、表の一覧・相性の見積もりと、対戦記録から数えた型の割合・選出の傾向を作る。
-# 1回の作業は GitHub の上限（6時間）より短く区切り、途中の結果を data/precomputed/ に保存して、次の回に続きから再開する。
+# まとめ：今ある表の一覧・相性の見積もりと、対戦記録から数えた型の割合・選出の傾向を作る。
+# 1回の作業は GitHub の上限（6時間）より短く区切り、途中の結果を保存して、次の回に続きから再開する。
 name: 裏の計算
 on:
   schedule:
@@ -14,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       minutes:
-        description: '計算する分数（確かめ用に短くできる。空なら選出の表300分・比べ280分）'
+        description: '計算する分数（確かめ用に短くできる。空なら比べ280分）'
         default: ''
       chain:
         description: '終わったら次の回を予約するか（true / false）'
@@ -25,46 +26,19 @@ concurrency:
   group: background
   cancel-in-progress: false
 jobs:
-  precompute:
+  plan:
+    # 比べる候補（data/learn/queue.json のうち、まだ決まっていないもの）があるか。なければ次の回を予約しない（空回りで次々に動かないように）
     runs-on: ubuntu-latest
-    timeout-minutes: 350
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    timeout-minutes: 5
+    outputs:
+      work: ${{ steps.p.outputs.work }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - uses: actions/cache@v4
-        with:
-          path: vendor/showdown
-          key: showdown-${{ hashFiles('tools/showdown/COMMIT') }}
-      - run: npm run showdown:setup
-      - name: 計算機の様子
+      - id: p
+        name: 比べる候補があるか
         run: |
-          echo "起動のきっかけ: ${{ github.event_name }}、時刻（世界標準時）: $(date -u '+%Y-%m-%d %H:%M:%S')"
-          echo "論理コア数: $(nproc)"
-      - name: 先回りの計算（分担 ${{ matrix.shard }}/12）
-        # 6時間ごとに動くので、準備とまとめを入れて6時間に収まる300分で区切る
-        run: npx tsx tools/select/precompute.ts --minutes ${{ github.event.inputs.minutes || '300' }} --shard ${{ matrix.shard }} --shards 12
-      - name: 結果をリポジトリに保存
-        if: always()
-        run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add data/precomputed || true
-          if git diff --cached --quiet; then echo '保存するものなし'; exit 0; fi
-          git commit -m "先回りの計算（分担 ${{ matrix.shard }}、$(date -u '+%Y-%m-%d %H:%M')）"
-          # 12の分担が同時に書くので、取り込み直して送る（ファイルは分担ごとに別なのでぶつからない）
-          for i in 1 2 3 4 5 6 7 8 9 10; do
-            git pull --rebase origin ${{ github.ref_name }} && git push origin HEAD:${{ github.ref_name }} && exit 0
-            sleep $((i * 10))
-          done
-          exit 1
+          w=$(node -e "const f=require('fs');const r=p=>f.existsSync(p)?JSON.parse(f.readFileSync(p,'utf8')):[];const d=new Set(r('data/learn/history.json').map(h=>h.id));const left=r('data/learn/queue.json').filter(q=>!d.has(q.id)).map(q=>q.id);console.error('残りの候補:',left.join(',')||'なし');process.stdout.write(left.length?'true':'false')")
+          echo "work=$w" >> "$GITHUB_OUTPUT"
   compare:
     # 探索の設定の比べ（2000試合以上で採用・不採用を決める）。6つに分けて並べ、組の番号を6で割った余りで打つ組を分ける。
     # 各分担は自分の途中のファイル（data/learn/comparisons/<候補>.shard<番号>.json）だけを書く。まとめは compare-finish で行う。
@@ -137,9 +111,7 @@ jobs:
           done
           exit 1
   finish:
-    # 12の分担が終わった後に1回だけ：表の一覧と、近い構築から見積もるための相性を作って保存
-    needs: precompute
-    if: always()
+    # 1回に1度：今ある表の一覧と、近い構築から見積もるための相性を作り、対戦記録から型の割合を数えて保存
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -176,8 +148,8 @@ jobs:
     # 次の回を予約する。Actions の合い鍵（GITHUB_TOKEN）で起こす出来事は、ふつう次の実行を始めないが、
     # 手で動かす（workflow_dispatch）は例外で始められる（GitHub の説明：GITHUB_TOKEN）。
     # 今の回が手で止められたとき（cancelled）は予約しない。途中の作業が失敗しても、次の回で続きから計算するので予約する。
-    needs: [finish, compare-finish]
-    if: ${{ !cancelled() && vars.BACKGROUND_CHAIN != 'off' && (github.event_name == 'schedule' || github.event.inputs.chain == 'true') }}
+    needs: [plan, finish, compare-finish]
+    if: ${{ !cancelled() && needs.plan.outputs.work == 'true' && vars.BACKGROUND_CHAIN != 'off' && (github.event_name == 'schedule' || github.event.inputs.chain == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

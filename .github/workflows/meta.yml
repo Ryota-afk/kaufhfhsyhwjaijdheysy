@@ -1,0 +1,119 @@
+# 強い構築を裏の計算で見つける仕組み（docs/plan.md の MT）。
+# MT-1：でたらめな構築どうしを対戦させて相性の材料（data/meta/games/）を集め、相性の式（data/meta/model.json）を学ぶ。
+#   材料が目標（MT1_GAMES）に届くまで、1回300分・12に分けて試合を打つ。届いたら試合は打たず、式だけ学び直す。
+# 1回が終わったら次の回を自分で予約して続けて動く（裏の計算 background.yml と同じ仕組み）。決まった時刻の実行は、予約が途切れたときの立て直し。
+# 予約を止めるには、リポジトリの変数 META_CHAIN を off にする。打つものがない（材料が目標に届いた）ときも予約しない。
+# 1回の作業は GitHub の上限（6時間）より短く区切り、試合は1試合ずつファイルに書き足すので、途中で止まっても次の回に続きから集められる。
+name: 強い構築を探す
+on:
+  schedule:
+    - cron: '17 1,7,13,19 * * *'   # 世界標準時 1:17・7:17・13:17・19:17 ＝ 日本時間 10:17・16:17・22:17・4:17
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: '試合を打つ分数（確かめ用に短くできる。空なら300分）'
+        default: ''
+      chain:
+        description: '終わったら次の回を予約するか（true / false）'
+        default: 'true'
+permissions:
+  contents: write
+concurrency:
+  group: meta
+  cancel-in-progress: false
+env:
+  MT1_GAMES: '500000'
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      sample: ${{ steps.p.outputs.sample }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        name: 何をするか決める
+        run: |
+          n=$(cat data/meta/games/*.txt 2>/dev/null | wc -l)
+          echo "集めた試合: $n / 目標 $MT1_GAMES"
+          if [ "$n" -lt "$MT1_GAMES" ]; then echo "sample=true" >> "$GITHUB_OUTPUT"; else echo "sample=false" >> "$GITHUB_OUTPUT"; fi
+  sample:
+    needs: plan
+    if: needs.plan.outputs.sample == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: vendor/showdown
+          key: showdown-${{ hashFiles('tools/showdown/COMMIT') }}
+      - run: npm run showdown:setup
+      - name: 相性の材料を集める（分担 ${{ matrix.shard }}/12）
+        run: |
+          echo "論理コア数: $(nproc)"
+          npx tsx tools/meta/sample.ts --minutes ${{ github.event.inputs.minutes || '300' }} --out data/meta/games/r${{ github.run_number }}-${{ matrix.shard }}.txt --seed $(( ${{ github.run_number }} * 100 + ${{ matrix.shard }} + 1 ))
+      - name: 結果をリポジトリに保存
+        if: always()
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add data/meta/games || true
+          if git diff --cached --quiet; then echo '保存するものなし'; exit 0; fi
+          git commit -m "相性の材料（分担 ${{ matrix.shard }}、$(date -u '+%Y-%m-%d %H:%M')）"
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            git pull --rebase origin ${{ github.ref_name }} && git push origin HEAD:${{ github.ref_name }} && exit 0
+            sleep $((i * 10))
+          done
+          exit 1
+  fit:
+    needs: [plan, sample]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: 相性の式を学ぶ（学びに使わない試合で、強さだけの式と比べる）
+        run: npx tsx tools/meta/fit.ts --write
+      - name: 保存
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add data/meta/model.json data/meta/fit-report.json || true
+          if git diff --cached --quiet; then echo '保存するものなし'; exit 0; fi
+          git commit -m "相性の式（$(date -u '+%Y-%m-%d %H:%M')）"
+          for i in 1 2 3 4 5; do
+            git pull --rebase origin ${{ github.ref_name }} && git push origin HEAD:${{ github.ref_name }} && exit 0
+            sleep $((i * 10))
+          done
+          exit 1
+  next:
+    # 次の回を予約する（材料がまだ目標に届いていないときだけ）。手で止められたとき（cancelled）は予約しない
+    needs: [plan, fit]
+    if: ${{ !cancelled() && needs.plan.outputs.sample == 'true' && vars.META_CHAIN != 'off' && (github.event_name == 'schedule' || github.event.inputs.chain == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: 次の回を予約
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run meta.yml --ref ${{ github.ref_name }} -f chain=true
