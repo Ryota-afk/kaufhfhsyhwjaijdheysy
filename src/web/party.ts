@@ -124,8 +124,15 @@ function monCard(m: PartyMon, i: number) {
 }
 
 let showdownProblems: string[] = [];
+/** 持ち物の名前が分からなければ、知らせる文（入れた文字を名前に含む持ち物を候補として5つまで出す） */
+function unknownItem(name: string): string | null {
+  if (enName.items.has(toID(name))) return null;
+  const k = kata(name);
+  const cands = k ? [...enName.items.values()].map(n => ja('items', n)).filter(j => kata(j).includes(k)).slice(0, 5) : [];
+  return `持ち物「${name}」が分かりません（このままでは、対戦の計算で持ち物なしになります）。${cands.length ? `候補：${cands.join('、')}` : '正式な名前で入れてください。'}`;
+}
 function problemsHtml() {
-  const ps = checkParty(current.mons, info, ja, toID);
+  const ps = checkParty(current.mons, info, ja, toID, unknownItem);
   const lines = ps.map(p => `<li>${p.slot === null ? '' : `${p.slot + 1}匹目：`}${esc(p.text)}</li>`);
   for (const t of showdownProblems) lines.push(`<li>Showdown の検査：${esc(t)}</li>`);
   return lines.length ? `<p class="warn">入力の確認：</p><ul class="warn">${lines.join('')}</ul>` : '<p>入力の確認：問題はありません。</p>';
@@ -221,7 +228,7 @@ async function save() {
     persistLocal();
     const v = await call({ type: 'validate', mons: current.mons.filter(m => m.species) });
     // Showdown の検査のうち、日本語の検査と重ならないものだけを足す
-    showdownProblems = checkParty(current.mons, info, ja, toID).length ? [] : v.problems;
+    showdownProblems = checkParty(current.mons, info, ja, toID, unknownItem).length ? [] : v.problems;
     const token = getToken();
     if (!token) { message = 'このブラウザに保存しました（合い鍵がないので、リポジトリには書き込んでいません）。'; render(); return; }
     message = 'このブラウザに保存しました。リポジトリに書き込み中…'; render();

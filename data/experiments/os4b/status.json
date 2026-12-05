@@ -1,0 +1,44 @@
+{
+ "total": 165888,
+ "finished": 0,
+ "done": false,
+ "pairs": [
+  {
+   "party": "p202611270338021706",
+   "rank": 1,
+   "rows": 36,
+   "cols": 36,
+   "perfect": 0,
+   "hidden": 0,
+   "need": 20736
+  },
+  {
+   "party": "p202611270338021706",
+   "rank": 4,
+   "rows": 36,
+   "cols": 36,
+   "perfect": 0,
+   "hidden": 0,
+   "need": 20736
+  },
+  {
+   "party": "p202612040410175419",
+   "rank": 1,
+   "rows": 36,
+   "cols": 36,
+   "perfect": 0,
+   "hidden": 0,
+   "need": 20736
+  },
+  {
+   "party": "p202612040410175419",
+   "rank": 4,
+   "rows": 36,
+   "cols": 36,
+   "perfect": 0,
+   "hidden": 0,
+   "need": 20736
+  }
+ ],
+ "at": "2026-12-05T11:35:35.678Z"
+}

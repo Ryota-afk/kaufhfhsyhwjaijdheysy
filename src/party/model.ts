@@ -37,7 +37,8 @@ export interface MonInfo { baseStats: Record<StatID, number>; abilities: string[
 export interface Problem { slot: number | null; text: string }
 
 /** 入力の検査（日本語）。species などの名前は英語名。info は種族ごとの情報（Showdown から作る）。 */
-export function checkParty(mons: PartyMon[], info: (species: string) => MonInfo | undefined, ja: (kind: string, name: string) => string, toID: (s: string) => string): Problem[] {
+/** unknownItem：持ち物の名前が分からないとき、知らせる文を返す（分かれば null）。渡さなければ確かめない */
+export function checkParty(mons: PartyMon[], info: (species: string) => MonInfo | undefined, ja: (kind: string, name: string) => string, toID: (s: string) => string, unknownItem?: (name: string) => string | null): Problem[] {
   const out: Problem[] = [];
   const filled = mons.filter(m => m.species);
   if (filled.length !== 6) out.push({ slot: null, text: `ポケモンが ${filled.length} 匹です。6匹入れてください。` });
@@ -51,6 +52,9 @@ export function checkParty(mons: PartyMon[], info: (species: string) => MonInfo 
     seenSpecies.set(base, i);
     if (m.item) {
       const it = toID(m.item);
+      // 名前が分からない持ち物（入れた文字のまま保存される）は、対戦の計算では持ち物なしになる（2026-12-05、「オボン」で見つかった）
+      const unk = unknownItem?.(m.item);
+      if (unk) out.push({ slot: i, text: unk });
       if (seenItem.has(it)) out.push({ slot: i, text: `持ち物 ${ja('items', m.item)} が2つあります（同じ持ち物は1つまで）。` });
       seenItem.set(it, i);
     } else out.push({ slot: i, text: '持ち物が入っていません。' });
