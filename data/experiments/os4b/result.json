@@ -1,31 +1,31 @@
 {
- "lines": 138867,
- "complete": false,
+ "lines": 165888,
+ "complete": true,
  "boot": 1000,
  "rule": "τ ≥ 0.04、かつ τ² の95%の幅の下 > 0",
- "tau": 0.1763,
+ "tau": 0.1762,
  "tau2": 0.0311,
  "tau2ci95": [
-  0.0286,
+  0.0288,
   0.0332
  ],
  "tauCi95": [
-  0.1692,
-  0.1823
+  0.1697,
+  0.1822
  ],
- "adopted": false,
+ "adopted": true,
  "reference": {
   "note": "最初の提案の比べ（判定には使わない）",
   "boot": 200,
-  "gain": 0.0777,
+  "gain": 0.0729,
   "ci95": [
-   -0.0212,
-   0.119
+   -0.0079,
+   0.1079
   ],
-  "gainVsAllPerfect": 0.0769,
+  "gainVsAllPerfect": 0.0789,
   "ci95VsAllPerfect": [
-   -0.0098,
-   0.1473
+   -0.0125,
+   0.1122
   ]
  },
  "pairs": [
@@ -33,30 +33,30 @@
    "party": "p202611270338021706",
    "rank": 1,
    "cells": 1296,
-   "tau": 0.1682,
-   "tau2": 0.0283,
-   "shift": -0.0228,
+   "tau": 0.1678,
+   "tau2": 0.0282,
+   "shift": -0.0232,
    "folds": [
     {
-     "hidden": 0.5567,
-     "perfect": 0.4356,
-     "perfectAll": 0.4434
+     "hidden": 0.5407,
+     "perfect": 0.4747,
+     "perfectAll": 0.4409
     },
     {
-     "hidden": 0.5632,
-     "perfect": 0.4581,
-     "perfectAll": 0.4228
+     "hidden": 0.5482,
+     "perfect": 0.4399,
+     "perfectAll": 0.4646
     }
    ],
    "coverage": [
     {
      "m": "perfect",
-     "games": 17928,
+     "games": 20736,
      "need": 20736
     },
     {
      "m": "hidden",
-     "games": 17731,
+     "games": 20736,
      "need": 20736
     }
    ]
@@ -65,30 +65,30 @@
    "party": "p202611270338021706",
    "rank": 4,
    "cells": 1296,
-   "tau": 0.1636,
-   "tau2": 0.0268,
-   "shift": -0.1407,
+   "tau": 0.1631,
+   "tau2": 0.0266,
+   "shift": -0.1398,
    "folds": [
     {
-     "hidden": 0.3427,
-     "perfect": 0.5531,
-     "perfectAll": 0.4958
+     "hidden": 0.4219,
+     "perfect": 0.5073,
+     "perfectAll": 0.4966
     },
     {
-     "hidden": 0.5398,
-     "perfect": 0.3463,
-     "perfectAll": 0.4809
+     "hidden": 0.5452,
+     "perfect": 0.4131,
+     "perfectAll": 0.439
     }
    ],
    "coverage": [
     {
      "m": "perfect",
-     "games": 17643,
+     "games": 20736,
      "need": 20736
     },
     {
      "m": "hidden",
-     "games": 17354,
+     "games": 20736,
      "need": 20736
     }
    ]
@@ -97,30 +97,30 @@
    "party": "p202612040410175419",
    "rank": 1,
    "cells": 1296,
-   "tau": 0.1871,
-   "tau2": 0.035,
-   "shift": -0.0856,
+   "tau": 0.1882,
+   "tau2": 0.0354,
+   "shift": -0.0821,
    "folds": [
     {
-     "hidden": 0.3481,
-     "perfect": 0.2021,
-     "perfectAll": 0.2858
+     "hidden": 0.3939,
+     "perfect": 0.2098,
+     "perfectAll": 0.282
     },
     {
-     "hidden": 0.4245,
-     "perfect": 0.4576,
-     "perfectAll": 0.3146
+     "hidden": 0.4334,
+     "perfect": 0.3274,
+     "perfectAll": 0.2357
     }
    ],
    "coverage": [
     {
      "m": "perfect",
-     "games": 17280,
+     "games": 20736,
      "need": 20736
     },
     {
      "m": "hidden",
-     "games": 17280,
+     "games": 20736,
      "need": 20736
     }
    ]
@@ -129,34 +129,34 @@
    "party": "p202612040410175419",
    "rank": 4,
    "cells": 1296,
-   "tau": 0.185,
-   "tau2": 0.0342,
-   "shift": -0.0604,
+   "tau": 0.1846,
+   "tau2": 0.0341,
+   "shift": -0.0644,
    "folds": [
     {
-     "hidden": 0.3952,
-     "perfect": 0.2733,
-     "perfectAll": 0.196
+     "hidden": 0.3481,
+     "perfect": 0.2706,
+     "perfectAll": 0.2005
     },
     {
-     "hidden": 0.3479,
-     "perfect": 0.1701,
-     "perfectAll": 0.2636
+     "hidden": 0.2682,
+     "perfect": 0.2739,
+     "perfectAll": 0.3094
     }
    ],
    "coverage": [
     {
      "m": "perfect",
-     "games": 17019,
+     "games": 20736,
      "need": 20736
     },
     {
      "m": "hidden",
-     "games": 16632,
+     "games": 20736,
      "need": 20736
     }
    ]
   }
  ],
- "at": "2026-12-05T21:42:42.629Z"
+ "at": "2026-12-06T01:31:36.810Z"
 }
