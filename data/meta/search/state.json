@@ -1,5 +1,5 @@
 {
- "iter": 6,
+ "iter": 7,
  "population": [
   {
    "team": [
@@ -408,6 +408,110 @@
    "iter": 5,
    "rate": 0.7278,
    "games": 24000
+  },
+  {
+   "team": [
+    115,
+    242,
+    472,
+    399,
+    44,
+    130
+   ],
+   "iter": 6,
+   "rate": 0.656,
+   "games": 2000
+  },
+  {
+   "team": [
+    345,
+    173,
+    474,
+    336,
+    472,
+    157
+   ],
+   "iter": 6,
+   "rate": 0.7693,
+   "games": 4000
+  },
+  {
+   "team": [
+    345,
+    336,
+    3,
+    472,
+    173,
+    480
+   ],
+   "iter": 6,
+   "rate": 0.7087,
+   "games": 1548
+  },
+  {
+   "team": [
+    116,
+    480,
+    336,
+    360,
+    472,
+    3
+   ],
+   "iter": 6,
+   "rate": 0.5578,
+   "games": 4000
+  },
+  {
+   "team": [
+    480,
+    169,
+    472,
+    116,
+    360,
+    464
+   ],
+   "iter": 6,
+   "rate": 0.5625,
+   "games": 4000
+  },
+  {
+   "team": [
+    169,
+    116,
+    480,
+    88,
+    464,
+    472
+   ],
+   "iter": 6,
+   "rate": 0.6108,
+   "games": 4000
+  },
+  {
+   "team": [
+    336,
+    169,
+    345,
+    173,
+    246,
+    472
+   ],
+   "iter": 6,
+   "rate": 0.7115,
+   "games": 2000
+  },
+  {
+   "team": [
+    142,
+    115,
+    336,
+    246,
+    480,
+    472
+   ],
+   "iter": 6,
+   "rate": 0.613,
+   "games": 2000
   }
  ],
  "history": [
@@ -1331,6 +1435,260 @@
     }
    ],
    "added": 1
+  },
+  {
+   "iter": 6,
+   "at": "2026-12-06T09:43:26.204Z",
+   "populationBefore": 32,
+   "weightsBefore": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0.4066,
+    0,
+    0,
+    0,
+    0,
+    0.3965,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0.1969
+   ],
+   "candidates": [
+    {
+     "team": [
+      115,
+      242,
+      472,
+      399,
+      44,
+      130
+     ],
+     "species": [
+      "Mawile",
+      "Hydreigon",
+      "Baxcalibur",
+      "Dragapult",
+      "Pinsir",
+      "Milotic"
+     ],
+     "shards": [
+      0
+     ],
+     "model": 0.6636,
+     "games": 2000,
+     "rate": 0.656,
+     "se": 0.0106,
+     "added": true
+    },
+    {
+     "team": [
+      345,
+      173,
+      474,
+      336,
+      472,
+      157
+     ],
+     "species": [
+      "Golisopod",
+      "Hippowdon",
+      "Gholdengo",
+      "Toxapex",
+      "Baxcalibur",
+      "Staraptor"
+     ],
+     "shards": [
+      1,
+      2
+     ],
+     "model": 0.6646,
+     "games": 4000,
+     "rate": 0.7693,
+     "se": 0.0067,
+     "added": true
+    },
+    {
+     "team": [
+      345,
+      336,
+      3,
+      472,
+      173,
+      480
+     ],
+     "species": [
+      "Golisopod",
+      "Toxapex",
+      "Charizard",
+      "Baxcalibur",
+      "Hippowdon",
+      "Archaludon"
+     ],
+     "shards": [
+      10
+     ],
+     "model": 0.6553,
+     "games": 1548,
+     "rate": 0.7087,
+     "se": 0.0115,
+     "added": true
+    },
+    {
+     "team": [
+      116,
+      480,
+      336,
+      360,
+      472,
+      3
+     ],
+     "species": [
+      "Mawile",
+      "Archaludon",
+      "Toxapex",
+      "Corviknight",
+      "Baxcalibur",
+      "Charizard"
+     ],
+     "shards": [
+      11,
+      7
+     ],
+     "model": 0.6563,
+     "games": 4000,
+     "rate": 0.5578,
+     "se": 0.0079,
+     "added": true
+    },
+    {
+     "team": [
+      480,
+      169,
+      472,
+      116,
+      360,
+      464
+     ],
+     "species": [
+      "Archaludon",
+      "Lucario",
+      "Baxcalibur",
+      "Mawile",
+      "Corviknight",
+      "Annihilape"
+     ],
+     "shards": [
+      3,
+      5
+     ],
+     "model": 0.663,
+     "games": 4000,
+     "rate": 0.5625,
+     "se": 0.0078,
+     "added": true
+    },
+    {
+     "team": [
+      169,
+      116,
+      480,
+      88,
+      464,
+      472
+     ],
+     "species": [
+      "Lucario",
+      "Mawile",
+      "Archaludon",
+      "Scizor",
+      "Annihilape",
+      "Baxcalibur"
+     ],
+     "shards": [
+      4,
+      6
+     ],
+     "model": 0.6632,
+     "games": 4000,
+     "rate": 0.6108,
+     "se": 0.0077,
+     "added": true
+    },
+    {
+     "team": [
+      336,
+      169,
+      345,
+      173,
+      246,
+      472
+     ],
+     "species": [
+      "Toxapex",
+      "Lucario",
+      "Golisopod",
+      "Hippowdon",
+      "Volcarona",
+      "Baxcalibur"
+     ],
+     "shards": [
+      8
+     ],
+     "model": 0.6539,
+     "games": 2000,
+     "rate": 0.7115,
+     "se": 0.0101,
+     "added": true
+    },
+    {
+     "team": [
+      142,
+      115,
+      336,
+      246,
+      480,
+      472
+     ],
+     "species": [
+      "Metagross",
+      "Mawile",
+      "Toxapex",
+      "Volcarona",
+      "Archaludon",
+      "Baxcalibur"
+     ],
+     "shards": [
+      9
+     ],
+     "model": 0.6629,
+     "games": 2000,
+     "rate": 0.613,
+     "se": 0.0109,
+     "added": true
+    }
+   ],
+   "added": 8
   }
  ],
  "weights": [
@@ -1354,18 +1712,26 @@
   0,
   0,
   0,
-  0.4877,
   0,
   0,
   0,
   0,
-  0.1862,
   0,
   0,
-  0.0468,
-  0.027,
   0,
-  0.2523
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  1
  ],
  "startedAt": "2026-12-06T05:40:58.026Z"
 }
