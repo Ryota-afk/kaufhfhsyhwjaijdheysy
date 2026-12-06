@@ -15,5 +15,22 @@
    0.0026
   ],
   "fittedAt": "2026-12-04"
+ },
+ "rollout": {
+  "a": 0.6888,
+  "b": 0.1938,
+  "adopted": false,
+  "games": 176,
+  "moves": 4592,
+  "iters": [
+   20000
+  ],
+  "brierBefore": 0.1701,
+  "brierAfter": 0.1696,
+  "ci95": [
+   -0.0039,
+   0.0052
+  ],
+  "fittedAt": "2026-12-06"
  }
 }
