@@ -195,7 +195,10 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add data/meta/model.json data/meta/fit-report.json data/meta/search data/meta/prior.json data/meta/tables.json data/precomputed || true
+          # 1つでもないファイルを渡すと git add は全部を断る（前はそのせいで、まとめが「保存するものなし」になっていた）。あるものだけを1つずつ足す
+          for f in data/meta/model.json data/meta/fit-report.json data/meta/search data/meta/prior.json data/meta/tables.json data/precomputed; do
+            if [ -e "$f" ]; then git add "$f"; fi
+          done
           if git diff --cached --quiet; then echo '保存するものなし'; exit 0; fi
           git commit -m "相性の式・強い構築のまとめ（$(date -u '+%Y-%m-%d %H:%M')）"
           # 表の一覧（data/precomputed/index.json 等）は裏の計算 background.yml のまとめも書く。ぶつかったら、こちらが今作り直したものを使う
