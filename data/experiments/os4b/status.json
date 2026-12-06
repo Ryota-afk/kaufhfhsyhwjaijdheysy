@@ -1,15 +1,15 @@
 {
  "total": 165888,
- "finished": 70867,
- "done": false,
+ "finished": 165888,
+ "done": true,
  "pairs": [
   {
    "party": "p202611270338021706",
    "rank": 1,
    "rows": 36,
    "cols": 36,
-   "perfect": 9430,
-   "hidden": 9070,
+   "perfect": 20736,
+   "hidden": 20736,
    "need": 20736
   },
   {
@@ -17,8 +17,8 @@
    "rank": 4,
    "rows": 36,
    "cols": 36,
-   "perfect": 8856,
-   "hidden": 8856,
+   "perfect": 20736,
+   "hidden": 20736,
    "need": 20736
   },
   {
@@ -26,8 +26,8 @@
    "rank": 1,
    "rows": 36,
    "cols": 36,
-   "perfect": 8856,
-   "hidden": 8667,
+   "perfect": 20736,
+   "hidden": 20736,
    "need": 20736
   },
   {
@@ -35,10 +35,10 @@
    "rank": 4,
    "rows": 36,
    "cols": 36,
-   "perfect": 8640,
-   "hidden": 8492,
+   "perfect": 20736,
+   "hidden": 20736,
    "need": 20736
   }
  ],
- "at": "2026-12-05T16:40:26.185Z"
+ "at": "2026-12-06T01:31:24.139Z"
 }
