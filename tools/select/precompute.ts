@@ -4,6 +4,8 @@
 //   --source meta：相手の構築を、裏の計算で見つけた構築（data/meta/search/state.json、docs/plan.md の MT-3）のうち使われ方が2%以上のものにする。
 //     使われ方の多い順に作る。表は <パーティ>/meta-<集まりの番号+1>.json（番号は集まりに足した順で、変わらない）。
 //   --status：作るべき表が全部できたかを data/meta/tables.json に書くだけ（--source meta のとき。試合は打たない）
+//   --play perfect|hidden：表の試合の打ち方（既定は --source meta なら hidden、ほかは perfect）。
+//     perfect：両者が相手の型を全部知っている試合。hidden：相手の型が見えない前提の試合（OS-4b の実験で採用、docs/plan.md。1試合が約3.2倍重い）
 //   確かめ用：[--out 保存先] [--iters 探索の回数 --n0 最初の試合数 --levels 16,32,64]
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
@@ -20,7 +22,11 @@ const SAVE_EVERY_MS = 3 * 60 * 1000;
 // AI と試合数の設定（docs/select.md の測定で決めた値）。AI の探索の回数か最初の試合数を変えたら、保存済みの表は作り直しになる。
 // 試合を足す段階（levels）は、増やしても前の試合をそのまま使い、続きから足す（2026-11-28、利用者の承認で 16,32 → 16,32,64,128）
 // faint：死に出しの選び方（src/select/cell.ts の TABLE_FAINT）。変えたら作り直し
-const AI = { iters: Number(arg('iters', '100')), n0: Number(arg('n0', '4')), levels: arg('levels', '16,32,64,128').split(',').filter(Boolean).map(Number), faint: TABLE_FAINT };
+// play：表の試合の打ち方（上の --play）。変えたら作り直し。印のない古い表は perfect
+const SOURCE = arg('source', 'season');
+const PLAY = arg('play', SOURCE === 'meta' ? 'hidden' : 'perfect');
+if (PLAY !== 'perfect' && PLAY !== 'hidden') throw new Error(`--play は perfect か hidden：${PLAY}`);
+const AI = { iters: Number(arg('iters', '100')), n0: Number(arg('n0', '4')), levels: arg('levels', '16,32,64,128').split(',').filter(Boolean).map(Number), faint: TABLE_FAINT, play: PLAY };
 // 保存先（確かめ用に別の場所へ書ける）
 const OUT = arg('out', 'data/precomputed');
 const deadline = Date.now() + MINUTES * 60 * 1000;
@@ -43,7 +49,6 @@ const valid = (mons: any[]) => !validator.validateTeam(mons.map((m: any) => ({ .
 const rankFilter = arg('ranks', '') ? new Set(arg('ranks', '').split(',').map(Number)) : null;
 // 今のシーズンの上位構築（data/season/current.json）、または裏の計算で見つけた構築（--source meta）
 const seasonCfg = JSON.parse(readFileSync('data/season/current.json', 'utf8'));
-const SOURCE = arg('source', 'season');
 export const META_MIN_WEIGHT = 0.02;
 function metaTeams(): any[] {
   const f = 'data/meta/search/state.json';
@@ -61,7 +66,7 @@ const teams = (SOURCE === 'meta' ? metaTeams() : JSON.parse(readFileSync(seasonC
 const items: { party: any; team: any }[] = [];
 for (const team of teams) for (const party of parties) items.push({ party, team });
 const mine = items.filter((_, i) => i % SHARDS === SHARD);
-console.log(`対象：パーティ ${parties.length}、構築 ${teams.length}、この分担の仕事 ${mine.length}、手伝い ${THREADS}、${MINUTES}分で区切る`);
+console.log(`対象：パーティ ${parties.length}、構築 ${teams.length}、試合の打ち方 ${PLAY === 'hidden' ? '相手の型が見えない前提' : '両者が型を知っている'}、この分担の仕事 ${mine.length}、手伝い ${THREADS}、${MINUTES}分で区切る`);
 
 interface Saved { party: string; partyKey: string; showdown?: string; team: { rank: number; season: string; species: string[] }; ai: typeof AI; n: number[]; w: number[]; level: number; done: boolean; games: number; seconds: number; solution?: any; updatedAt: string }
 // パーティの中身（6匹の型）が同じかどうかの目印。名前や印を変えただけでは作り直さない
@@ -82,7 +87,7 @@ function load(party: any, team: any): Saved {
     return fresh;
   }
   // パーティを直した、または AI の設定を変えたときは作り直す
-  if (s.partyKey !== partyKey(party) || s.ai?.iters !== AI.iters || s.ai?.n0 !== AI.n0 || (s.ai?.faint ?? 'random') !== AI.faint) { console.log(`作り直し：${f}（パーティか AI の設定が変わった）`); return fresh; }
+  if (s.partyKey !== partyKey(party) || s.ai?.iters !== AI.iters || s.ai?.n0 !== AI.n0 || (s.ai?.faint ?? 'random') !== AI.faint || (s.ai?.play ?? 'perfect') !== AI.play) { console.log(`作り直し：${f}（パーティか AI の設定が変わった）`); return fresh; }
   // 段階だけが違う：前の試合はそのまま使い、今の段階で続きから足す
   if (JSON.stringify(s.ai.levels) !== JSON.stringify(AI.levels)) { s.ai = AI; s.done = false; }
   return s;
@@ -121,7 +126,7 @@ const ready = Array.from({ length: THREADS }, () => new Promise<void>(res => {
 }));
 await Promise.all(ready);
 
-let totalGames = 0;
+let totalGames = 0, errGames = 0;
 for (const { party, team } of mine) {
   if (Date.now() > deadline) break;
   const s = load(party, team);
@@ -150,11 +155,11 @@ for (const { party, team } of mine) {
           w.once('message', (m: any) => {
             running--; idle.push(w);
             if (m.error) console.log(`試合のエラー：マス ${m.r},${m.c}：${m.error}`);
-            else { const kk = m.r * SIZE + m.c; s.n[kk]++; s.w[kk] += m.v; s.games++; gamesHere++; totalGames++; }
+            else { if (m.errors) errGames++; const kk = m.r * SIZE + m.c; s.n[kk]++; s.w[kk] += m.v; s.games++; gamesHere++; totalGames++; }
             if (Date.now() - lastSave > SAVE_EVERY_MS) { addTime(); save(s, party, team); lastSave = Date.now(); console.log(`途中の保存：${label} 段階 ${s.level}、試合 ${s.games}`); }
             if ((next >= jobs.length || Date.now() >= deadline) && running === 0) resolve(); else pump();
           });
-          w.postMessage({ id: next, ours, theirs, r: Math.floor(k / SIZE), c: k % SIZE, iters: AI.iters, seed: (team.rank * 7919 + k * 104729 + g * 15485863 + (team.season === 'meta' ? 1540483477 : seasonCfg.seasonNumber === 7 ? 0 : seasonCfg.seasonNumber * 2654435761) + 1) >>> 0 });
+          w.postMessage({ id: next, play: AI.play, ours, theirs, r: Math.floor(k / SIZE), c: k % SIZE, iters: AI.iters, seed: (team.rank * 7919 + k * 104729 + g * 15485863 + (team.season === 'meta' ? 1540483477 : seasonCfg.seasonNumber === 7 ? 0 : seasonCfg.seasonNumber * 2654435761) + 1) >>> 0 });
         }
         if (running === 0) resolve();
       };
@@ -166,4 +171,4 @@ for (const { party, team } of mine) {
   console.log(`${s.done ? '終わり' : '区切り'}：${label} 段階 ${s.level}、試合 ${s.games}（今回 ${gamesHere}）、勝率 ${s.solution?.value ?? '-'}`);
 }
 for (const w of workers) await w.terminate();
-console.log(`今回の試合 ${totalGames}`);
+console.log(`今回の試合 ${totalGames}${errGames ? `（記録係などのエラーがあった試合 ${errGames}）` : ''}`);
