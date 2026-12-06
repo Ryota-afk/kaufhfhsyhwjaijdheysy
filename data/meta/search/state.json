@@ -1,5 +1,5 @@
 {
- "iter": 3,
+ "iter": 4,
  "population": [
   {
    "team": [
@@ -225,6 +225,97 @@
    ],
    "iter": 2,
    "rate": 0.8625,
+   "games": 2000
+  },
+  {
+   "team": [
+    13,
+    471,
+    143,
+    412,
+    438,
+    130
+   ],
+   "iter": 3,
+   "rate": 0.86,
+   "games": 2000
+  },
+  {
+   "team": [
+    1,
+    130,
+    471,
+    142,
+    426,
+    438
+   ],
+   "iter": 3,
+   "rate": 0.895,
+   "games": 6000
+  },
+  {
+   "team": [
+    169,
+    143,
+    438,
+    130,
+    437,
+    412
+   ],
+   "iter": 3,
+   "rate": 0.822,
+   "games": 2000
+  },
+  {
+   "team": [
+    143,
+    1,
+    471,
+    438,
+    130,
+    412
+   ],
+   "iter": 3,
+   "rate": 0.8587,
+   "games": 6000
+  },
+  {
+   "team": [
+    12,
+    143,
+    471,
+    130,
+    438,
+    412
+   ],
+   "iter": 3,
+   "rate": 0.8633,
+   "games": 4000
+  },
+  {
+   "team": [
+    13,
+    142,
+    426,
+    88,
+    130,
+    218
+   ],
+   "iter": 3,
+   "rate": 0.8825,
+   "games": 2000
+  },
+  {
+   "team": [
+    142,
+    438,
+    0,
+    472,
+    426,
+    130
+   ],
+   "iter": 3,
+   "rate": 0.909,
    "games": 2000
   }
  ],
@@ -659,14 +750,225 @@
     }
    ],
    "added": 12
+  },
+  {
+   "iter": 3,
+   "at": "2026-12-06T07:35:56.243Z",
+   "populationBefore": 18,
+   "weightsBefore": [
+    0,
+    0,
+    0,
+    0.2184,
+    0.2227,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0.5589,
+    0,
+    0,
+    0
+   ],
+   "candidates": [
+    {
+     "team": [
+      13,
+      471,
+      143,
+      412,
+      438,
+      130
+     ],
+     "species": [
+      "Raichu",
+      "Baxcalibur",
+      "Metagross",
+      "Sneasler",
+      "Bellibolt",
+      "Milotic"
+     ],
+     "shards": [
+      0
+     ],
+     "model": 0.8957,
+     "games": 2000,
+     "rate": 0.86,
+     "se": 0.0078,
+     "added": true
+    },
+    {
+     "team": [
+      1,
+      130,
+      471,
+      142,
+      426,
+      438
+     ],
+     "species": [
+      "Venusaur",
+      "Milotic",
+      "Baxcalibur",
+      "Metagross",
+      "Maushold",
+      "Bellibolt"
+     ],
+     "shards": [
+      1,
+      2,
+      4
+     ],
+     "model": 0.8944,
+     "games": 6000,
+     "rate": 0.895,
+     "se": 0.004,
+     "added": true
+    },
+    {
+     "team": [
+      169,
+      143,
+      438,
+      130,
+      437,
+      412
+     ],
+     "species": [
+      "Lucario",
+      "Metagross",
+      "Bellibolt",
+      "Milotic",
+      "Ceruledge",
+      "Sneasler"
+     ],
+     "shards": [
+      10
+     ],
+     "model": 0.892,
+     "games": 2000,
+     "rate": 0.822,
+     "se": 0.0086,
+     "added": true
+    },
+    {
+     "team": [
+      143,
+      1,
+      471,
+      438,
+      130,
+      412
+     ],
+     "species": [
+      "Metagross",
+      "Venusaur",
+      "Baxcalibur",
+      "Bellibolt",
+      "Milotic",
+      "Sneasler"
+     ],
+     "shards": [
+      11,
+      6,
+      7
+     ],
+     "model": 0.8979,
+     "games": 6000,
+     "rate": 0.8587,
+     "se": 0.0045,
+     "added": true
+    },
+    {
+     "team": [
+      12,
+      143,
+      471,
+      130,
+      438,
+      412
+     ],
+     "species": [
+      "Raichu",
+      "Metagross",
+      "Baxcalibur",
+      "Milotic",
+      "Bellibolt",
+      "Sneasler"
+     ],
+     "shards": [
+      3,
+      9
+     ],
+     "model": 0.8948,
+     "games": 4000,
+     "rate": 0.8633,
+     "se": 0.0054,
+     "added": true
+    },
+    {
+     "team": [
+      13,
+      142,
+      426,
+      88,
+      130,
+      218
+     ],
+     "species": [
+      "Raichu",
+      "Metagross",
+      "Maushold",
+      "Scizor",
+      "Milotic",
+      "Scolipede"
+     ],
+     "shards": [
+      5
+     ],
+     "model": 0.8938,
+     "games": 2000,
+     "rate": 0.8825,
+     "se": 0.0072,
+     "added": true
+    },
+    {
+     "team": [
+      142,
+      438,
+      0,
+      472,
+      426,
+      130
+     ],
+     "species": [
+      "Metagross",
+      "Bellibolt",
+      "Venusaur",
+      "Baxcalibur",
+      "Maushold",
+      "Milotic"
+     ],
+     "shards": [
+      8
+     ],
+     "model": 0.8922,
+     "games": 2000,
+     "rate": 0.909,
+     "se": 0.0064,
+     "added": true
+    }
+   ],
+   "added": 7
   }
  ],
  "weights": [
   0,
-  0.1251,
-  0,
-  0,
-  0.3681,
   0,
   0,
   0,
@@ -676,8 +978,19 @@
   0,
   0,
   0,
-  0.5068,
   0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  1,
   0,
   0
  ],
