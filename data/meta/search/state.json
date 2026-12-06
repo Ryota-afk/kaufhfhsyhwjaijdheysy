@@ -1,5 +1,5 @@
 {
- "iter": 10,
+ "iter": 11,
  "population": [
   {
    "team": [
@@ -694,6 +694,149 @@
    "iter": 9,
    "rate": 0.6945,
    "games": 2000
+  },
+  {
+   "team": [
+    169,
+    14,
+    246,
+    167,
+    325,
+    357
+   ],
+   "iter": 10,
+   "rate": 0.8075,
+   "games": 2000
+  },
+  {
+   "team": [
+    14,
+    435,
+    246,
+    417,
+    169,
+    325
+   ],
+   "iter": 10,
+   "rate": 0.767,
+   "games": 2000
+  },
+  {
+   "team": [
+    421,
+    469,
+    102,
+    246,
+    142,
+    116
+   ],
+   "iter": 10,
+   "rate": 0.792,
+   "games": 2000
+  },
+  {
+   "team": [
+    281,
+    293,
+    471,
+    336,
+    169,
+    246
+   ],
+   "iter": 10,
+   "rate": 0.8115,
+   "games": 2000
+  },
+  {
+   "team": [
+    281,
+    169,
+    473,
+    246,
+    140,
+    325
+   ],
+   "iter": 10,
+   "rate": 0.6394,
+   "games": 3783
+  },
+  {
+   "team": [
+    169,
+    246,
+    325,
+    469,
+    281,
+    473
+   ],
+   "iter": 10,
+   "rate": 0.6123,
+   "games": 1981
+  },
+  {
+   "team": [
+    281,
+    169,
+    246,
+    241,
+    469,
+    473
+   ],
+   "iter": 10,
+   "rate": 0.766,
+   "games": 2000
+  },
+  {
+   "team": [
+    246,
+    281,
+    88,
+    169,
+    471,
+    241
+   ],
+   "iter": 10,
+   "rate": 0.856,
+   "games": 2000
+  },
+  {
+   "team": [
+    142,
+    169,
+    246,
+    102,
+    471,
+    241
+   ],
+   "iter": 10,
+   "rate": 0.8455,
+   "games": 2000
+  },
+  {
+   "team": [
+    169,
+    281,
+    417,
+    325,
+    246,
+    293
+   ],
+   "iter": 10,
+   "rate": 0.757,
+   "games": 2000
+  },
+  {
+   "team": [
+    281,
+    241,
+    471,
+    473,
+    169,
+    246
+   ],
+   "iter": 10,
+   "rate": 0.825,
+   "games": 1891
   }
  ],
  "history": [
@@ -2415,6 +2558,357 @@
     }
    ],
    "added": 7
+  },
+  {
+   "iter": 10,
+   "at": "2026-12-06T12:28:33.862Z",
+   "populationBefore": 54,
+   "weightsBefore": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0.6293,
+    0,
+    0,
+    0,
+    0.013,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0.3577,
+    0,
+    0
+   ],
+   "candidates": [
+    {
+     "team": [
+      169,
+      14,
+      246,
+      167,
+      325,
+      357
+     ],
+     "species": [
+      "Lucario",
+      "Raichu",
+      "Volcarona",
+      "Garchomp",
+      "Primarina",
+      "Cinderace"
+     ],
+     "shards": [
+      0
+     ],
+     "model": 0.7255,
+     "games": 2000,
+     "rate": 0.8075,
+     "se": 0.0088,
+     "added": true
+    },
+    {
+     "team": [
+      14,
+      435,
+      246,
+      417,
+      169,
+      325
+     ],
+     "species": [
+      "Raichu",
+      "Ceruledge",
+      "Volcarona",
+      "Meowscarada",
+      "Lucario",
+      "Primarina"
+     ],
+     "shards": [
+      1
+     ],
+     "model": 0.7515,
+     "games": 2000,
+     "rate": 0.767,
+     "se": 0.0095,
+     "added": true
+    },
+    {
+     "team": [
+      421,
+      469,
+      102,
+      246,
+      142,
+      116
+     ],
+     "species": [
+      "Skeledirge",
+      "Kingambit",
+      "Blaziken",
+      "Volcarona",
+      "Metagross",
+      "Mawile"
+     ],
+     "shards": [
+      10
+     ],
+     "model": 0.6987,
+     "games": 2000,
+     "rate": 0.792,
+     "se": 0.0091,
+     "added": true
+    },
+    {
+     "team": [
+      281,
+      293,
+      471,
+      336,
+      169,
+      246
+     ],
+     "species": [
+      "Pyroar",
+      "Aegislash",
+      "Baxcalibur",
+      "Toxapex",
+      "Lucario",
+      "Volcarona"
+     ],
+     "shards": [
+      11
+     ],
+     "model": 0.7255,
+     "games": 2000,
+     "rate": 0.8115,
+     "se": 0.0087,
+     "added": true
+    },
+    {
+     "team": [
+      281,
+      169,
+      473,
+      246,
+      140,
+      325
+     ],
+     "species": [
+      "Pyroar",
+      "Lucario",
+      "Gholdengo",
+      "Volcarona",
+      "Salamence",
+      "Primarina"
+     ],
+     "shards": [
+      2,
+      4
+     ],
+     "model": 0.7832,
+     "games": 3783,
+     "rate": 0.6394,
+     "se": 0.0078,
+     "added": true
+    },
+    {
+     "team": [
+      169,
+      246,
+      325,
+      469,
+      281,
+      473
+     ],
+     "species": [
+      "Lucario",
+      "Volcarona",
+      "Primarina",
+      "Kingambit",
+      "Pyroar",
+      "Gholdengo"
+     ],
+     "shards": [
+      3
+     ],
+     "model": 0.7735,
+     "games": 1981,
+     "rate": 0.6123,
+     "se": 0.0109,
+     "added": true
+    },
+    {
+     "team": [
+      281,
+      169,
+      246,
+      241,
+      469,
+      473
+     ],
+     "species": [
+      "Pyroar",
+      "Lucario",
+      "Volcarona",
+      "Hydreigon",
+      "Kingambit",
+      "Gholdengo"
+     ],
+     "shards": [
+      5
+     ],
+     "model": 0.7489,
+     "games": 2000,
+     "rate": 0.766,
+     "se": 0.0095,
+     "added": true
+    },
+    {
+     "team": [
+      246,
+      281,
+      88,
+      169,
+      471,
+      241
+     ],
+     "species": [
+      "Volcarona",
+      "Pyroar",
+      "Scizor",
+      "Lucario",
+      "Baxcalibur",
+      "Hydreigon"
+     ],
+     "shards": [
+      6
+     ],
+     "model": 0.7155,
+     "games": 2000,
+     "rate": 0.856,
+     "se": 0.0079,
+     "added": true
+    },
+    {
+     "team": [
+      142,
+      169,
+      246,
+      102,
+      471,
+      241
+     ],
+     "species": [
+      "Metagross",
+      "Lucario",
+      "Volcarona",
+      "Blaziken",
+      "Baxcalibur",
+      "Hydreigon"
+     ],
+     "shards": [
+      7
+     ],
+     "model": 0.7481,
+     "games": 2000,
+     "rate": 0.8455,
+     "se": 0.0081,
+     "added": true
+    },
+    {
+     "team": [
+      169,
+      281,
+      417,
+      325,
+      246,
+      293
+     ],
+     "species": [
+      "Lucario",
+      "Pyroar",
+      "Meowscarada",
+      "Primarina",
+      "Volcarona",
+      "Aegislash"
+     ],
+     "shards": [
+      8
+     ],
+     "model": 0.7601,
+     "games": 2000,
+     "rate": 0.757,
+     "se": 0.0096,
+     "added": true
+    },
+    {
+     "team": [
+      281,
+      241,
+      471,
+      473,
+      169,
+      246
+     ],
+     "species": [
+      "Pyroar",
+      "Hydreigon",
+      "Baxcalibur",
+      "Gholdengo",
+      "Lucario",
+      "Volcarona"
+     ],
+     "shards": [
+      9
+     ],
+     "model": 0.7494,
+     "games": 1891,
+     "rate": 0.825,
+     "se": 0.0087,
+     "added": true
+    }
+   ],
+   "added": 11
   }
  ],
  "weights": [
@@ -2422,6 +2916,7 @@
   0,
   0,
   0,
+  0.0182,
   0,
   0,
   0,
@@ -2437,9 +2932,7 @@
   0,
   0,
   0,
-  0,
-  0.0575,
-  0,
+  0.0042,
   0,
   0,
   0,
@@ -2450,24 +2943,36 @@
   0,
   0,
   0,
-  0.0036,
   0,
-  0.0675,
-  0,
-  0,
-  0,
-  0,
-  0.4713,
+  0.3709,
   0,
   0,
   0,
   0,
   0,
+  0.0808,
+  0,
+  0,
+  0.0881,
   0,
   0,
   0,
   0,
-  0.4002,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0.3546,
+  0,
+  0.0832,
+  0,
+  0,
+  0,
   0,
   0,
   0,
