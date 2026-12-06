@@ -1,7 +1,7 @@
 {
  "id": "p202612041349491330",
  "name": "M-D 初期結論パ",
- "updatedAt": "2026-12-05T14:20:01.159Z",
+ "updatedAt": "2026-12-06T10:38:35.770Z",
  "precompute": true,
  "mons": [
   {
@@ -27,7 +27,7 @@
   },
   {
    "species": "Latios",
-   "item": "Choice Specs",
+   "item": "Choice Scarf",
    "ability": "Levitate",
    "nature": "Timid",
    "evs": {
@@ -63,28 +63,28 @@
     "Double-Edge",
     "Earthquake",
     "Fire Blast",
-    "Dragon Dance"
+    "Thunder Fang"
    ],
    "gender": "M"
   },
   {
    "species": "Primarina",
-   "item": "Sitrus Berry",
+   "item": "Choice Specs",
    "ability": "Torrent",
    "nature": "Modest",
    "evs": {
     "hp": 32,
     "atk": 0,
-    "def": 16,
-    "spa": 0,
+    "def": 20,
+    "spa": 14,
     "spd": 0,
-    "spe": 18
+    "spe": 0
    },
    "moves": [
     "Moonblast",
     "Sparkling Aria",
     "Flip Turn",
-    "Calm Mind"
+    "Aqua Jet"
    ],
    "gender": "M"
   },
