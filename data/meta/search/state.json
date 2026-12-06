@@ -1,5 +1,5 @@
 {
- "iter": 13,
+ "iter": 14,
  "population": [
   {
    "team": [
@@ -1006,6 +1006,110 @@
    "iter": 12,
    "rate": 0.567,
    "games": 2000
+  },
+  {
+   "team": [
+    345,
+    246,
+    189,
+    336,
+    471,
+    253
+   ],
+   "iter": 13,
+   "rate": 0.5755,
+   "games": 3484
+  },
+  {
+   "team": [
+    253,
+    336,
+    246,
+    173,
+    471,
+    345
+   ],
+   "iter": 13,
+   "rate": 0.546,
+   "games": 2000
+  },
+  {
+   "team": [
+    345,
+    253,
+    338,
+    471,
+    246,
+    336
+   ],
+   "iter": 13,
+   "rate": 0.5248,
+   "games": 6000
+  },
+  {
+   "team": [
+    253,
+    115,
+    480,
+    336,
+    471,
+    246
+   ],
+   "iter": 13,
+   "rate": 0.5925,
+   "games": 2000
+  },
+  {
+   "team": [
+    139,
+    246,
+    471,
+    253,
+    241,
+    88
+   ],
+   "iter": 13,
+   "rate": 0.659,
+   "games": 2000
+  },
+  {
+   "team": [
+    282,
+    345,
+    189,
+    471,
+    421,
+    336
+   ],
+   "iter": 13,
+   "rate": 0.5389,
+   "games": 2568
+  },
+  {
+   "team": [
+    345,
+    36,
+    471,
+    189,
+    336,
+    246
+   ],
+   "iter": 13,
+   "rate": 0.544,
+   "games": 2000
+  },
+  {
+   "team": [
+    345,
+    115,
+    421,
+    189,
+    471,
+    336
+   ],
+   "iter": 13,
+   "rate": 0.5369,
+   "games": 1654
   }
  ],
  "history": [
@@ -3606,6 +3710,306 @@
     }
    ],
    "added": 9
+  },
+  {
+   "iter": 13,
+   "at": "2026-12-06T14:56:40.683Z",
+   "populationBefore": 78,
+   "weightsBefore": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0.0273,
+    0,
+    0,
+    0,
+    0,
+    0.0107,
+    0.1513,
+    0,
+    0,
+    0,
+    0,
+    0.0361,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0.0627,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0.22,
+    0,
+    0,
+    0.1802,
+    0,
+    0,
+    0,
+    0,
+    0.2706,
+    0,
+    0.0411
+   ],
+   "candidates": [
+    {
+     "team": [
+      345,
+      246,
+      189,
+      336,
+      471,
+      253
+     ],
+     "species": [
+      "Golisopod",
+      "Volcarona",
+      "Rotom-Heat",
+      "Toxapex",
+      "Baxcalibur",
+      "Delphox"
+     ],
+     "shards": [
+      0,
+      8
+     ],
+     "model": 0.6679,
+     "games": 3484,
+     "rate": 0.5755,
+     "se": 0.0084,
+     "added": true
+    },
+    {
+     "team": [
+      253,
+      336,
+      246,
+      173,
+      471,
+      345
+     ],
+     "species": [
+      "Delphox",
+      "Toxapex",
+      "Volcarona",
+      "Hippowdon",
+      "Baxcalibur",
+      "Golisopod"
+     ],
+     "shards": [
+      1
+     ],
+     "model": 0.6534,
+     "games": 2000,
+     "rate": 0.546,
+     "se": 0.0111,
+     "added": true
+    },
+    {
+     "team": [
+      345,
+      253,
+      338,
+      471,
+      246,
+      336
+     ],
+     "species": [
+      "Golisopod",
+      "Delphox",
+      "Mudsdale",
+      "Baxcalibur",
+      "Volcarona",
+      "Toxapex"
+     ],
+     "shards": [
+      10,
+      11,
+      9
+     ],
+     "model": 0.6623,
+     "games": 6000,
+     "rate": 0.5248,
+     "se": 0.0064,
+     "added": true
+    },
+    {
+     "team": [
+      253,
+      115,
+      480,
+      336,
+      471,
+      246
+     ],
+     "species": [
+      "Delphox",
+      "Mawile",
+      "Archaludon",
+      "Toxapex",
+      "Baxcalibur",
+      "Volcarona"
+     ],
+     "shards": [
+      2
+     ],
+     "model": 0.6454,
+     "games": 2000,
+     "rate": 0.5925,
+     "se": 0.011,
+     "added": true
+    },
+    {
+     "team": [
+      139,
+      246,
+      471,
+      253,
+      241,
+      88
+     ],
+     "species": [
+      "Salamence",
+      "Volcarona",
+      "Baxcalibur",
+      "Delphox",
+      "Hydreigon",
+      "Scizor"
+     ],
+     "shards": [
+      3
+     ],
+     "model": 0.6463,
+     "games": 2000,
+     "rate": 0.659,
+     "se": 0.0106,
+     "added": true
+    },
+    {
+     "team": [
+      282,
+      345,
+      189,
+      471,
+      421,
+      336
+     ],
+     "species": [
+      "Floette-Eternal",
+      "Golisopod",
+      "Rotom-Heat",
+      "Baxcalibur",
+      "Skeledirge",
+      "Toxapex"
+     ],
+     "shards": [
+      4,
+      5
+     ],
+     "model": 0.6586,
+     "games": 2568,
+     "rate": 0.5389,
+     "se": 0.0098,
+     "added": true
+    },
+    {
+     "team": [
+      345,
+      36,
+      471,
+      189,
+      336,
+      246
+     ],
+     "species": [
+      "Golisopod",
+      "Gengar",
+      "Baxcalibur",
+      "Rotom-Heat",
+      "Toxapex",
+      "Volcarona"
+     ],
+     "shards": [
+      6
+     ],
+     "model": 0.6695,
+     "games": 2000,
+     "rate": 0.544,
+     "se": 0.0111,
+     "added": true
+    },
+    {
+     "team": [
+      345,
+      115,
+      421,
+      189,
+      471,
+      336
+     ],
+     "species": [
+      "Golisopod",
+      "Mawile",
+      "Skeledirge",
+      "Rotom-Heat",
+      "Baxcalibur",
+      "Toxapex"
+     ],
+     "shards": [
+      7
+     ],
+     "model": 0.651,
+     "games": 1654,
+     "rate": 0.5369,
+     "se": 0.0123,
+     "added": true
+    }
+   ],
+   "added": 8
   }
  ],
  "weights": [
@@ -3627,12 +4031,7 @@
   0,
   0,
   0,
-  0,
-  0,
-  0,
-  0,
-  0.0371,
-  0,
+  0.0617,
   0,
   0,
   0,
@@ -3656,7 +4055,6 @@
   0,
   0,
   0,
-  0.2397,
   0,
   0,
   0,
@@ -3679,14 +4077,28 @@
   0,
   0,
   0,
-  0.1513,
-  0.2139,
+  0,
+  0,
+  0.3726,
+  0.0782,
+  0,
+  0.048,
+  0.0638,
+  0,
+  0,
+  0.1343,
   0,
   0,
   0,
-  0.358,
   0,
-  0
+  0,
+  0,
+  0.0623,
+  0,
+  0.054,
+  0,
+  0,
+  0.1251
  ],
  "startedAt": "2026-12-06T05:40:58.026Z"
 }
