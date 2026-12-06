@@ -1,5 +1,5 @@
 {
- "iter": 8,
+ "iter": 9,
  "population": [
   {
    "team": [
@@ -525,6 +525,84 @@
    "iter": 7,
    "rate": 0.714,
    "games": 23467
+  },
+  {
+   "team": [
+    41,
+    189,
+    282,
+    246,
+    357,
+    326
+   ],
+   "iter": 8,
+   "rate": 0.7455,
+   "games": 2000
+  },
+  {
+   "team": [
+    284,
+    41,
+    246,
+    478,
+    326,
+    102
+   ],
+   "iter": 8,
+   "rate": 0.6295,
+   "games": 2000
+  },
+  {
+   "team": [
+    282,
+    14,
+    423,
+    246,
+    102,
+    325
+   ],
+   "iter": 8,
+   "rate": 0.7195,
+   "games": 4000
+  },
+  {
+   "team": [
+    282,
+    246,
+    326,
+    41,
+    102,
+    478
+   ],
+   "iter": 8,
+   "rate": 0.7113,
+   "games": 12000
+  },
+  {
+   "team": [
+    41,
+    284,
+    326,
+    338,
+    102,
+    478
+   ],
+   "iter": 8,
+   "rate": 0.615,
+   "games": 2000
+  },
+  {
+   "team": [
+    41,
+    282,
+    357,
+    246,
+    338,
+    438
+   ],
+   "iter": 8,
+   "rate": 0.646,
+   "games": 2000
   }
  ],
  "history": [
@@ -1789,6 +1867,219 @@
     }
    ],
    "added": 1
+  },
+  {
+   "iter": 8,
+   "at": "2026-12-06T11:01:33.447Z",
+   "populationBefore": 41,
+   "weightsBefore": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0.333,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0.4857,
+    0.1813
+   ],
+   "candidates": [
+    {
+     "team": [
+      41,
+      189,
+      282,
+      246,
+      357,
+      326
+     ],
+     "species": [
+      "Starmie",
+      "Rotom-Heat",
+      "Floette-Eternal",
+      "Volcarona",
+      "Cinderace",
+      "Primarina"
+     ],
+     "shards": [
+      0
+     ],
+     "model": 0.7803,
+     "games": 2000,
+     "rate": 0.7455,
+     "se": 0.0097,
+     "added": true
+    },
+    {
+     "team": [
+      284,
+      41,
+      246,
+      478,
+      326,
+      102
+     ],
+     "species": [
+      "Floette-Eternal",
+      "Starmie",
+      "Volcarona",
+      "Archaludon",
+      "Primarina",
+      "Blaziken"
+     ],
+     "shards": [
+      1
+     ],
+     "model": 0.7842,
+     "games": 2000,
+     "rate": 0.6295,
+     "se": 0.0108,
+     "added": true
+    },
+    {
+     "team": [
+      282,
+      14,
+      423,
+      246,
+      102,
+      325
+     ],
+     "species": [
+      "Floette-Eternal",
+      "Raichu",
+      "Pawmot",
+      "Volcarona",
+      "Blaziken",
+      "Primarina"
+     ],
+     "shards": [
+      10,
+      3
+     ],
+     "model": 0.7937,
+     "games": 4000,
+     "rate": 0.7195,
+     "se": 0.0071,
+     "added": true
+    },
+    {
+     "team": [
+      282,
+      246,
+      326,
+      41,
+      102,
+      478
+     ],
+     "species": [
+      "Floette-Eternal",
+      "Volcarona",
+      "Primarina",
+      "Starmie",
+      "Blaziken",
+      "Archaludon"
+     ],
+     "shards": [
+      11,
+      4,
+      5,
+      6,
+      7,
+      9
+     ],
+     "model": 0.792,
+     "games": 12000,
+     "rate": 0.7113,
+     "se": 0.0041,
+     "added": true
+    },
+    {
+     "team": [
+      41,
+      284,
+      326,
+      338,
+      102,
+      478
+     ],
+     "species": [
+      "Starmie",
+      "Floette-Eternal",
+      "Primarina",
+      "Mudsdale",
+      "Blaziken",
+      "Archaludon"
+     ],
+     "shards": [
+      2
+     ],
+     "model": 0.7815,
+     "games": 2000,
+     "rate": 0.615,
+     "se": 0.0109,
+     "added": true
+    },
+    {
+     "team": [
+      41,
+      282,
+      357,
+      246,
+      338,
+      438
+     ],
+     "species": [
+      "Starmie",
+      "Floette-Eternal",
+      "Cinderace",
+      "Volcarona",
+      "Mudsdale",
+      "Bellibolt"
+     ],
+     "shards": [
+      8
+     ],
+     "model": 0.7763,
+     "games": 2000,
+     "rate": 0.646,
+     "se": 0.0107,
+     "added": true
+    }
+   ],
+   "added": 6
   }
  ],
  "weights": [
@@ -1814,6 +2105,15 @@
   0,
   0,
   0,
+  0.0092,
+  0,
+  0,
+  0,
+  0.2382,
+  0,
+  0,
+  0,
+  0.1502,
   0,
   0,
   0,
@@ -1823,16 +2123,13 @@
   0,
   0,
   0,
-  0.1597,
-  0.3728,
   0,
   0,
   0,
   0,
-  0,
-  0.0825,
-  0.2914,
-  0.0937
+  0.0814,
+  0.521,
+  0
  ],
  "startedAt": "2026-12-06T05:40:58.026Z"
 }
