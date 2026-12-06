@@ -1,5 +1,5 @@
 {
- "iter": 4,
+ "iter": 5,
  "population": [
   {
    "team": [
@@ -317,6 +317,84 @@
    "iter": 3,
    "rate": 0.909,
    "games": 2000
+  },
+  {
+   "team": [
+    437,
+    472,
+    438,
+    480,
+    41,
+    345
+   ],
+   "iter": 4,
+   "rate": 0.7121,
+   "games": 6599
+  },
+  {
+   "team": [
+    41,
+    345,
+    293,
+    438,
+    193,
+    472
+   ],
+   "iter": 4,
+   "rate": 0.7137,
+   "games": 3626
+  },
+  {
+   "team": [
+    41,
+    345,
+    438,
+    472,
+    190,
+    293
+   ],
+   "iter": 4,
+   "rate": 0.6405,
+   "games": 1694
+  },
+  {
+   "team": [
+    345,
+    419,
+    293,
+    41,
+    472,
+    438
+   ],
+   "iter": 4,
+   "rate": 0.6358,
+   "games": 4000
+  },
+  {
+   "team": [
+    41,
+    345,
+    204,
+    130,
+    472,
+    438
+   ],
+   "iter": 4,
+   "rate": 0.6989,
+   "games": 3358
+  },
+  {
+   "team": [
+    41,
+    345,
+    293,
+    472,
+    479,
+    438
+   ],
+   "iter": 4,
+   "rate": 0.6084,
+   "games": 1624
   }
  ],
  "history": [
@@ -965,9 +1043,212 @@
     }
    ],
    "added": 7
+  },
+  {
+   "iter": 4,
+   "at": "2026-12-06T08:19:45.727Z",
+   "populationBefore": 25,
+   "weightsBefore": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0.2987,
+    0,
+    0,
+    0.5222,
+    0.1791
+   ],
+   "candidates": [
+    {
+     "team": [
+      437,
+      472,
+      438,
+      480,
+      41,
+      345
+     ],
+     "species": [
+      "Ceruledge",
+      "Baxcalibur",
+      "Bellibolt",
+      "Archaludon",
+      "Starmie",
+      "Golisopod"
+     ],
+     "shards": [
+      0,
+      3,
+      4,
+      8
+     ],
+     "model": 0.7457,
+     "games": 6599,
+     "rate": 0.7121,
+     "se": 0.0056,
+     "added": true
+    },
+    {
+     "team": [
+      41,
+      345,
+      293,
+      438,
+      193,
+      472
+     ],
+     "species": [
+      "Starmie",
+      "Golisopod",
+      "Aegislash",
+      "Bellibolt",
+      "Rotom-Wash",
+      "Baxcalibur"
+     ],
+     "shards": [
+      1,
+      5
+     ],
+     "model": 0.7516,
+     "games": 3626,
+     "rate": 0.7137,
+     "se": 0.0075,
+     "added": true
+    },
+    {
+     "team": [
+      41,
+      345,
+      438,
+      472,
+      190,
+      293
+     ],
+     "species": [
+      "Starmie",
+      "Golisopod",
+      "Bellibolt",
+      "Baxcalibur",
+      "Rotom-Heat",
+      "Aegislash"
+     ],
+     "shards": [
+      10
+     ],
+     "model": 0.7484,
+     "games": 1694,
+     "rate": 0.6405,
+     "se": 0.0117,
+     "added": true
+    },
+    {
+     "team": [
+      345,
+      419,
+      293,
+      41,
+      472,
+      438
+     ],
+     "species": [
+      "Golisopod",
+      "Skeledirge",
+      "Aegislash",
+      "Starmie",
+      "Baxcalibur",
+      "Bellibolt"
+     ],
+     "shards": [
+      11,
+      6
+     ],
+     "model": 0.7397,
+     "games": 4000,
+     "rate": 0.6358,
+     "se": 0.0076,
+     "added": true
+    },
+    {
+     "team": [
+      41,
+      345,
+      204,
+      130,
+      472,
+      438
+     ],
+     "species": [
+      "Starmie",
+      "Golisopod",
+      "Samurott-Hisui",
+      "Milotic",
+      "Baxcalibur",
+      "Bellibolt"
+     ],
+     "shards": [
+      2,
+      9
+     ],
+     "model": 0.7464,
+     "games": 3358,
+     "rate": 0.6989,
+     "se": 0.0079,
+     "added": true
+    },
+    {
+     "team": [
+      41,
+      345,
+      293,
+      472,
+      479,
+      438
+     ],
+     "species": [
+      "Starmie",
+      "Golisopod",
+      "Aegislash",
+      "Baxcalibur",
+      "Archaludon",
+      "Bellibolt"
+     ],
+     "shards": [
+      7
+     ],
+     "model": 0.7406,
+     "games": 1624,
+     "rate": 0.6084,
+     "se": 0.0121,
+     "added": true
+    }
+   ],
+   "added": 6
   }
  ],
  "weights": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
   0,
   0,
   0,
