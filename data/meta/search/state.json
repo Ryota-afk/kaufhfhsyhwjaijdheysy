@@ -1,5 +1,5 @@
 {
- "iter": 12,
+ "iter": 13,
  "population": [
   {
    "team": [
@@ -889,6 +889,123 @@
    "iter": 11,
    "rate": 0.6838,
    "games": 4000
+  },
+  {
+   "team": [
+    142,
+    336,
+    14,
+    93,
+    130,
+    64
+   ],
+   "iter": 12,
+   "rate": 0.6527,
+   "games": 1005
+  },
+  {
+   "team": [
+    157,
+    14,
+    354,
+    336,
+    130,
+    93
+   ],
+   "iter": 12,
+   "rate": 0.6417,
+   "games": 1468
+  },
+  {
+   "team": [
+    14,
+    325,
+    360,
+    354,
+    157,
+    437
+   ],
+   "iter": 12,
+   "rate": 0.5387,
+   "games": 4000
+  },
+  {
+   "team": [
+    142,
+    437,
+    360,
+    14,
+    64,
+    325
+   ],
+   "iter": 12,
+   "rate": 0.5788,
+   "games": 5548
+  },
+  {
+   "team": [
+    14,
+    142,
+    74,
+    173,
+    130,
+    357
+   ],
+   "iter": 12,
+   "rate": 0.583,
+   "games": 1060
+  },
+  {
+   "team": [
+    63,
+    93,
+    326,
+    354,
+    157,
+    437
+   ],
+   "iter": 12,
+   "rate": 0.617,
+   "games": 2000
+  },
+  {
+   "team": [
+    142,
+    336,
+    93,
+    471,
+    14,
+    167
+   ],
+   "iter": 12,
+   "rate": 0.622,
+   "games": 1886
+  },
+  {
+   "team": [
+    142,
+    354,
+    437,
+    325,
+    360,
+    14
+   ],
+   "iter": 12,
+   "rate": 0.621,
+   "games": 2000
+  },
+  {
+   "team": [
+    14,
+    93,
+    74,
+    142,
+    326,
+    64
+   ],
+   "iter": 12,
+   "rate": 0.567,
+   "games": 2000
   }
  ],
  "history": [
@@ -3173,6 +3290,322 @@
     }
    ],
    "added": 4
+  },
+  {
+   "iter": 12,
+   "at": "2026-12-06T13:58:48.241Z",
+   "populationBefore": 69,
+   "weightsBefore": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0.2385,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0.4497,
+    0.3119,
+    0
+   ],
+   "candidates": [
+    {
+     "team": [
+      142,
+      336,
+      14,
+      93,
+      130,
+      64
+     ],
+     "species": [
+      "Metagross",
+      "Toxapex",
+      "Raichu",
+      "Skarmory",
+      "Milotic",
+      "Dragonite"
+     ],
+     "shards": [
+      0
+     ],
+     "model": 0.6752,
+     "games": 1005,
+     "rate": 0.6527,
+     "se": 0.015,
+     "added": true
+    },
+    {
+     "team": [
+      157,
+      14,
+      354,
+      336,
+      130,
+      93
+     ],
+     "species": [
+      "Staraptor",
+      "Raichu",
+      "Rillaboom",
+      "Toxapex",
+      "Milotic",
+      "Skarmory"
+     ],
+     "shards": [
+      1
+     ],
+     "model": 0.6904,
+     "games": 1468,
+     "rate": 0.6417,
+     "se": 0.0125,
+     "added": true
+    },
+    {
+     "team": [
+      14,
+      325,
+      360,
+      354,
+      157,
+      437
+     ],
+     "species": [
+      "Raichu",
+      "Primarina",
+      "Corviknight",
+      "Rillaboom",
+      "Staraptor",
+      "Ceruledge"
+     ],
+     "shards": [
+      10,
+      7
+     ],
+     "model": 0.6874,
+     "games": 4000,
+     "rate": 0.5387,
+     "se": 0.0079,
+     "added": true
+    },
+    {
+     "team": [
+      142,
+      437,
+      360,
+      14,
+      64,
+      325
+     ],
+     "species": [
+      "Metagross",
+      "Ceruledge",
+      "Corviknight",
+      "Raichu",
+      "Dragonite",
+      "Primarina"
+     ],
+     "shards": [
+      11,
+      2,
+      9
+     ],
+     "model": 0.6934,
+     "games": 5548,
+     "rate": 0.5788,
+     "se": 0.0066,
+     "added": true
+    },
+    {
+     "team": [
+      14,
+      142,
+      74,
+      173,
+      130,
+      357
+     ],
+     "species": [
+      "Raichu",
+      "Metagross",
+      "Azumarill",
+      "Hippowdon",
+      "Milotic",
+      "Cinderace"
+     ],
+     "shards": [
+      3
+     ],
+     "model": 0.6847,
+     "games": 1060,
+     "rate": 0.583,
+     "se": 0.0151,
+     "added": true
+    },
+    {
+     "team": [
+      63,
+      93,
+      326,
+      354,
+      157,
+      437
+     ],
+     "species": [
+      "Dragonite",
+      "Skarmory",
+      "Primarina",
+      "Rillaboom",
+      "Staraptor",
+      "Ceruledge"
+     ],
+     "shards": [
+      4
+     ],
+     "model": 0.6922,
+     "games": 2000,
+     "rate": 0.617,
+     "se": 0.0109,
+     "added": true
+    },
+    {
+     "team": [
+      142,
+      336,
+      93,
+      471,
+      14,
+      167
+     ],
+     "species": [
+      "Metagross",
+      "Toxapex",
+      "Skarmory",
+      "Baxcalibur",
+      "Raichu",
+      "Garchomp"
+     ],
+     "shards": [
+      5
+     ],
+     "model": 0.6759,
+     "games": 1886,
+     "rate": 0.622,
+     "se": 0.0112,
+     "added": true
+    },
+    {
+     "team": [
+      142,
+      354,
+      437,
+      325,
+      360,
+      14
+     ],
+     "species": [
+      "Metagross",
+      "Rillaboom",
+      "Ceruledge",
+      "Primarina",
+      "Corviknight",
+      "Raichu"
+     ],
+     "shards": [
+      6
+     ],
+     "model": 0.6936,
+     "games": 2000,
+     "rate": 0.621,
+     "se": 0.0108,
+     "added": true
+    },
+    {
+     "team": [
+      14,
+      93,
+      74,
+      142,
+      326,
+      64
+     ],
+     "species": [
+      "Raichu",
+      "Skarmory",
+      "Azumarill",
+      "Metagross",
+      "Primarina",
+      "Dragonite"
+     ],
+     "shards": [
+      8
+     ],
+     "model": 0.6994,
+     "games": 2000,
+     "rate": 0.567,
+     "se": 0.0111,
+     "added": true
+    }
+   ],
+   "added": 9
   }
  ],
  "weights": [
@@ -3198,20 +3631,12 @@
   0,
   0,
   0,
+  0.0371,
   0,
   0,
   0,
   0,
   0,
-  0,
-  0,
-  0,
-  0,
-  0,
-  0,
-  0,
-  0,
-  0.2838,
   0,
   0,
   0,
@@ -3231,7 +3656,7 @@
   0,
   0,
   0,
-  0.1427,
+  0.2397,
   0,
   0,
   0,
@@ -3241,9 +3666,26 @@
   0,
   0,
   0,
-  0.0579,
-  0.474,
-  0.0417,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0.1513,
+  0.2139,
+  0,
+  0,
+  0,
+  0.358,
+  0,
   0
  ],
  "startedAt": "2026-12-06T05:40:58.026Z"
