@@ -3997,6 +3997,10 @@
    1,
    1
   ],
+  "994": [
+   0,
+   1
+  ],
   "995": [
    1,
    0
@@ -4012,13 +4016,13 @@
   "998": [
    0,
    0
+  ],
+  "999": [
+   0,
+   1
   ]
  },
- "halves": {
-  "999": {
-   "A": 0
-  }
- },
+ "halves": {},
  "errors": 29,
  "errorSamples": [
   "側2：いちばんの手は選べず、2番目の手を打った（探索の上位 move 3、選べる手 {\"kind\":\"move\",\"slot\":0}{\"kind\":\"move\",\"slot\":1}{\"kind\":\"move\",\"slot\":3}{\"kind\":\"switch\",\"to\":1}{\"kind\":\"switch\",\"to\":2}、本当の場 Tinkaton（状態 なし、持ち物 なし、選べない技 gigatonhammer、PP 8・19・6・20）、記録係の場 tinkaton（状態 {}、持ち物 airballoon（なくなった）、最後の技 gigatonhammer、PP 8・19・6・20））",
@@ -4042,11 +4046,12 @@
   "側1：いちばんの手は選べず、2番目の手を打った（探索の上位 move 1、選べる手 {\"kind\":\"move\",\"slot\":3}、本当の場 Golisopod（状態 choicelock、持ち物 choicescarf、選べない技 firstimpression・ironhead・closecombat、PP 5・5・5・4）、記録係の場 ditto（状態 {\"choicelock\":\"uturn\",\"transformInto\":\"Golisopod\"}、持ち物 choicescarf、最後の技 uturn、PP 5・5・5・4））",
   "側1：いちばんの手は選べず、2番目の手を打った（探索の上位 move 3、選べる手 {\"kind\":\"move\",\"slot\":0}{\"kind\":\"move\",\"slot\":1}{\"kind\":\"move\",\"slot\":3}{\"kind\":\"switch\",\"to\":1}{\"kind\":\"switch\",\"to\":2}、本当の場 Tinkaton（状態 なし、持ち物 airballoon、選べない技 gigatonhammer、PP 8・20・7・20）、記録係の場 tinkaton（状態 {}、持ち物 airballoon、最後の技 gigatonhammer、PP 8・20・7・20））"
  ],
- "gameSeconds": 710603.0360000001,
- "games": 1996,
+ "gameSeconds": 711468.6660000001,
+ "games": 2000,
  "startedAt": "2026-12-07T12:22:55.481Z",
- "rate": 0.5020040080160321,
- "se": 0.011191447134032466,
- "status": "途中",
- "updatedAt": "2026-12-07T17:00:37.899Z"
+ "rate": 0.502,
+ "se": 0.011180250444422075,
+ "status": "不採用",
+ "updatedAt": "2026-12-07T17:09:11.449Z",
+ "decidedAt": "2026-12-07T17:09:11.451Z"
 }
