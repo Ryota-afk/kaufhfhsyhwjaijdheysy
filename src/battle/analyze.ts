@@ -751,6 +751,22 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       const oppCameIn = pos.sides[1].active !== Math.max(0, order.indexOf(t.after.oppActive));
       pos.sides[1].active = Math.max(0, order.indexOf(t.after.oppActive));
       if (oppCameIn && pos.sides[1].mons[pos.sides[1].active]?.status === 'tox') pos.sides[1].mons[pos.sides[1].active].statusTime = this.opp[oppActiveIdx].fainted ? 0 : 1;
+      // ターンの始めと終わりで相手の場のポケモンが同じでも、途中で場から出されたかもしれないターン（こちらのドラゴンテール・ほえる等、
+      // こちらのレッドカード、相手のだっしゅつボタン・だっしゅつパック）は、最後に出した技とこだわりの固定を消す。
+      // Showdown では場から下がると両方消える（Pokemon.clearVolatile）。出されたポケモンが倒れて同じポケモンが戻ってきたのに、再現が
+      // 戻ってこない展開を選ぶと最後の技が残り、次のターンに違う技を出したとき、こだわり系の本当の型を消していた（2026-12-07 sim-check 種167）。
+      // 本当に下がったかは確かめられないので、いつも消す（こだわりの手がかりを1回使わないだけで、本当の型は消さない）
+      if (t.after.oppActive === oppActiveIdx) {
+        const us0 = start.sides[0].mons[start.sides[0].active];
+        const ourHeld = us0.itemGone ? '' : toID(us0.heldItem ?? us0.set.item);
+        const phaze = t.ours.kind === 'move' && !!(dex.moves.get(this.ourMoveName(start, t.ours.slot)) as any).forceSwitch;
+        const maybeOut = phaze || ourHeld === 'redcard' || ['ejectbutton', 'ejectpack'].includes(toID(t.oppItem ?? ''));
+        const om = pos.sides[1].mons[pos.sides[1].active];
+        if (maybeOut && om) {
+          delete om.lastMove;
+          if (om.vol?.choicelock) { const v: any = { ...om.vol }; delete v.choicelock; if (Object.keys(v).length) om.vol = v; else delete om.vol; }
+        }
+      }
       pos.sides[1].mons[pos.sides[1].active].status = t.after.oppStatus;
       // 見えた持ち物が、入力に合う再現でなくなった（ふうせんが割れた等）なら、なくなったことにする。
       // 再現の型の持ち物が見えた持ち物と同じときだけ（違う持ち物の型での再現は、持ち物の結果を使えない）
