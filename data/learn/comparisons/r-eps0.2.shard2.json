@@ -1,0 +1,65 @@
+{
+ "base": {
+  "c": 0.7,
+  "depth": 4,
+  "dets": 64,
+  "mode": "rollout",
+  "eps": 0.1
+ },
+ "cand": {
+  "c": 0.7,
+  "depth": 4,
+  "dets": 64,
+  "mode": "rollout",
+  "eps": 0.2
+ },
+ "iters": 8000,
+ "shard": 2,
+ "shards": 6,
+ "done": {
+  "950": [
+   0,
+   0
+  ],
+  "956": [
+   0,
+   1
+  ],
+  "962": [
+   1,
+   0
+  ],
+  "968": [
+   1,
+   1
+  ],
+  "974": [
+   1,
+   0
+  ],
+  "980": [
+   1,
+   0
+  ],
+  "986": [
+   1,
+   0
+  ],
+  "992": [
+   0,
+   0
+  ],
+  "998": [
+   1,
+   1
+  ]
+ },
+ "halves": {},
+ "errors": 3,
+ "errorSamples": [
+  "側2：いちばんの手は選べず、2番目の手を打った（探索の上位 move 1、選べる手 {\"kind\":\"move\",\"slot\":1}{\"kind\":\"move\",\"slot\":2}{\"kind\":\"move\",\"slot\":3}{\"kind\":\"switch\",\"to\":2}、本当の場 Tinkaton（状態 なし、持ち物 airballoon、選べない技 gigatonhammer、PP 7・12・20・8）、記録係の場 tinkaton（状態 {}、持ち物 airballoon、最後の技 gigatonhammer、PP 7・12・20・8））",
+  "側2：いちばんの手は選べず、2番目の手を打った（探索の上位 move 1、選べる手 {\"kind\":\"move\",\"slot\":1}{\"kind\":\"move\",\"slot\":2}{\"kind\":\"move\",\"slot\":3}{\"kind\":\"switch\",\"to\":2}、本当の場 Tinkaton（状態 なし、持ち物 airballoon、選べない技 gigatonhammer、PP 3・12・20・8）、記録係の場 tinkaton（状態 {}、持ち物 airballoon、最後の技 gigatonhammer、PP 3・12・20・8））",
+  "側2：いちばんの手は選べず、2番目の手を打った（探索の上位 move 1、選べる手 {\"kind\":\"move\",\"slot\":1}{\"kind\":\"move\",\"slot\":2}{\"kind\":\"move\",\"slot\":3}{\"kind\":\"switch\",\"to\":2}、本当の場 Tinkaton（状態 なし、持ち物 airballoon、選べない技 gigatonhammer、PP 2・11・19・7）、記録係の場 tinkaton（状態 {}、持ち物 airballoon、最後の技 gigatonhammer、PP 2・11・19・7））"
+ ],
+ "gameSeconds": 6648.776000000001
+}
