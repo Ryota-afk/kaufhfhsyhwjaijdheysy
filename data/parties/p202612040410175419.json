@@ -2,7 +2,7 @@
  "id": "p202612040410175419",
  "name": "M-Dお試しパ",
  "updatedAt": "2026-12-04T04:40:32.433Z",
- "precompute": true,
+ "precompute": false,
  "mons": [
   {
    "species": "Greninja",
