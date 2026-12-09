@@ -1,93 +1,33 @@
 {
  "source": "meta",
  "minWeight": 0.02,
- "tables": 15,
- "finished": 3,
+ "tables": 5,
+ "finished": 0,
  "done": false,
  "list": [
-  {
-   "file": "data/precomputed/p202611270338021706/meta-129.json",
-   "weight": 0.4961,
-   "done": false,
-   "games": 108719
-  },
-  {
-   "file": "data/precomputed/p202612040410175419/meta-129.json",
-   "weight": 0.4961,
-   "done": true,
-   "games": 95265
-  },
   {
    "file": "data/precomputed/p202612041349491330/meta-129.json",
    "weight": 0.4961,
    "done": false,
-   "games": 11583
-  },
-  {
-   "file": "data/precomputed/p202611270338021706/meta-125.json",
-   "weight": 0.2166,
-   "done": false,
-   "games": 113011
-  },
-  {
-   "file": "data/precomputed/p202612040410175419/meta-125.json",
-   "weight": 0.2166,
-   "done": false,
-   "games": 112831
+   "games": 18190
   },
   {
    "file": "data/precomputed/p202612041349491330/meta-125.json",
    "weight": 0.2166,
    "done": false,
-   "games": 10064
-  },
-  {
-   "file": "data/precomputed/p202611270338021706/meta-67.json",
-   "weight": 0.1305,
-   "done": true,
-   "games": 82114
-  },
-  {
-   "file": "data/precomputed/p202612040410175419/meta-67.json",
-   "weight": 0.1305,
-   "done": true,
-   "games": 94516
+   "games": 22952
   },
   {
    "file": "data/precomputed/p202612041349491330/meta-67.json",
    "weight": 0.1305,
    "done": false,
-   "games": 5415
-  },
-  {
-   "file": "data/precomputed/p202611270338021706/meta-133.json",
-   "weight": 0.0822,
-   "done": false,
-   "games": 116120
-  },
-  {
-   "file": "data/precomputed/p202612040410175419/meta-133.json",
-   "weight": 0.0822,
-   "done": false,
-   "games": 98688
+   "games": 10834
   },
   {
    "file": "data/precomputed/p202612041349491330/meta-133.json",
    "weight": 0.0822,
    "done": false,
-   "games": 5708
-  },
-  {
-   "file": "data/precomputed/p202611270338021706/meta-121.json",
-   "weight": 0.0442,
-   "done": false,
-   "games": 0
-  },
-  {
-   "file": "data/precomputed/p202612040410175419/meta-121.json",
-   "weight": 0.0442,
-   "done": false,
-   "games": 5492
+   "games": 13488
   },
   {
    "file": "data/precomputed/p202612041349491330/meta-121.json",
@@ -96,5 +36,5 @@
    "games": 0
   }
  ],
- "at": "2026-12-09T12:29:45.686Z"
+ "at": "2026-12-09T17:33:20.345Z"
 }
