@@ -2,80 +2,80 @@
  "source": "meta",
  "minWeight": 0.02,
  "tables": 15,
- "finished": 0,
+ "finished": 1,
  "done": false,
  "list": [
   {
    "file": "data/precomputed/p202611270338021706/meta-129.json",
    "weight": 0.4961,
    "done": false,
-   "games": 81837
+   "games": 91855
   },
   {
    "file": "data/precomputed/p202612040410175419/meta-129.json",
    "weight": 0.4961,
    "done": false,
-   "games": 73636
+   "games": 82848
   },
   {
    "file": "data/precomputed/p202612041349491330/meta-129.json",
    "weight": 0.4961,
    "done": false,
-   "games": 76090
+   "games": 83273
   },
   {
    "file": "data/precomputed/p202611270338021706/meta-125.json",
    "weight": 0.2166,
    "done": false,
-   "games": 82289
+   "games": 92049
   },
   {
    "file": "data/precomputed/p202612040410175419/meta-125.json",
    "weight": 0.2166,
    "done": false,
-   "games": 84027
+   "games": 93148
   },
   {
    "file": "data/precomputed/p202612041349491330/meta-125.json",
    "weight": 0.2166,
    "done": false,
-   "games": 64454
+   "games": 72484
   },
   {
    "file": "data/precomputed/p202611270338021706/meta-67.json",
    "weight": 0.1305,
-   "done": false,
-   "games": 71068
+   "done": true,
+   "games": 82114
   },
   {
    "file": "data/precomputed/p202612040410175419/meta-67.json",
    "weight": 0.1305,
    "done": false,
-   "games": 74503
+   "games": 81013
   },
   {
    "file": "data/precomputed/p202612041349491330/meta-67.json",
    "weight": 0.1305,
    "done": false,
-   "games": 62282
+   "games": 69269
   },
   {
    "file": "data/precomputed/p202611270338021706/meta-133.json",
    "weight": 0.0822,
    "done": false,
-   "games": 87409
+   "games": 94351
   },
   {
    "file": "data/precomputed/p202612040410175419/meta-133.json",
    "weight": 0.0822,
    "done": false,
-   "games": 76023
+   "games": 86738
   },
   {
    "file": "data/precomputed/p202612041349491330/meta-133.json",
    "weight": 0.0822,
    "done": false,
-   "games": 60211
+   "games": 67865
   },
   {
    "file": "data/precomputed/p202611270338021706/meta-121.json",
@@ -96,5 +96,5 @@
    "games": 0
   }
  ],
- "at": "2026-12-08T21:20:00.519Z"
+ "at": "2026-12-09T02:23:28.232Z"
 }
