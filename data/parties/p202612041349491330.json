@@ -1,7 +1,7 @@
 {
  "id": "p202612041349491330",
  "name": "M-D 初期結論パ",
- "updatedAt": "2026-12-06T10:38:35.770Z",
+ "updatedAt": "2026-12-09T06:26:43.866Z",
  "precompute": true,
  "mons": [
   {
@@ -75,10 +75,10 @@
    "evs": {
     "hp": 32,
     "atk": 0,
-    "def": 20,
+    "def": 19,
     "spa": 14,
     "spd": 0,
-    "spe": 0
+    "spe": 1
    },
    "moves": [
     "Moonblast",
