@@ -2,7 +2,7 @@
  "id": "p202611270338021706",
  "name": "攻めパ",
  "updatedAt": "2026-12-04T03:25:43.707Z",
- "precompute": true,
+ "precompute": false,
  "mons": [
   {
    "species": "Salamence",
