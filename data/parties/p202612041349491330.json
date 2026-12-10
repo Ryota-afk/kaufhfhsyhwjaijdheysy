@@ -90,22 +90,22 @@
   },
   {
    "species": "Archaludon",
-   "item": "Weakness Policy",
-   "ability": "Sturdy",
+   "item": "Assault Vest",
+   "ability": "Stamina",
    "nature": "Modest",
    "evs": {
-    "hp": 2,
+    "hp": 30,
     "atk": 0,
-    "def": 0,
-    "spa": 32,
-    "spd": 0,
-    "spe": 32
+    "def": 10,
+    "spa": 15,
+    "spd": 10,
+    "spe": 1
    },
    "moves": [
-    "Draco Meteor",
     "Flash Cannon",
     "Thunderbolt",
-    "Stealth Rock"
+    "Draco Meteor",
+    "Snarl"
    ],
    "gender": "M"
   },
