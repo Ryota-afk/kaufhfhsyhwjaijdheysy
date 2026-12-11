@@ -24,6 +24,8 @@ on:
         default: 'true'
 permissions:
   contents: write
+# 取り出しはどの仕事も ref: github.ref_name（始まった時点の最新）にする。起動した時点の版から始めると、順番待ちで遅れて
+# 始まった回が前の回の結果とぶつかり、保存できずに試合が無駄になる（2026-12-11 の回で起きた）
 concurrency:
   group: meta
   cancel-in-progress: false
@@ -37,6 +39,8 @@ jobs:
       mode: ${{ steps.p.outputs.mode }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
       - id: p
         name: 何をするか決める
         run: |
@@ -59,6 +63,8 @@ jobs:
         shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -98,6 +104,8 @@ jobs:
         shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -135,6 +143,8 @@ jobs:
         shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -167,6 +177,8 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
         with:
           ref: ${{ github.ref_name }}
       - uses: actions/setup-node@v4
