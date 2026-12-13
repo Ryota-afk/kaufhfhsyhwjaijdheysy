@@ -2,39 +2,39 @@
  "source": "meta",
  "minWeight": 0.02,
  "tables": 5,
- "finished": 0,
+ "finished": 1,
  "done": false,
  "list": [
   {
    "file": "data/precomputed/p202612041349491330/meta-129.json",
    "weight": 0.4961,
    "done": false,
-   "games": 90597
+   "games": 100810
   },
   {
    "file": "data/precomputed/p202612041349491330/meta-125.json",
    "weight": 0.2166,
    "done": false,
-   "games": 88179
+   "games": 98463
   },
   {
    "file": "data/precomputed/p202612041349491330/meta-67.json",
    "weight": 0.1305,
    "done": false,
-   "games": 92312
+   "games": 97587
   },
   {
    "file": "data/precomputed/p202612041349491330/meta-133.json",
    "weight": 0.0822,
-   "done": false,
-   "games": 82348
+   "done": true,
+   "games": 88170
   },
   {
    "file": "data/precomputed/p202612041349491330/meta-121.json",
    "weight": 0.0442,
    "done": false,
-   "games": 79899
+   "games": 88773
   }
  ],
- "at": "2026-12-13T07:44:47.225Z"
+ "at": "2026-12-13T12:47:38.143Z"
 }
