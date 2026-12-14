@@ -2,8 +2,8 @@
  "source": "meta",
  "minWeight": 0.02,
  "tables": 5,
- "finished": 4,
- "done": false,
+ "finished": 5,
+ "done": true,
  "list": [
   {
    "file": "data/precomputed/p202612041349491330/meta-129.json",
@@ -20,8 +20,8 @@
   {
    "file": "data/precomputed/p202612041349491330/meta-67.json",
    "weight": 0.1305,
-   "done": false,
-   "games": 128425
+   "done": true,
+   "games": 130557
   },
   {
    "file": "data/precomputed/p202612041349491330/meta-133.json",
@@ -36,5 +36,5 @@
    "games": 102552
   }
  ],
- "at": "2026-12-14T14:02:39.682Z"
+ "at": "2026-12-14T16:01:06.325Z"
 }
