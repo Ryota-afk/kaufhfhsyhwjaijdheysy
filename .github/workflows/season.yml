@@ -40,6 +40,13 @@ jobs:
         id: smo
         run: |
           if npx tsx tools/season/smogon-monthly.ts | tee /dev/stderr | grep -q '^changed'; then echo "changed=1" >> $GITHUB_OUTPUT; fi
+      # ゲーム内の型の割合（env.yml が置いたもの）も使って作り直す。ないと Smogon の統計だけの型に戻ってしまう（EV-7）
+      - uses: actions/cache/restore@v4
+        if: steps.imp.outputs.changed == '1' || steps.smo.outputs.changed == '1'
+        with:
+          path: .cache/env
+          key: env-${{ github.run_id }}
+          restore-keys: env-
       - name: 型の候補を作り直す
         if: steps.imp.outputs.changed == '1' || steps.smo.outputs.changed == '1'
         run: npx tsx tools/gen-priors.ts
