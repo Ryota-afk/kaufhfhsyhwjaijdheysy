@@ -8,7 +8,7 @@
 //   技の候補（movepool）と特性。持ち物・性格・能力ポイントは、上位構築で同じ組み方の型がよく使うものを、出てきた割合で当てる。
 //   メガストーンは、上位構築で「メガシンカできる種族がメガストーンを持っていた割合」で当てる。
 // ここでの割合はデータからの推定で、仕組みの事実ではない。
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { loadShowdown, FORMAT, ROOT, showdownCommit } from './showdown/load.ts';
 
@@ -74,7 +74,36 @@ function withNewItems(list: { item: string; w: number }[], phys: boolean, abilit
   const tot = out.reduce((a, x) => a + x.w, 0);
   return out.map(x => ({ ...x, w: x.w / tot }));
 }
-let fromSV = 0, newItemSpecies = 0;
+let fromSV = 0, newItemSpecies = 0, fromBattle = 0;
+const BD_SPREAD_MAX = Number(process.env.BD_SPREAD_MAX ?? 16);
+// ゲーム内の型の割合（Pokémon Champions Battle Data。tools/env/battledata.ts が .cache/env/battledata/<日付>/sets.json に置く。生のデータはリポジトリに入れない）
+type BattleSets = { id: string; items: [string, number][]; moves: [string, number][]; abilities: [string, number][]; natures: [string, number][]; spreads: [number[], number][] };
+const battleSetsFile = (() => {
+  if (process.env.BATTLEDATA_SETS) return process.env.BATTLEDATA_SETS;
+  const dir = resolve(ROOT, '.cache/env/battledata');
+  if (!existsSync(dir)) return null;
+  const days = readdirSync(dir).filter(d => existsSync(resolve(dir, d, 'sets.json'))).sort();
+  return days.length ? resolve(dir, days[days.length - 1], 'sets.json') : null;
+})();
+const battleSets = new Map<string, BattleSets>(battleSetsFile && process.env.NO_BATTLEDATA !== '1'
+  ? (JSON.parse(readFileSync(battleSetsFile, 'utf8')) as BattleSets[]).map(s => [s.id, s]) : []);
+/** 性格と能力ポイントは別々の割合しかないので、組にする。割合の積に、性格で下がる能力にポイントを振っている組（2より多い）は 0.15 を掛ける。
+ *  M-8 の構築記事の型692匹で、記事の性格と能力ポイントの組が上位6つに入った割合：この掛け方 57.5%、掛けない 53.9%、今の Smogon の統計からの型 45.7%（2026-12-15） */
+const STAT_KEYS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'] as const;
+function joinSpreads(s: BattleSets, max: number) {
+  const out: { nature: string; evs: Record<string, number>; w: number }[] = [];
+  for (const [nat, pn] of s.natures) {
+    const nature = dex.natures.get(nat); if (!nature.exists) continue;
+    for (const [pts, ps] of s.spreads) {
+      const evs = Object.fromEntries(STAT_KEYS.map((k, i) => [k, pts[i] ?? 0]));
+      const minus = nature.minus as string | undefined;
+      const c = minus && evs[minus] > 2 ? 0.15 : 1;
+      const w = pn * ps * c;
+      if (w > 0) out.push({ nature: nature.name, evs, w });
+    }
+  }
+  return out.sort((a, b) => b.w - a.w).slice(0, max);
+}
 // 性格と能力ポイントの配分：使われ方の多い順に、合計がこの割合に届くまで取り込む（最大 SPREAD_MAX 通り）
 const SPREAD_COVER = Number(process.env.SPREAD_COVER ?? 1), SPREAD_MAX = Number(process.env.SPREAD_MAX ?? 6);
 function coverKeys(m: Record<string, number>, cover: number, max: number): string[] {
@@ -168,6 +197,29 @@ for (const sp of legalSpecies) {
   // Smogon の統計がある種族は、「それ以外の型」を統計から作る（M-7 の上位構築と比べて、Showdown の型データより現実に近かった。docs/season-import.md）
   //  技の候補：採用率10%以上（多い順に最大10）。持ち物：上位8つ。性格と能力ポイント：使われ方の合計が SPREAD_COVER に届くまで（最大 SPREAD_MAX）。特性：その種族が持てるもの
   //  （既定は上位6つ。2026-12-02 に9割まで（最大40）増やして比べたが、能力の実数のずれが小さくならなかったので6つのまま。docs/search.md）
+  // ゲーム内の型の割合（docs/plan.md の EV-7、tools/env/battledata.ts が .cache に置いたもの）がある種族は、「それ以外の型」をそれから作る。
+  // 今のシーズンのランクバトルの数字なので、Smogon の統計より優先する。重みは Smogon のときと同じ 70%（上位構築の型 30%）
+  const bd = battleSets.get(sp.id);
+  if (bd) {
+    const legalAb = (Object.values(sp.abilities) as string[]);
+    const abW = bd.abilities.filter(([k]) => legalAb.some(a => toID(a) === toID(k)));
+    const abilities = abW.length ? abW.filter(([, v]) => v >= 0.1 * abW[0][1]).map(([k]) => dex.abilities.get(k).name) : [...new Set(legalAb)];
+    const learn = new Set([...dex.species.getMovePool(sp.id)].concat([...dex.species.getMovePool(toID(sp.baseSpecies))]));
+    const moves = bd.moves.filter(([k, v]) => v >= 0.1 && learn.has(toID(k)) && !dex.moves.get(k).isNonstandard).slice(0, 10);
+    const items = bd.items.filter(([k, v]) => v > 0 && legalItem(k));
+    const itemTotal = items.reduce((a, x) => a + x[1], 0);
+    const spreads = joinSpreads(bd, BD_SPREAD_MAX);
+    if (moves.length >= 4 && items.length && spreads.length) {
+      const spTotal = spreads.reduce((a, x) => a + x.w, 0);
+      out[sp.id] = { name: sp.name, seedCount: n, otherWeight: n ? USAGE_WEIGHT : 1, seed, generic: [{
+        role: 'BattleData', pool: moves.map(([k]) => dex.moves.get(k).name), poolW: moves.map(([, v]) => +v.toFixed(4)), abilities,
+        items: items.map(([k, v]) => ({ item: dex.items.get(k).name, w: v / itemTotal })),
+        spreads: spreads.map(x => ({ nature: x.nature, evs: x.evs, w: x.w / spTotal })),
+      }] };
+      fromBattle++;
+      continue;
+    }
+  }
   const sm = smogon.get(sp.id);
   if (sm && sm.count > 0) {
     const legalAb = (Object.values(sp.abilities) as string[]);
@@ -247,8 +299,8 @@ for (const sp of legalSpecies) {
 }
 mkdirSync(resolve(ROOT, 'data/priors'), { recursive: true });
 writeFileSync(resolve(ROOT, process.env.PRIORS_OUT ?? 'data/priors/sets.json'), JSON.stringify({
-  source: `${season.teams}（重み1）${season.previous.length ? `、${season.previous.join('、')}（実際の型、重み${PREV_WEIGHT}）` : ''}、Smogon の統計 ${season.smogon ?? 'なし'}${sv.size ? `、SV の統計 ${season.smogonSV}（M-D で増えた種族と、M-D で使えるようになった持ち物の割合${NEED_NEW_ITEMS ? '' : '。今は使っていない'}）` : ''}、形式 ${FORMAT}、Showdown ${showdownCommit()} の data/random-battles/champions/sets.json から tools/gen-priors.ts で作成`,
+  source: `${season.teams}（重み1）${season.previous.length ? `、${season.previous.join('、')}（実際の型、重み${PREV_WEIGHT}）` : ''}、${battleSets.size ? `ゲーム内の型の割合 ${battleSetsFile!.split('/').slice(-2, -1)[0]}（Pokémon Champions Battle Data、${battleSets.size}種族）、` : ''}Smogon の統計 ${season.smogon ?? 'なし'}${sv.size ? `、SV の統計 ${season.smogonSV}（M-D で増えた種族と、M-D で使えるようになった持ち物の割合${NEED_NEW_ITEMS ? '' : '。今は使っていない'}）` : ''}、形式 ${FORMAT}、Showdown ${showdownCommit()} の data/random-battles/champions/sets.json から tools/gen-priors.ts で作成`,
   megaRate, species: out,
 }));
-console.log(`種族 ${legalSpecies.length}（上位構築に出る ${seedBySpecies.size}、それ以外の型を Smogon の統計から作った ${fromSmogon}、SV の統計から作った ${fromSV}、Showdown の型データがない ${noRandom}）、メガストーンを持つ割合 ${megaRate.toFixed(3)}`);
+console.log(`種族 ${legalSpecies.length}（上位構築に出る ${seedBySpecies.size}、それ以外の型をゲーム内の型の割合から作った ${fromBattle}、Smogon の統計から作った ${fromSmogon}、SV の統計から作った ${fromSV}、Showdown の型データがない ${noRandom}）、メガストーンを持つ割合 ${megaRate.toFixed(3)}`);
 if (NEED_NEW_ITEMS) console.log(`M-D で使えるようになった持ち物 ${NEW_ITEMS.join('、')} を足した種族 ${newItemSpecies}。全体の割合：物理 ${svClass.phys.q.toFixed(3)}、特殊 ${svClass.spec.q.toFixed(3)}`);

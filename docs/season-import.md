@@ -22,6 +22,27 @@
 
 取得した回数：ゲームウィズの規約1回、M-7 の構築一覧のページ1回。バトルデータベースの M-7 シングルの公開データ1回。Smogon の 2026年10月 gen9championsbssregmc（レート1760以上）1回。 2026-12-03：バトルデータベースの公開データの案内のページ1回（M-8 のファイルが載っていることを確かめた。ファイルそのものは取っていない）。 2026-12-03：M-8 の取り込みで、バトルデータベースの M-8 シングルの公開データ1回、Smogon の月の一覧1回と 2026年11月 gen9championsbssregmc（レート1760以上）1回。
 
+## 環境を回す仕組みのデータ源（EV-0、2026-12-15）
+
+| 取り込み元 | 自動取得 | 使い方 |
+|---|---|---|
+| Pokémon Champions Battle Data（https://championsbattledata.com/ 、ゲーム内の「バトルデータ」の画面の中身を毎日 JSON で出す非公式のサイト） | 許されている（下の引用）。出典の表示が必要。ずっと残る写しは不可 | 毎日1回：種族の順位（シングル、％はない）と、種族ごとの技・持ち物・性格・能力ポイントの上位10（％つき）・特性・一緒に使われる上位10（％なし）。生のデータはリポジトリに入れず、計算した割合だけを入れる。サイトに出典を表示する |
+| バトルデータベース 公開データ M-1〜M-9 | 上の表のとおり許されている | 1シーズン1回。構築の集まりと、順位→割合の合わせに使う |
+| Bluesky（https://bsky.social/about/support/tos ） | 規約に自動取得を禁じる条文がない（読んだのは 2025年8月14日更新の版）。ログインなしの検索（api.bsky.app の app.bsky.feed.searchPosts）が動いた。開発者向けの決まりのページは中身が空で読めていない | 毎日1回、少ない回数で検索。文字の6匹と画像を使う |
+| X 公式API（https://docs.x.com/x-api/getting-started/pricing ） | 公式APIなら可。有料（投稿1件を読むごとに0.005ドル） | 利用者の判断で使わない（2026-12-15） |
+| note | 規約のページが開けない（403）。robots.txt が検索のページ（/search）と /api/ を禁止 | 使わない |
+| はてなブログ | はてなの規約（https://policies.hatena.ne.jp/rule ）は機械で見に来る人を前提にし、負荷をかける利用を禁止。ブログの規約は見つからない | 検索の手段がないので使わない |
+| YouTube Data API | 公式APIでの検索は可。取ったデータは30日まで | 利用者の判断で使わない（2026-12-15） |
+| pokemon-zone.com | 自動の読み込みが拒否された（403）。規約は読めていない | 使わない |
+
+引用：
+- Pokémon Champions Battle Data の API Usage Rules（https://championsbattledata.com/api-rules/ ）：「You may use the Pokémon Champions Battle Data API for personal, community, nonprofit, and commercial projects.」「If you display, publish, or use data from this API in a public project, you must give clear attribution.」「Reasonable caching is allowed to improve performance and reduce repeated requests. Cached data should not be used to create a permanent mirror, archive, or replacement for this API.」「You may not create a competing public API, database dump, bulk download service, or paid data feed using our data without written permission.」
+- 同 API Guide：種族の順位は「the game's own ordering; there is no species-level usage percentage in the battle data to report beside it.」
+- Bluesky の規約：自動取得・スクレイピング・API についての条文はない（全文を読んだ）。
+- YouTube API Developer Policies III.E.4：「may temporarily store limited amounts of Non-Authorized Data」「but not longer than 30 calendar days.」
+
+取得した回数（2026-12-15）：Battle Data の案内・決まり・robots.txt 各1回、索引1回、順位3回、種族のデータ2回。Bluesky の検索6回と画像12枚。
+
 ## 6匹と持ち物（P7-2）
 
 - 道具：tools/season/pokedb.ts（取得は1シーズン1回、data/season/raw/pokedb_s{n}_single.json）、確かめ tools/season/check-pokedb.ts。

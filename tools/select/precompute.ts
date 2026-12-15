@@ -3,7 +3,10 @@
 // 使い方：npx tsx tools/select/precompute.ts [--minutes 分] [--shard 番号 --shards 数] [--threads 数] [--party ファイル] [--ranks 1,3,4] [--source season|meta]
 //   --source meta：相手の構築を、裏の計算で見つけた構築（data/meta/search/state.json、docs/plan.md の MT-3）のうち使われ方が2%以上のものにする。
 //     使われ方の多い順に作る。表は <パーティ>/meta-<集まりの番号+1>.json（番号は集まりに足した順で、変わらない）。
-//   --status：作るべき表が全部できたかを data/meta/tables.json に書くだけ（--source meta のとき。試合は打たない）
+//   --source env：相手の構築を、環境を回す仕組み（data/env/state.json、docs/plan.md の EV-6）の今の環境と7日後の予想で多い構築の上位 --env-top（既定200）にする。
+//     1構築あたり、こちらの選べる行×相手の60列の全部のマスを1試合ずつ（n0＝1、段階なし。約2千試合）。表は <パーティ>/env-<番号>.json（番号は構築の型の番号から作る）。
+//     狙いは1つの表の精度ではなく、多くの構築で「種族どうしの相性」の材料を集めること（選出の画面の近い構築からの見積もり、tools/select/finish.ts）。
+//   --status：作るべき表が全部できたかを data/meta/tables.json（--source env は data/env/tables.json）に書くだけ（試合は打たない）
 //   --play perfect|hidden：表の試合の打ち方（既定は --source meta なら hidden、ほかは perfect）。
 //     perfect：両者が相手の型を全部知っている試合。hidden：相手の型が見えない前提の試合（OS-4b の実験で採用、docs/plan.md。1試合が約3.2倍重い）
 //   確かめ用：[--out 保存先] [--iters 探索の回数 --n0 最初の試合数 --levels 16,32,64]
@@ -24,9 +27,9 @@ const SAVE_EVERY_MS = 3 * 60 * 1000;
 // faint：死に出しの選び方（src/select/cell.ts の TABLE_FAINT）。変えたら作り直し
 // play：表の試合の打ち方（上の --play）。変えたら作り直し。印のない古い表は perfect
 const SOURCE = arg('source', 'season');
-const PLAY = arg('play', SOURCE === 'meta' ? 'hidden' : 'perfect');
+const PLAY = arg('play', SOURCE === 'meta' || SOURCE === 'env' ? 'hidden' : 'perfect');
 if (PLAY !== 'perfect' && PLAY !== 'hidden') throw new Error(`--play は perfect か hidden：${PLAY}`);
-const AI = { iters: Number(arg('iters', '100')), n0: Number(arg('n0', '4')), levels: arg('levels', '16,32,64,128').split(',').filter(Boolean).map(Number), faint: TABLE_FAINT, play: PLAY };
+const AI = { iters: Number(arg('iters', '100')), n0: Number(arg('n0', SOURCE === 'env' ? '1' : '4')), levels: arg('levels', SOURCE === 'env' ? '' : '16,32,64,128').split(',').filter(Boolean).map(Number), faint: TABLE_FAINT, play: PLAY };
 // 保存先（確かめ用に別の場所へ書ける）
 const OUT = arg('out', 'data/precomputed');
 const deadline = Date.now() + MINUTES * 60 * 1000;
@@ -60,7 +63,18 @@ function metaTeams(): any[] {
     .filter((t: any) => t.weight >= META_MIN_WEIGHT)
     .sort((a: any, b: any) => b.weight - a.weight);
 }
-const teams = (SOURCE === 'meta' ? metaTeams() : JSON.parse(readFileSync(seasonCfg.teams, 'utf8')).sort((a: any, b: any) => a.rank - b.rank))
+// 環境を回す仕組みの構築：今の環境（now）と7日後の予想（future）の大きいほうで並べた上位。番号は型の番号の並びから作る（日をまたいでも同じ構築は同じ番号）
+export const ENV_TOP = Number(arg('env-top', '200'));
+function envTeams(): any[] {
+  const f = 'data/env/state.json';
+  if (!existsSync(f)) return [];
+  const st = JSON.parse(readFileSync(f, 'utf8'));
+  const pool = JSON.parse(readFileSync('data/meta/pool.json', 'utf8')).sets;
+  const num = (ids: number[]) => { let h = 2166136261; for (const c of [...ids].sort((a, b) => a - b).join(',')) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h % 1000000000; };
+  return st.teams.map((t: any) => ({ rank: num(t.ids), season: 'env', weight: Math.max(t.now, t.future), mons: t.ids.map((id: number) => plainSet(pool[id])) }))
+    .sort((a: any, b: any) => b.weight - a.weight).slice(0, ENV_TOP);
+}
+const teams = (SOURCE === 'meta' ? metaTeams() : SOURCE === 'env' ? envTeams() : JSON.parse(readFileSync(seasonCfg.teams, 'utf8')).sort((a: any, b: any) => a.rank - b.rank))
   .filter((t: any) => (!rankFilter || rankFilter.has(t.rank)) && valid(t.mons));
 // 仕事の並び：順位の高い構築から、パーティを順に。分担は番号の余りで分ける
 const items: { party: any; team: any }[] = [];
@@ -111,9 +125,10 @@ function save(s: Saved, party: any, team: any) {
 if (process.argv.includes('--status')) {
   // 作るべき表（全部の分担のぶん）が全部「終わり」か。作るべき表が0（検査を通る構築がない）も終わりとして止める（何もしない回を続けて予約しないため）
   const rows = items.map(({ party, team }) => { const st = load(party, team); const w = st.done ? nextWork(st, AI.n0, AI.levels, undefined, rowsOf(party)) : { done: false }; return { file: fileOf(party, team), weight: team.weight, done: !!w.done, games: st.games }; });
-  const out = { source: SOURCE, minWeight: META_MIN_WEIGHT, tables: rows.length, finished: rows.filter(r => r.done).length, done: rows.every(r => r.done), list: rows, at: new Date().toISOString() };
-  mkdirSync('data/meta', { recursive: true });
-  writeFileSync('data/meta/tables.json', JSON.stringify(out, null, 1) + '\n');
+  const out = { source: SOURCE, minWeight: SOURCE === 'env' ? null : META_MIN_WEIGHT, top: SOURCE === 'env' ? ENV_TOP : null, tables: rows.length, finished: rows.filter(r => r.done).length, done: rows.every(r => r.done), list: rows, at: new Date().toISOString() };
+  const statusDir = SOURCE === 'env' ? 'data/env' : 'data/meta';
+  mkdirSync(statusDir, { recursive: true });
+  writeFileSync(`${statusDir}/tables.json`, JSON.stringify(out, null, 1) + '\n');
   console.log(`表 ${out.finished}/${out.tables} が終わり`);
   process.exit(0);
 }
@@ -132,7 +147,7 @@ for (const { party, team } of mine) {
   const s = load(party, team);
   // 選べる行の決まりを後から変えたとき（2026-11-28、メガ1匹の組だけ）に、保存した「終わり」の表も、決まりに合わせて解き直し、足りないマスがあれば続ける
   if (s.done) { const w = nextWork(s, AI.n0, AI.levels, undefined, rowsOf(party)); if (w.done) { if (s.solution && !s.solution.rule) { save(s, party, team); } continue; } s.done = false; }
-  const label = `${party.name ?? party.id} 対 ${team.season === 'meta' ? `見つけた構築 ${team.rank}番` : `${team.rank}位`}`;
+  const label = `${party.name ?? party.id} 対 ${team.season === 'meta' ? `見つけた構築 ${team.rank}番` : team.season === 'env' ? `環境の構築 ${team.rank}番` : `${team.rank}位`}`;
   const ours = party.mons.map(plain), theirs = team.mons.map(plain);
   let tMark = Date.now();
   const addTime = () => { s.seconds += (Date.now() - tMark) / 1000; tMark = Date.now(); };
