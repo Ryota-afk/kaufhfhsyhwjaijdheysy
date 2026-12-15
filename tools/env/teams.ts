@@ -122,7 +122,7 @@ function main() {
   }
 
   // sns：Bluesky の投稿の文字に書かれた6匹
-  for (const t of loadSns()) add('sns', t.url, assemble(ix, t.mons, itemShareOf));
+  for (const t of loadSns()) add('sns', t.id, assemble(ix, t.mons, itemShareOf));
 
   const out = {
     note: '構築の集まり（docs/plan.md EV-2）。ids は data/meta/pool.json の型の番号。src：db＝バトルデータベースの上位構築、meta＝裏の計算で見つけた構築、log＝対戦記録の相手、mates＝ゲーム内データの「一緒に使われる」から作った構築、br＝環境を回す仕組みが足した構築、seen＝サイトで手で入れた構築・流行っているポケモンから作った構築、sns＝Bluesky の投稿の文字に書かれた構築',
