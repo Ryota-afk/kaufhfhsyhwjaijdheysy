@@ -8,7 +8,7 @@ import { nameDict, teamFromText } from '../../src/env/sns.ts';
 
 const QUERIES = ['ポケチャン 構築', 'ポケモンチャンピオンズ 構築', 'チャンピオンズ 構築 シングル'];
 // 2ページ目（cursor つき）は、ログインなしでは毎回 403 になった（2026-12-15、3回やり直しても同じ）。1ページ（100件）だけ読む
-const PAGES = 1, KEEP_DAYS = 60;
+const PAGES = 1, KEEP_DAYS = 60, IMAGE_DAYS = 7;
 const API = 'https://api.bsky.app/xrpc/app.bsky.feed.searchPosts';
 const toID = (s: string) => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -40,6 +40,9 @@ async function main() {
   const have = new Set(prev.map(t => t.url));
   let read = 0, withImages = 0, failed = 0;
   const added: SnsTeam[] = [];
+  // 画像つきの投稿（文字から構築が読めなかったもの、最近 IMAGE_DAYS 日）は、tools/env/icons.py が画像の6匹を読む（EV-9）。
+  // 画像の場所は作業用の置き場（.cache、リポジトリに入れない）にだけ書く
+  const imagePosts = new Map<string, { url: string; date: string; images: string[] }>();
   for (const q of QUERIES) {
     let cursor: string | undefined;
     for (let p = 0; p < PAGES; p++) {
@@ -51,10 +54,15 @@ async function main() {
         const images = post.embed?.images?.length ?? post.embed?.media?.images?.length ?? 0;
         if (images) withImages++;
         if (have.has(url)) continue;
+        const date = String(post.record?.createdAt ?? post.indexedAt).slice(0, 10);
         const sp = teamFromText(String(post.record?.text ?? ''), dict);
-        if (!sp) continue;
+        if (!sp) {
+          const imgs: string[] = (post.embed?.images ?? post.embed?.media?.images ?? []).map((x: any) => x.fullsize).filter(Boolean);
+          if (imgs.length && (Date.now() - Date.parse(date)) / 86400000 <= IMAGE_DAYS) imagePosts.set(url, { url, date, images: imgs });
+          continue;
+        }
         have.add(url);
-        added.push({ url, date: String(post.record?.createdAt ?? post.indexedAt).slice(0, 10), species: sp, ...(images ? { images } : {}) });
+        added.push({ url, date, species: sp, ...(images ? { images } : {}) });
       }
       cursor = r.cursor;
       if (!cursor || !r.posts.length) break;
@@ -69,8 +77,10 @@ async function main() {
     updatedAt: new Date().toISOString(), queries: QUERIES, lastRun: { read, withImages, added: added.length, failed },
     teams: keep,
   }, null, 1) + '\n');
+  mkdirSync('.cache/env', { recursive: true });
+  writeFileSync('.cache/env/bsky-images.json', JSON.stringify([...imagePosts.values()]));
   if (failed === QUERIES.length) throw new Error('どの言葉でも検索できませんでした');
-  console.log(`Bluesky：読んだ投稿 ${read}（画像つき ${withImages}）、文字に6匹が書かれた新しい構築 ${added.length}、持っている構築 ${keep.length}`);
+  console.log(`Bluesky：読んだ投稿 ${read}（画像つき ${withImages}）、文字に6匹が書かれた新しい構築 ${added.length}、画像を読む投稿 ${imagePosts.size}、持っている構築 ${keep.length}`);
   for (const t of added) console.log(`  ${t.date} ${t.species.map(id => ja.species[id] ?? id).join('・')} ${t.url}`);
 }
 
