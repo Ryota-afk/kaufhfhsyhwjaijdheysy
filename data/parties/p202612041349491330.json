@@ -1,7 +1,7 @@
 {
  "id": "p202612041349491330",
  "name": "M-D 初期結論パ",
- "updatedAt": "2026-12-10T12:01:18.524Z",
+ "updatedAt": "2026-12-15T01:38:50.543Z",
  "precompute": true,
  "mons": [
   {
@@ -21,28 +21,28 @@
     "First Impression",
     "Leech Life",
     "Iron Head",
-    "Aqua Jet"
+    "Close Combat"
    ],
    "gender": "M"
   },
   {
-   "species": "Latios",
+   "species": "Basculegion",
    "item": "Choice Scarf",
-   "ability": "Levitate",
-   "nature": "Timid",
+   "ability": "Adaptability",
+   "nature": "Jolly",
    "evs": {
-    "hp": 0,
-    "atk": 0,
-    "def": 2,
-    "spa": 32,
+    "hp": 2,
+    "atk": 32,
+    "def": 0,
+    "spa": 0,
     "spd": 0,
     "spe": 32
    },
    "moves": [
-    "Draco Meteor",
-    "Luster Purge",
-    "Ice Beam",
-    "Thunderbolt"
+    "Last Respects",
+    "Aqua Jet",
+    "Wave Crash",
+    "Flip Turn"
    ],
    "gender": "M"
   },
@@ -63,7 +63,7 @@
     "Double-Edge",
     "Earthquake",
     "Fire Blast",
-    "Thunder Fang"
+    "Dragon Dance"
    ],
    "gender": "M"
   },
@@ -83,8 +83,8 @@
    "moves": [
     "Moonblast",
     "Sparkling Aria",
-    "Flip Turn",
-    "Aqua Jet"
+    "Psychic Noise",
+    "Energy Ball"
    ],
    "gender": "M"
   },
@@ -105,7 +105,7 @@
     "Draco Meteor",
     "Flash Cannon",
     "Thunderbolt",
-    "Snarl"
+    "Aura Sphere"
    ],
    "gender": "M"
   },
@@ -123,10 +123,10 @@
     "spe": 2
    },
    "moves": [
-    "Flamethrower",
+    "Lava Plume",
     "Flash Cannon",
     "Earth Power",
-    "Taunt"
+    "Stealth Rock"
    ],
    "gender": "M"
   }
