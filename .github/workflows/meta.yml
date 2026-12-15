@@ -50,7 +50,7 @@ jobs:
           echo "集めた試合: $n / 目標 $MT1_GAMES"
           if [ "$n" -lt "$MT1_GAMES" ]; then mode=sample
           else
-            mode=$(node -e "const f=require('fs');const r=(p,d)=>f.existsSync(p)?JSON.parse(f.readFileSync(p,'utf8')):d;const rep=r('data/meta/fit-report.json',{});const st=r('data/meta/search/state.json',{});if(!rep.passed){console.error('相性の式が確かめに合格していないので、強い構築は探さない');process.stdout.write('idle')}else if(st.done){const tb=r('data/env/tables.json',{});const has=f.existsSync('data/env/state.json');console.error('強い構築の探しは終わっている: '+st.done+'。環境の構築の選出の表: '+(tb.finished??0)+'/'+(tb.tables??'?'));process.stdout.write(has&&!tb.done?'tables':'idle')}else process.stdout.write('search')")
+            mode=$(node -e "const f=require('fs');const r=(p,d)=>f.existsSync(p)?JSON.parse(f.readFileSync(p,'utf8')):d;const rep=r('data/meta/fit-report.json',{});const st=r('data/meta/search/state.json',{});if(!rep.passed){console.error('相性の式が確かめに合格していないので、強い構築は探さない');process.stdout.write('idle')}else if(st.done){const tb=r('data/env/tables.json',{});const has=f.existsSync('data/env/state.json');console.error('強い構築の探しは終わっている: '+st.done+'。環境の構築の選出の表: '+(tb.finished??0)+'/'+(tb.tables??'?'));const tg=r('data/env/table-targets.json',{});process.stdout.write(has&&(!tb.done||tb.round!==tg.round)?'tables':'idle')}else process.stdout.write('search')")
           fi
           echo "すること: $mode"
           echo "mode=$mode" >> "$GITHUB_OUTPUT"

@@ -65,13 +65,16 @@ function metaTeams(): any[] {
 }
 // 環境を回す仕組みの構築：今の環境（now）と7日後の予想（future）の大きいほうで並べた上位。番号は型の番号の並びから作る（日をまたいでも同じ構築は同じ番号）
 export const ENV_TOP = Number(arg('env-top', '200'));
+// 表を作る相手は data/env/table-targets.json（tools/env/evolve.ts が、前の回の表が全部終わったときだけ作り直す）に決めておく。
+// 毎日の環境の見積もりで上位の構築が入れ替わっても、作りかけの表を捨てないため。ファイルがなければ state.json の上位から選ぶ
+export const ENV_ROUND = existsSync('data/env/table-targets.json') ? JSON.parse(readFileSync('data/env/table-targets.json', 'utf8')).round ?? null : null;
 function envTeams(): any[] {
-  const f = 'data/env/state.json';
-  if (!existsSync(f)) return [];
-  const st = JSON.parse(readFileSync(f, 'utf8'));
+  const tf = 'data/env/table-targets.json', f = 'data/env/state.json';
+  const src = existsSync(tf) ? JSON.parse(readFileSync(tf, 'utf8')).teams : existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')).teams : null;
+  if (!src) return [];
   const pool = JSON.parse(readFileSync('data/meta/pool.json', 'utf8')).sets;
   const num = (ids: number[]) => { let h = 2166136261; for (const c of [...ids].sort((a, b) => a - b).join(',')) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h % 1000000000; };
-  return st.teams.map((t: any) => ({ rank: num(t.ids), season: 'env', weight: Math.max(t.now, t.future), mons: t.ids.map((id: number) => plainSet(pool[id])) }))
+  return src.map((t: any) => ({ rank: num(t.ids), season: 'env', weight: Math.max(t.now, t.future), mons: t.ids.map((id: number) => plainSet(pool[id])) }))
     .sort((a: any, b: any) => b.weight - a.weight).slice(0, ENV_TOP);
 }
 const teams = (SOURCE === 'meta' ? metaTeams() : SOURCE === 'env' ? envTeams() : JSON.parse(readFileSync(seasonCfg.teams, 'utf8')).sort((a: any, b: any) => a.rank - b.rank))
@@ -125,7 +128,7 @@ function save(s: Saved, party: any, team: any) {
 if (process.argv.includes('--status')) {
   // 作るべき表（全部の分担のぶん）が全部「終わり」か。作るべき表が0（検査を通る構築がない）も終わりとして止める（何もしない回を続けて予約しないため）
   const rows = items.map(({ party, team }) => { const st = load(party, team); const w = st.done ? nextWork(st, AI.n0, AI.levels, undefined, rowsOf(party)) : { done: false }; return { file: fileOf(party, team), weight: team.weight, done: !!w.done, games: st.games }; });
-  const out = { source: SOURCE, minWeight: SOURCE === 'env' ? null : META_MIN_WEIGHT, top: SOURCE === 'env' ? ENV_TOP : null, tables: rows.length, finished: rows.filter(r => r.done).length, done: rows.every(r => r.done), list: rows, at: new Date().toISOString() };
+  const out = { source: SOURCE, round: SOURCE === 'env' ? ENV_ROUND : null, minWeight: SOURCE === 'env' ? null : META_MIN_WEIGHT, top: SOURCE === 'env' ? ENV_TOP : null, tables: rows.length, finished: rows.filter(r => r.done).length, done: rows.every(r => r.done), list: rows, at: new Date().toISOString() };
   const statusDir = SOURCE === 'env' ? 'data/env' : 'data/meta';
   mkdirSync(statusDir, { recursive: true });
   writeFileSync(`${statusDir}/tables.json`, JSON.stringify(out, null, 1) + '\n');
