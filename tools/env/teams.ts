@@ -35,8 +35,9 @@ export function loadSightings(): Sighting[] {
 /** Bluesky から読んだ構築を、手で入れた構築と同じ形にする（使われ方を上げるのにも使う） */
 export function loadSns(): Sighting[] {
   if (!existsSync('data/env/sns.json')) return [];
-  return (JSON.parse(readFileSync('data/env/sns.json', 'utf8')).teams as { url: string; date: string; species: string[] }[])
-    .map(t => ({ id: t.url, date: t.date, kind: 'team' as const, mons: t.species.map(species => ({ species })), url: t.url }));
+  // mons（画像の文字から読んだ構築：持ち物・技つき。tools/env/ocr_team.py）があれば、それを使う
+  return (JSON.parse(readFileSync('data/env/sns.json', 'utf8')).teams as { url: string; date: string; species: string[]; mons?: { species: string; item?: string; moves?: string[] }[] }[])
+    .map(t => ({ id: t.url, date: t.date, kind: 'team' as const, mons: t.mons ?? t.species.map(species => ({ species })), url: t.url }));
 }
 
 /** いちばん新しい日付の、ゲーム内データの型の割合（作業用の置き場）。なければ null */
