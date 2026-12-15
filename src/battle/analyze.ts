@@ -775,6 +775,17 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         const m = pos.sides[1].mons[k];
         if (onFieldThisTurn.has(i) && m?.itemGone && !this.itemChanged[i] && this.revealedItem[i] && toID(m.set.item) === this.revealedItem[i]) this.itemGone[i] = true;
       }
+      // このターンに場にいて、終わりには場にいない相手（ドラゴンテールで引きずり出された等）が、再現で持ち物を使い切った（オボンのみを食べた等）なら、
+      // なくなったことにする。そのポケモンの HP は再現から取っている（食べて回復した後の HP）ので、持ち物も同じ再現に合わせる。
+      // 前は HP だけ再現から取り、持ち物は次のターンに型の持ち物に戻していた。後でそのポケモンが戻ってきたとき、
+      // 「半分を切ればオボンのみで回復するはず」と計算して、本当の型（オボンのみ）を消していた（2026-12-15 照合の通し 種184 試合6 のガブリアス）。
+      // 画面の入力の持ち物の欄は、終わりに場にいる相手の分しかないので、出された相手の持ち物の発動は入力から分からない
+      for (const [k, i] of order.entries()) {
+        const m = pos.sides[1].mons[k];
+        if (i === t.after.oppActive || !onFieldThisTurn.has(i) || !m?.itemGone || this.itemChanged[i] || this.itemGone[i]) continue;
+        const name = dex.species.get(m.set.species).name;
+        if (best.turnLog.some(l => l.startsWith(`|-enditem|p2a: ${name}|`) && !/\[from\] move:/.test(l))) this.itemGone[i] = true;
+      }
       // こんらん・げきりん等の固定：固定が続くターン数（2か3）は乱数。新しく固定したときは長いほうにしておき、
       // 「こんらんした」（つかれはてて）が出たら固定を終わらせる。こんらんは入力どおりにする（残りの数えは分からないので 3）
       for (const si of [0, 1] as const) {
