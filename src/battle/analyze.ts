@@ -76,12 +76,13 @@ interface OppMonState { seen: boolean; hpPct: number; status: StatusID; fainted:
 
 /** learned：対戦記録から数えた型の割合と選出の傾向（data/priors/learned.json）。あれば最初の確率に混ぜる。 */
 /** meta：見つけた構築の使われ方（docs/plan.md の MT-4、data/meta/prior.json）。あれば型の割合と選出に入る割合をそれに寄せる（対戦記録の数えはその上に混ぜる）。 */
-export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Record<string, PriorEntry> }, teams: any[], selections: any[], learned?: Learned | null, meta?: MetaPrior | null) {
+/** envRates：今の環境から作った、種族の選出に入る割合（docs/plan.md の EV-7、data/env/prior.json の rates）。あれば、見つけた構築の割合の代わりに控えの予想に使う。 */
+export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Record<string, PriorEntry> }, teams: any[], selections: any[], learned?: Learned | null, meta?: MetaPrior | null, envRates?: Record<string, number> | null) {
   const priors = mergePriors(applyMetaPrior(basePriors, meta), learned);
   const Runner = makeRunner(PS, FORMAT);
   const dex = PS.Dex.forFormat(FORMAT);
   const calc = makeCalc(PS, FORMAT);
-  const bench = new BenchModel(teams, selections, learned?.bench, meta?.rates);
+  const bench = new BenchModel(teams, selections, learned?.bench, envRates ?? meta?.rates);
   /** 今の特性：メガシンカしていればメガシンカ後の姿の特性（Showdown のメガストーンの megaStone から姿を引く）。 */
   const abilityNow = (m: { set: MonSet; mega?: boolean }): string => {
     if (!m.mega) return m.set.ability;

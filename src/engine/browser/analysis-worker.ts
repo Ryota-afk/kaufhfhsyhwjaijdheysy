@@ -25,7 +25,9 @@ self.onmessage = async (ev: MessageEvent) => {
       const learned = msg.learnedUrl ? await fetch(msg.learnedUrl, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null) : null;
       // 見つけた構築の使われ方（docs/plan.md の MT-4。まだなければ、ないまま）
       const meta = msg.metaUrl ? await fetch(msg.metaUrl, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null) : null;
-      AnalyzerClass = makeAnalyzer(PS, FORMAT, priors, teams, selections, learned, meta);
+      // 今の環境から作った、種族の選出に入る割合（docs/plan.md の EV-7。まだなければ、ないまま）
+      const env = msg.envPriorUrl ? await fetch(msg.envPriorUrl, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null) : null;
+      AnalyzerClass = makeAnalyzer(PS, FORMAT, priors, teams, selections, learned, meta, env?.rates ?? null);
       (self as any).postMessage({ type: 'load' });
     } else if (msg.type === 'replay') {
       // 対戦の記録（準備・始まり・各ターン・状態の直し）を最初から当て直す
