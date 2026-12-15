@@ -11,7 +11,7 @@ import { computeV } from './vmatrix.ts';
 import { tilt, replicatorStep, marginals } from '../../src/env/dynamics.ts';
 import { rankShare } from '../../src/env/usage.ts';
 import { boostUsage } from '../../src/env/sightings.ts';
-import { loadSightings } from './teams.ts';
+import { loadSightings, loadSns } from './teams.ts';
 import { bestResponse, legalTeam } from '../../src/meta/search.ts';
 import { teamKey } from '../../src/env/teams.ts';
 import { loadShowdown, FORMAT } from '../showdown/load.ts';
@@ -31,9 +31,9 @@ async function main() {
   const n = env.teams.length, S = env.species.length;
   const usage = JSON.parse(readFileSync('data/env/usage.json', 'utf8'));
   const u = new Float64Array(S).fill(rankShare(1e9, env.rankTable));
-  // 手で入れた流行り（最近 SIGHT_DAYS 日）で、種族の使われ方を上げる（EV-10）
+  // 手で入れた流行りと Bluesky の構築（最近 SIGHT_DAYS 日）で、種族の使われ方を上げる（EV-10・EV-8）
   const uMap = new Map<string, number>(usage.usage.map((r: any) => [r.id, r.share]));
-  const boosted = boostUsage(uMap, loadSightings(), env.rankTable, usage.date);
+  const boosted = boostUsage(uMap, [...loadSightings(), ...loadSns()], env.rankTable, usage.date);
   for (const [id, share] of uMap) { const s = env.spIndex.get(id); if (s !== undefined) u[s] = share; }
   for (const [id, [a, b]] of boosted) console.log(`手で入れた流行り：${id} の使われ方 ${a.toFixed(3)} → ${b.toFixed(3)}`);
   const eta = existsSync('data/env/backtest.json') ? Number(JSON.parse(readFileSync('data/env/backtest.json', 'utf8')).adoptEta ?? 0) : 0;

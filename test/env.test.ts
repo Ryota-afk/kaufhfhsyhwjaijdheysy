@@ -137,3 +137,17 @@ test('流行りのポケモン1匹から作る構築：1匹目は必ずそのポ
   // 型の一覧にないポケモンなら作らない
   assert.equal(teamFromTeammates(envIx, share, new Map(), rand, undefined, { species: 'notapokemon' }), null);
 });
+
+import { nameDict, findSpecies, teamFromText } from '../src/env/sns.ts';
+
+test('投稿の文字から6匹を読む：長い名前を先に当て、ひらがな・メガ・別名も読む。6匹ちょうどのときだけ構築', () => {
+  const jp = { ninetales: 'キュウコン', ninetalesalola: 'アローラキュウコン', garchomp: 'ガブリアス', primarina: 'アシレーヌ', heatran: 'ヒードラン', salamence: 'ボーマンダ', rillaboom: 'ゴリランダー', latios: 'ラティオス' };
+  const d = nameDict(Object.keys(jp), jp, { ninetalesalola: ['キュウコン（アローラのすがた）'] });
+  assert.deepEqual(findSpecies('アローラキュウコンとキュウコン', d), ['ninetalesalola', 'ninetales']);
+  assert.deepEqual(findSpecies('メガボーマンダ入りです がぶりあす', d), ['salamence', 'garchomp']);
+  assert.deepEqual(teamFromText('構築：ガブリアス／アシレーヌ／ヒードラン／ボーマンダ／ゴリランダー／ラティオス', d), ['garchomp', 'primarina', 'heatran', 'salamence', 'rillaboom', 'latios']);
+  // 同じポケモンが2回出ても1匹
+  assert.equal(teamFromText('ガブリアス ガブリアス アシレーヌ ヒードラン ボーマンダ ゴリランダー', d), null);
+  // 7匹は使わない
+  assert.equal(teamFromText('ガブリアス アシレーヌ ヒードラン ボーマンダ ゴリランダー ラティオス キュウコン', d), null);
+});

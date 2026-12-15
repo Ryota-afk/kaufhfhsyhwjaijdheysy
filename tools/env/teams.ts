@@ -6,6 +6,7 @@
 //   mates：ゲーム内データの「一緒に使われる」から作った構築（.cache/env/battledata/<日付>/sets.json があるときだけ）
 //   br：環境を回す仕組みが、7日後の予想に勝つ構築として足したもの（data/env/extra.json、tools/env/evolve.ts）
 //   seen：サイトで手で入れた構築・流行っているポケモン（data/env/sightings/、src/env/sightings.ts。EV-10）
+//   sns：Bluesky の投稿の文字に書かれた6匹（data/env/sns.json、tools/env/bluesky.ts。EV-8）
 // 使い方：npx tsx tools/env/teams.ts [--mates 400]
 import { readFileSync, writeFileSync, readdirSync, existsSync, mkdirSync } from 'node:fs';
 import { convertSeason } from '../season/pokedb.ts';
@@ -29,6 +30,13 @@ export function loadSightings(): Sighting[] {
     } catch (e: any) { console.log(`手で入れたもの ${f} を読めない：${e?.message ?? e}`); }
   }
   return out;
+}
+
+/** Bluesky から読んだ構築を、手で入れた構築と同じ形にする（使われ方を上げるのにも使う） */
+export function loadSns(): Sighting[] {
+  if (!existsSync('data/env/sns.json')) return [];
+  return (JSON.parse(readFileSync('data/env/sns.json', 'utf8')).teams as { url: string; date: string; species: string[] }[])
+    .map(t => ({ id: t.url, date: t.date, kind: 'team' as const, mons: t.species.map(species => ({ species })), url: t.url }));
 }
 
 /** いちばん新しい日付の、ゲーム内データの型の割合（作業用の置き場）。なければ null */
@@ -113,8 +121,11 @@ function main() {
     }
   }
 
+  // sns：Bluesky の投稿の文字に書かれた6匹
+  for (const t of loadSns()) add('sns', t.url, assemble(ix, t.mons, itemShareOf));
+
   const out = {
-    note: '構築の集まり（docs/plan.md EV-2）。ids は data/meta/pool.json の型の番号。src：db＝バトルデータベースの上位構築、meta＝裏の計算で見つけた構築、log＝対戦記録の相手、mates＝ゲーム内データの「一緒に使われる」から作った構築、br＝環境を回す仕組みが足した構築、seen＝サイトで手で入れた構築・流行っているポケモンから作った構築',
+    note: '構築の集まり（docs/plan.md EV-2）。ids は data/meta/pool.json の型の番号。src：db＝バトルデータベースの上位構築、meta＝裏の計算で見つけた構築、log＝対戦記録の相手、mates＝ゲーム内データの「一緒に使われる」から作った構築、br＝環境を回す仕組みが足した構築、seen＝サイトで手で入れた構築・流行っているポケモンから作った構築、sns＝Bluesky の投稿の文字に書かれた構築',
     madeAt: new Date().toISOString(), poolSets: pool.length, battledataDate: bd?.date ?? null, counts,
     teams,
   };
