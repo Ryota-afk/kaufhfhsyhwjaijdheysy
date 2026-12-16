@@ -220,6 +220,34 @@ jobs:
             sleep $((i * 10))
           done
           exit 1
+  env-daily:
+    # 毎日の取り込み（env.yml）が今日まだ動いていなければ動かす。env.yml の予約（22:41 世界標準時）は GitHub の混み具合で
+    # 動かないことがあった（2026-12-15 22:41 の回は、2026-12-16 01:52 になっても始まっていなかった）。裏の計算の回は
+    # 自分で次の回を予約して続くので、その終わりごとに確かめる。手で止められた回（cancelled）では確かめない
+    needs: [plan, fit]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: 毎日の取り込みが今日動いたか確かめる
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # 「今日」の区切り：いちばん近い過去の 22:41（世界標準時）＝ 7:41（日本時間）。出どころの更新（21:55 世界標準時ごろ）の後
+          now=$(date -u +%s); b=$(date -u -d "today 22:41" +%s)
+          if [ "$now" -lt "$b" ]; then b=$(date -u -d "yesterday 22:41" +%s); fi
+          since=$(date -u -d "@$b" +%Y-%m-%dT%H:%M:%SZ)
+          # 区切りの後に始まった回（動いている・待っている・成功・失敗）があれば動かさない。手で止められた回は数えない。
+          # 失敗した回も数える（失敗した取り込みを、裏の計算の回のたびに何度も動かさないため）
+          n=$(gh api "repos/$GH_REPO/actions/workflows/env.yml/runs?per_page=20" --jq "[.workflow_runs[] | select(.created_at >= \"$since\") | select(.conclusion != \"cancelled\")] | length")
+          echo "区切り $since 以後の毎日の取り込みの回：$n"
+          if [ "$n" = "0" ]; then
+            gh workflow run env.yml --ref ${{ github.ref_name }}
+            echo "毎日の取り込みを動かしました"
+          fi
   next:
     # 次の回を予約する（試合を集めている間、強い構築を探している間、表を作っている間だけ）。手で止められたとき（cancelled）は予約しない
     needs: [plan, fit]
