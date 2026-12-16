@@ -76,12 +76,13 @@ interface OppMonState { seen: boolean; hpPct: number; status: StatusID; fainted:
 
 /** learned：対戦記録から数えた型の割合と選出の傾向（data/priors/learned.json）。あれば最初の確率に混ぜる。 */
 /** meta：見つけた構築の使われ方（docs/plan.md の MT-4、data/meta/prior.json）。あれば型の割合と選出に入る割合をそれに寄せる（対戦記録の数えはその上に混ぜる）。 */
-export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Record<string, PriorEntry> }, teams: any[], selections: any[], learned?: Learned | null, meta?: MetaPrior | null) {
+/** envRates：今の環境から作った、種族の選出に入る割合（docs/plan.md の EV-7、data/env/prior.json の rates）。あれば、見つけた構築の割合の代わりに控えの予想に使う。 */
+export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Record<string, PriorEntry> }, teams: any[], selections: any[], learned?: Learned | null, meta?: MetaPrior | null, envRates?: Record<string, number> | null) {
   const priors = mergePriors(applyMetaPrior(basePriors, meta), learned);
   const Runner = makeRunner(PS, FORMAT);
   const dex = PS.Dex.forFormat(FORMAT);
   const calc = makeCalc(PS, FORMAT);
-  const bench = new BenchModel(teams, selections, learned?.bench, meta?.rates);
+  const bench = new BenchModel(teams, selections, learned?.bench, envRates ?? meta?.rates);
   /** 今の特性：メガシンカしていればメガシンカ後の姿の特性（Showdown のメガストーンの megaStone から姿を引く）。 */
   const abilityNow = (m: { set: MonSet; mega?: boolean }): string => {
     if (!m.mega) return m.set.ability;
@@ -774,6 +775,17 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         const m = pos.sides[1].mons[k];
         if (onFieldThisTurn.has(i) && m?.itemGone && !this.itemChanged[i] && this.revealedItem[i] && toID(m.set.item) === this.revealedItem[i]) this.itemGone[i] = true;
       }
+      // このターンに場にいて、終わりには場にいない相手（ドラゴンテールで引きずり出された等）が、再現で持ち物を使い切った（オボンのみを食べた等）なら、
+      // なくなったことにする。そのポケモンの HP は再現から取っている（食べて回復した後の HP）ので、持ち物も同じ再現に合わせる。
+      // 前は HP だけ再現から取り、持ち物は次のターンに型の持ち物に戻していた。後でそのポケモンが戻ってきたとき、
+      // 「半分を切ればオボンのみで回復するはず」と計算して、本当の型（オボンのみ）を消していた（2026-12-15 照合の通し 種184 試合6 のガブリアス）。
+      // 画面の入力の持ち物の欄は、終わりに場にいる相手の分しかないので、出された相手の持ち物の発動は入力から分からない
+      for (const [k, i] of order.entries()) {
+        const m = pos.sides[1].mons[k];
+        if (i === t.after.oppActive || !onFieldThisTurn.has(i) || !m?.itemGone || this.itemChanged[i] || this.itemGone[i]) continue;
+        const name = dex.species.get(m.set.species).name;
+        if (best.turnLog.some(l => l.startsWith(`|-enditem|p2a: ${name}|`) && !/\[from\] move:/.test(l))) this.itemGone[i] = true;
+      }
       // こんらん・げきりん等の固定：固定が続くターン数（2か3）は乱数。新しく固定したときは長いほうにしておき、
       // 「こんらんした」（つかれはてて）が出たら固定を終わらせる。こんらんは入力どおりにする（残りの数えは分からないので 3）
       for (const si of [0, 1] as const) {
@@ -856,7 +868,9 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
       const faintedNow = this.opp.filter(o => o.fainted).length > oppFaintedBefore || pos.sides[0].mons.some((m, k) => m.hp <= 0 && start.sides[0].mons[k].hp > 0);
       // 天気等の起き始めは、そのターンの行だけで見る（前は最初の |turn| の後で区切っていたが、メガシンカの姿にする組み立ては |turn| の後で、
       // ひでり等の行がそのターンに起きたように見えていた。2026-12-01 種38で見つかった）
-      this.trackWeather(pos, best.turnLog, order, residualHappened, false, faintedNow);
+      // 入力と合う再現が見つからなかったターン（ずれの点数1以上）は、作り直しの道（倒れたのか引きずり出されたのか等）が本当と違うことがあるので、
+      // 倒れたターンと同じく、天気等の長さを数え違えるおそれがあるものとして扱う（2026-12-15 照合の通し 種183 試合7）
+      this.trackWeather(pos, best.turnLog, order, residualHappened, false, faintedNow || best.score >= 1);
       if (t.visible) this.applyVisible(pos, t.visible);
       this.pos = pos;
       // ダメージの手がかり（相手の%）：相手がそのターンに自分のHPを動かすことがない、と言えるときだけ
@@ -1153,7 +1167,12 @@ export function makeAnalyzer(PS: any, FORMAT: string, basePriors: { species: Rec
         // 起こしたときに、起こした相手の持ち物がなくなっていたのが見えていた（はたきおとす等）なら、長さの手がかりにしない
         // （持ち物なしで起こしたので5ターンで終わるのは当たり前。2026-12-03 M-D 種14で見つかった）
         const noItem = typeof setter === 'number' && (this.itemGone[setter] || !!pos.sides[1].mons[order.indexOf(setter)]?.itemGone);
-        this.fieldInfo[kind] = { id: w, setter, used: Math.max(0, total - (turns ?? total)), ...(noItem ? { unsure: true } : {}) };
+        // 同じターンにポケモンが倒れたとき（または再現が入力と合わなかったとき）は、起こしたポケモンが死に出しで
+        // （ターンの終わりの数えの後に）出たのか、ターンの途中で出たのかを、作り直しから決められない。作り直しが入力と違う道
+        // （倒れずにドラゴンテールで引きずり出された等）を通ると、ターンの終わりの数えを1回多く数え、すなおこしの砂が
+        // 5ターンを過ぎても続いたように見えていた（2026-12-15 照合の通し 種183 試合7 のカバルドン）。そのときは長さの手がかりにしない
+        const midTurnFaint = faintSwitch && residual && !screen;
+        this.fieldInfo[kind] = { id: w, setter, used: Math.max(0, total - (turns ?? total)), ...(noItem || midTurnFaint ? { unsure: true } : {}) };
         return;
       }
       if (info && residual) info.used++;

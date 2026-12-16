@@ -79,8 +79,11 @@ const uniformMegaPred = (megas: number[]): Pred => {
   const d = new Map(ALL_TRIOS.map(t => [tkey(t), ok.includes(t) ? 1 / ok.length : 0]));
   return { trio: d, lead: leadFromTrio(d) };
 };
-function benchPred(opp: string[], ourIds: string[], excludeRank?: number): Pred {
-  const m = new BenchModel(teams7, excludeRank === undefined ? sels7 : sels7.filter((s: any) => s.rank !== excludeRank));
+// 種族の選出に入る割合の出どころ（docs/plan.md の MT-4・EV-7）：見つけた構築（data/meta/prior.json）、今の環境（data/env/prior.json）
+const metaRates = existsSync('data/meta/prior.json') ? JSON.parse(readFileSync('data/meta/prior.json', 'utf8')).rates : null;
+const envRates = existsSync('data/env/prior.json') ? JSON.parse(readFileSync('data/env/prior.json', 'utf8')).rates : null;
+function benchPred(opp: string[], ourIds: string[], excludeRank?: number, rates?: Record<string, number> | null): Pred {
+  const m = new BenchModel(teams7, excludeRank === undefined ? sels7 : sels7.filter((s: any) => s.rank !== excludeRank), undefined, rates);
   const d = m.prior(opp, ourIds.map(id => ja.species[id] ?? id));
   return { trio: d, lead: leadFromTrio(d) };
 }
@@ -144,7 +147,7 @@ for (const f of readdirSync('data/logs').filter(f => f.endsWith('.json')).sort()
   const v = versionOf(ours, Date.parse(d.startedAt ?? d.endedAt ?? '') || Date.now());
   const sp = v ? screenPred(v, opp) : null;
   casesA.push({ name: f, seen: sv, lead, complete: sv.length === 3, note: `${d.partyName}${sp ? '・' + sp.basis : v ? '・表なし' : '・パーティの中身が見つからない'}`,
-    preds: { 'でたらめ': uniformPred(), 'でたらめ（メガ1）': uniformMegaPred(oppMega(opp)), '控えの予想': benchPred(opp, (v?.mons ?? ours).map((m: any) => toID(m.species))), '人の選び方': humanPred(opp.map(toID), opp.map(id => megaProb(priors.species?.[toID(id)])), (v?.mons ?? ours).map((m: any) => toID(m.species))), '選出の画面': sp?.pred ?? null } });
+    preds: { 'でたらめ': uniformPred(), 'でたらめ（メガ1）': uniformMegaPred(oppMega(opp)), '控えの予想': benchPred(opp, (v?.mons ?? ours).map((m: any) => toID(m.species))), '控えの予想（見つけた構築）': metaRates ? benchPred(opp, (v?.mons ?? ours).map((m: any) => toID(m.species)), undefined, metaRates) : null, '控えの予想（今の環境）': envRates ? benchPred(opp, (v?.mons ?? ours).map((m: any) => toID(m.species)), undefined, envRates) : null, '人の選び方': humanPred(opp.map(toID), opp.map(id => megaProb(priors.species?.[toID(id)])), (v?.mons ?? ours).map((m: any) => toID(m.species))), '選出の画面': sp?.pred ?? null } });
 }
 
 // B. 記事の基本選出（3匹とも決まっているもの）。こちらは表のあるパーティの中身（その構築との表がある中身だけ）
@@ -160,7 +163,7 @@ for (const sel of sels7) {
   const v = versions.find(x => tablesFor(x).some(t => t.species.map(toID).sort().join(',') === [...opp].sort().join(',')));
   const sp = v ? screenPred(v, team.mons.map((m: any) => m.species)) : null;
   casesB.push({ name: `M-7 ${sel.rank}位`, seen: trio, lead, complete: true, note: sp ? sp.basis : '表なし',
-    preds: { 'でたらめ': uniformPred(), 'でたらめ（メガ1）': uniformMegaPred(team.mons.map((m: any, i: number) => isMegaItem(m.item) ? i : -1).filter((i: number) => i >= 0)), '控えの予想（その構築の記事を外す）': benchPred(opp, v ? v.mons.map((m: any) => toID(m.species)) : [], sel.rank), '人の選び方（その構築の記事を外す）': humanPred(opp, team.mons.map((m: any) => (isMegaItem(m.item) ? 1 : 0)), v ? v.mons.map((m: any) => toID(m.species)) : [], [...opp].sort().join(',')), '選出の画面': sp?.pred ?? null } });
+    preds: { 'でたらめ': uniformPred(), 'でたらめ（メガ1）': uniformMegaPred(team.mons.map((m: any, i: number) => isMegaItem(m.item) ? i : -1).filter((i: number) => i >= 0)), '控えの予想（その構築の記事を外す）': benchPred(opp, v ? v.mons.map((m: any) => toID(m.species)) : [], sel.rank), '控えの予想（見つけた構築、記事を外す）': metaRates ? benchPred(opp, v ? v.mons.map((m: any) => toID(m.species)) : [], sel.rank, metaRates) : null, '控えの予想（今の環境、記事を外す）': envRates ? benchPred(opp, v ? v.mons.map((m: any) => toID(m.species)) : [], sel.rank, envRates) : null, '人の選び方（その構築の記事を外す）': humanPred(opp, team.mons.map((m: any) => (isMegaItem(m.item) ? 1 : 0)), v ? v.mons.map((m: any) => toID(m.species)) : [], [...opp].sort().join(',')), '選出の画面': sp?.pred ?? null } });
 }
 
 // 外れの大きさ（3匹とも分かるときだけ）。ブライアー：20通りの組それぞれの（確率−正解なら1・違えば0）の2乗の和。小さいほど良い（0〜2）。
