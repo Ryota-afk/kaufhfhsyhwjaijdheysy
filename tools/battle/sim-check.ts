@@ -66,6 +66,13 @@ for (let g = 0; g < GAMES; g++) {
     // 両者の行動：ランダム
     const l0 = truth.legalActions(0), l1 = truth.legalActions(1);
     const oppActiveBefore = b.sides[1].active[0];
+    // 画面に出ている相手の名前（イリュージョンで化けている間は、化けた姿の名前）。記録の行はこの名前で出るので、技や持ち物はこの名前で拾う。
+    // 前は本当のポケモンの名前で技の行を探していたので、化けている間の相手の技（ゾロアークのいやなきもち等）を入力に入れず、
+    // こちらの攻撃が下がったのを知らないままダメージの手がかりを入れて、本当の型を消していた（2026-12-15 照合の通し 種191 試合0）。
+    // 本当の画面では化けた姿で入れ、化けの皮がはがれたら「イリュージョン」で前のターンをゾロアークに書き換える（src/battle/illusion.ts）。
+    // 書き換えた後の入力は、ここで作る入力（本当の番号と、化けた姿の名前で出た技）と同じになる
+    const shownName = (upto: number) => { for (let k = upto - 1; k >= 0; k--) { const m = /^\|(?:switch|drag|replace)\|p2a: ([^|]*)\|/.exec(b.log[k]); if (m) return m[1]; } return oppActiveBefore.name; };
+    const shownBefore = shownName(b.log.length);
     const logFrom = b.log.length;
     const turnBefore = b.turn;
     let a0: Action | null = null, a1: Action | null = null;
@@ -82,7 +89,7 @@ for (let g = 0; g < GAMES; g++) {
     if (process.env.DUMP === `${g}:${t + 1}`) console.log(lines.filter(l => !l.startsWith('|t:|')).join('\n'));
     const own = (l: string) => !l.includes('[from]') || l.includes('[from] lockedmove');
     const moveLines = lines.filter(l => /^\|move\|p[12]a:/.test(l) && own(l));
-    const oppMoveLine = lines.find(l => l.startsWith(`|move|p2a: ${oppActiveBefore.name}|`) && own(l));
+    const oppMoveLine = lines.find(l => l.startsWith(`|move|p2a: ${shownBefore}|`) && own(l));
     const sw = a1?.kind === 'switch' ? oppIdx[a1.to] : -1;
     const opp: TurnInput['opp'] = sw >= 0 ? { kind: 'switch', to: sw }
       : oppMoveLine ? { kind: 'move', move: oppMoveLine.split('|')[3], mega: lines.some(l => l.startsWith('|-mega|p2a')) } : { kind: 'none' };
@@ -91,7 +98,7 @@ for (let g = 0; g < GAMES; g++) {
     const bothMoved = oursAct.kind === 'move' && opp.kind === 'move';
     const s1 = b.sides[1].active[0];
     const oppActiveIdx = oppSpecies.findIndex((n: string) => dex.species.get(n).baseSpecies === s1.baseSpecies.baseSpecies);
-    const rv = reveal(lines, s1.species.name);
+    const rv = reveal(lines, shownName(b.log.length));
     const ourActive = ours.findIndex(o => dex.species.get(o.species).baseSpecies === b.sides[0].active[0].baseSpecies.baseSpecies);
     const ourHps = ours.map(o => b.sides[0].pokemon.find((p: any) => p.baseSpecies.baseSpecies === dex.species.get(o.species).baseSpecies).hp);
     const input: TurnInput = {
