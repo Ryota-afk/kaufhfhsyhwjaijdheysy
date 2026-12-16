@@ -51,12 +51,12 @@
    "share": 0.1786
   },
   {
-   "id": "hippowdon",
+   "id": "archaludon",
    "rank": 10,
    "share": 0.1786
   },
   {
-   "id": "archaludon",
+   "id": "hippowdon",
    "rank": 11,
    "share": 0.1335
   },
@@ -96,12 +96,12 @@
    "share": 0.0839
   },
   {
-   "id": "regieleki",
+   "id": "gengar",
    "rank": 19,
    "share": 0.0839
   },
   {
-   "id": "gengar",
+   "id": "regieleki",
    "rank": 20,
    "share": 0.0839
   },
@@ -126,12 +126,12 @@
    "share": 0.0609
   },
   {
-   "id": "greninjabond",
+   "id": "baxcalibur",
    "rank": 25,
    "share": 0.0609
   },
   {
-   "id": "baxcalibur",
+   "id": "greninjabond",
    "rank": 26,
    "share": 0.0609
   },
@@ -256,12 +256,12 @@
    "share": 0.0347
   },
   {
-   "id": "grimmsnarl",
+   "id": "skeledirge",
    "rank": 51,
    "share": 0.0347
   },
   {
-   "id": "skeledirge",
+   "id": "grimmsnarl",
    "rank": 52,
    "share": 0.0347
   },
@@ -346,12 +346,12 @@
    "share": 0.0194
   },
   {
-   "id": "sylveon",
+   "id": "pelipper",
    "rank": 69,
    "share": 0.0194
   },
   {
-   "id": "pelipper",
+   "id": "sylveon",
    "rank": 70,
    "share": 0.0194
   },
@@ -361,17 +361,17 @@
    "share": 0.0194
   },
   {
-   "id": "terrakion",
+   "id": "regice",
    "rank": 72,
    "share": 0.0155
   },
   {
-   "id": "regice",
+   "id": "scovillain",
    "rank": 73,
    "share": 0.0155
   },
   {
-   "id": "scovillain",
+   "id": "terrakion",
    "rank": 74,
    "share": 0.0155
   },
@@ -406,12 +406,12 @@
    "share": 0.0087
   },
   {
-   "id": "blastoise",
+   "id": "vanilluxe",
    "rank": 81,
    "share": 0.0087
   },
   {
-   "id": "vanilluxe",
+   "id": "blastoise",
    "rank": 82,
    "share": 0.0087
   },
@@ -636,12 +636,12 @@
    "share": 0.001
   },
   {
-   "id": "basculegionf",
+   "id": "salazzle",
    "rank": 127,
    "share": 0.001
   },
   {
-   "id": "salazzle",
+   "id": "basculegionf",
    "rank": 128,
    "share": 0.001
   },
@@ -691,12 +691,12 @@
    "share": 0.001
   },
   {
-   "id": "arcanine",
+   "id": "mausholdfour",
    "rank": 138,
    "share": 0.001
   },
   {
-   "id": "mausholdfour",
+   "id": "arcanine",
    "rank": 139,
    "share": 0.001
   },
@@ -746,12 +746,12 @@
    "share": 0.0009
   },
   {
-   "id": "cryogonal",
+   "id": "scrafty",
    "rank": 149,
    "share": 0.0009
   },
   {
-   "id": "scrafty",
+   "id": "cryogonal",
    "rank": 150,
    "share": 0.0009
   },
@@ -761,17 +761,17 @@
    "share": 0.0009
   },
   {
-   "id": "regigigas",
+   "id": "espeon",
    "rank": 152,
    "share": 0.0009
   },
   {
-   "id": "espeon",
+   "id": "inteleon",
    "rank": 153,
    "share": 0.0009
   },
   {
-   "id": "inteleon",
+   "id": "regigigas",
    "rank": 154,
    "share": 0.0009
   },
@@ -791,12 +791,12 @@
    "share": 0.0009
   },
   {
-   "id": "reuniclus",
+   "id": "chimecho",
    "rank": 158,
    "share": 0.0009
   },
   {
-   "id": "chimecho",
+   "id": "reuniclus",
    "rank": 159,
    "share": 0.0009
   },
@@ -821,12 +821,12 @@
    "share": 0.0003
   },
   {
-   "id": "indeedeef",
+   "id": "heliolisk",
    "rank": 164,
    "share": 0.0003
   },
   {
-   "id": "heliolisk",
+   "id": "indeedeef",
    "rank": 165,
    "share": 0.0003
   },
@@ -921,17 +921,17 @@
    "share": 0.0003
   },
   {
-   "id": "roserade",
+   "id": "feraligatr",
    "rank": 184,
    "share": 0.0003
   },
   {
-   "id": "feraligatr",
+   "id": "aerodactyl",
    "rank": 185,
    "share": 0.0003
   },
   {
-   "id": "aerodactyl",
+   "id": "roserade",
    "rank": 186,
    "share": 0.0003
   },
@@ -946,12 +946,12 @@
    "share": 0.0003
   },
   {
-   "id": "pidgeot",
+   "id": "seviper",
    "rank": 189,
    "share": 0.0003
   },
   {
-   "id": "seviper",
+   "id": "pidgeot",
    "rank": 190,
    "share": 0.0003
   },
@@ -1001,7 +1001,7 @@
    "share": 0.0003
   },
   {
-   "id": "persianalola",
+   "id": "ninetales",
    "rank": 200,
    "share": 0.0003
   },
@@ -1011,12 +1011,12 @@
    "share": 0.0003
   },
   {
-   "id": "golurk",
+   "id": "persianalola",
    "rank": 202,
    "share": 0.0003
   },
   {
-   "id": "ninetales",
+   "id": "golurk",
    "rank": 203,
    "share": 0.0003
   },
@@ -1051,12 +1051,12 @@
    "share": 0
   },
   {
-   "id": "machamp",
+   "id": "flareon",
    "rank": 210,
    "share": 0
   },
   {
-   "id": "flareon",
+   "id": "machamp",
    "rank": 211,
    "share": 0
   },
@@ -1066,17 +1066,17 @@
    "share": 0
   },
   {
-   "id": "ariados",
+   "id": "clawitzer",
    "rank": 213,
    "share": 0
   },
   {
-   "id": "hydrapple",
+   "id": "ariados",
    "rank": 214,
    "share": 0
   },
   {
-   "id": "audino",
+   "id": "hydrapple",
    "rank": 215,
    "share": 0
   },
@@ -1086,7 +1086,7 @@
    "share": 0
   },
   {
-   "id": "clawitzer",
+   "id": "audino",
    "rank": 217,
    "share": 0
   },
@@ -1131,12 +1131,12 @@
    "share": 0
   },
   {
-   "id": "crabominable",
+   "id": "luxray",
    "rank": 226,
    "share": 0
   },
   {
-   "id": "luxray",
+   "id": "crabominable",
    "rank": 227,
    "share": 0
   },
@@ -1156,12 +1156,12 @@
    "share": 0
   },
   {
-   "id": "avalugg",
+   "id": "toxicroak",
    "rank": 231,
    "share": 0
   },
   {
-   "id": "toxicroak",
+   "id": "avalugg",
    "rank": 232,
    "share": 0
   },
@@ -1211,17 +1211,17 @@
    "share": 0
   },
   {
-   "id": "qwilfish",
+   "id": "arbok",
    "rank": 242,
    "share": 0
   },
   {
-   "id": "wigglytuff",
+   "id": "qwilfish",
    "rank": 243,
    "share": 0
   },
   {
-   "id": "arbok",
+   "id": "wigglytuff",
    "rank": 244,
    "share": 0
   },
@@ -1256,12 +1256,12 @@
    "share": 0
   },
   {
-   "id": "meowsticf",
+   "id": "musharna",
    "rank": 251,
    "share": 0
   },
   {
-   "id": "musharna",
+   "id": "meowsticf",
    "rank": 252,
    "share": 0
   },
@@ -1306,12 +1306,12 @@
    "share": 0
   },
   {
-   "id": "raichualola",
+   "id": "tauros",
    "rank": 261,
    "share": 0
   },
   {
-   "id": "tauros",
+   "id": "raichualola",
    "rank": 262,
    "share": 0
   },
@@ -1336,7 +1336,7 @@
    "share": 0
   },
   {
-   "id": "flapple",
+   "id": "thievul",
    "rank": 267,
    "share": 0
   },
@@ -1346,7 +1346,7 @@
    "share": 0
   },
   {
-   "id": "thievul",
+   "id": "flapple",
    "rank": 269,
    "share": 0
   },
@@ -1376,7 +1376,7 @@
    "share": 0
   },
   {
-   "id": "oranguru",
+   "id": "gourgeistsmall",
    "rank": 275,
    "share": 0
   },
@@ -1386,7 +1386,7 @@
    "share": 0
   },
   {
-   "id": "gourgeistsmall",
+   "id": "oranguru",
    "rank": 277,
    "share": 0
   },
@@ -1401,12 +1401,12 @@
    "share": 0
   },
   {
-   "id": "simisage",
+   "id": "rotom",
    "rank": 280,
    "share": 0
   },
   {
-   "id": "rotom",
+   "id": "simisage",
    "rank": 281,
    "share": 0
   },
