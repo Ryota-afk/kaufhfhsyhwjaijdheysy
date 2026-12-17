@@ -211,6 +211,7 @@ async function computeSelection(p: any, ids: string[]) {
     // 今の作り方（死に出しを探索で選ぶ）の表を先に、同じなら新しいシーズンを先に
     .sort((a: any, b: any) => Number(b.faint === TABLE_FAINT) - Number(a.faint === TABLE_FAINT) || seasonNo(b.season) - seasonNo(a.season))[0];
   const basis: string[] = [];
+  let weakNote = '';
   let stats: TableStats = emptyStats(), species: string[] = ids, theirs: any[] = [];
   if (entry) {
     const saved = await fetchJson(`${base}data/precomputed/${entry.file}`);
@@ -255,6 +256,7 @@ async function computeSelection(p: any, ids: string[]) {
     sol = r.sol; games = r.games; ms = r.ms;
     if (games) basis.push(`その場の試合 ${games}（${(ms / 1000).toFixed(0)}秒）`);
     }
+    if (prior) weakNote = weakSpecies(model, ids, games);
   }
   if (gen !== selectGen || !document.getElementById('s-select')) return;
   if (allowed) basis.push('こちらは、メガストーンを持つポケモンがちょうど1匹の組だけから選ぶ');
@@ -274,7 +276,23 @@ async function computeSelection(p: any, ids: string[]) {
   el.innerHTML = `<p><strong>くじの結果：${name(pick)}</strong>（準備欄に入れました。選び直してもかまいません）</p>
     <table><tr><th>選出（3匹）</th><th>確率</th><th>${{ env: '今の環境の傾向', meta: '見つけた構築の傾向', article: '記事の傾向' }[tendencyFrom]}に対する勝率</th></tr>${rows.map((r: any) => { const v = vsTend(r.i); return `<tr${r.i === pick ? ' class="hl"' : ''}><td>${name(r.i)}</td><td>${Math.round(r.x * 100)}%</td><td>${v === null ? '－' : `${Math.round(v * 100)}%`}</td></tr>`; }).join('')}</table>
     <p class="muted">${{ env: '今の環境の傾向に対する勝率：相手の6匹それぞれが選出に入る割合を、今の環境（ゲーム内の使用率に合わせた構築の集まり）での割合（上位構築の記事と同じ6匹のときは記事の選出）にして選出してきたときの勝率', meta: '見つけた構築の傾向に対する勝率：相手の6匹それぞれが選出に入る割合を、裏の計算で見つけた強い構築での割合（上位構築の記事と同じ6匹のときは記事の選出）にして選出してきたときの勝率', article: '記事の傾向に対する勝率：相手が上位構築の記事に多い選び方で選出してきたときの勝率' }[tendencyFrom]}（先発は3匹から同じ割合と仮定）。確率の列は、相手がこちらの確率を読んで最善に選ぶ前提の釣り合いの選び方。</p>
-    <p class="muted">釣り合いの勝率 ${Math.round(sol.value * 100)}%（相手がこちらの確率を読んで一番よい選出をしても、この勝率が見込める）。もとにしたもの：${basis.map(esc).join('、')}。</p>`;
+    ${weakNote}<p class="muted">釣り合いの勝率 ${Math.round(sol.value * 100)}%（相手がこちらの確率を読んで一番よい選出をしても、この勝率が見込める）。もとにしたもの：${basis.map(esc).join('、')}。</p>`;
+}
+
+/**
+ * 相性の式（data/precomputed/<パーティ>/model.json）が見積もりに使えない、または当てにしにくい相手の種族の知らせ（EV-6b）。
+ * 表に一度も出ていない種族は式の項が0（平均的な相手として扱う）。表が WEAK_TABLES 個未満の種族は見積もりが外れやすい。
+ */
+const WEAK_TABLES = 5;
+function weakSpecies(model: any, ids: string[], games: number): string {
+  const count = (id: string) => model.counts ? model.counts[id] ?? 0 : (model.W?.[id] ? WEAK_TABLES : 0);
+  const none = ids.filter(id => count(id) === 0), few = ids.filter(id => count(id) > 0 && count(id) < WEAK_TABLES);
+  if (!none.length && !few.length) return '';
+  const nm = (id: string) => esc(jn('species', id));
+  const parts: string[] = [];
+  if (none.length) parts.push(`${none.map(nm).join('・')}は、保存した表に一度も出ていない種族です。見積もりでは平均的な相手として扱いました${games ? `（その場の試合 ${games} では、この種族も入れて打っています）` : '（その場の試合をしていないので、この種族の強さ・弱さは確率に入っていません）'}`);
+  if (few.length) parts.push(`${few.map(id => `${nm(id)}（表${count(id)}個）`).join('・')}は、表が少ないので見積もりが外れやすいです`);
+  return `<p class="warn">${parts.join('。')}。</p>`;
 }
 
 // ---- 対戦中の画面 ----

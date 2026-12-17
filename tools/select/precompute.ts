@@ -10,6 +10,7 @@
 //   --play perfect|hidden：表の試合の打ち方（既定は --source meta なら hidden、ほかは perfect）。
 //     perfect：両者が相手の型を全部知っている試合。hidden：相手の型が見えない前提の試合（OS-4b の実験で採用、docs/plan.md。1試合が約3.2倍重い）
 //   確かめ用：[--out 保存先] [--iters 探索の回数 --n0 最初の試合数 --levels 16,32,64]
+import { envTableNo } from '../../src/env/targets.ts';
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { partyKey as keyOf, plainSet } from '../../src/select/key.ts';
@@ -73,8 +74,7 @@ function envTeams(): any[] {
   const src = existsSync(tf) ? JSON.parse(readFileSync(tf, 'utf8')).teams : existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')).teams : null;
   if (!src) return [];
   const pool = JSON.parse(readFileSync('data/meta/pool.json', 'utf8')).sets;
-  const num = (ids: number[]) => { let h = 2166136261; for (const c of [...ids].sort((a, b) => a - b).join(',')) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h % 1000000000; };
-  return src.map((t: any) => ({ rank: num(t.ids), season: 'env', weight: Math.max(t.now, t.future), mons: t.ids.map((id: number) => plainSet(pool[id])) }))
+  return src.map((t: any) => ({ rank: envTableNo(t.ids), season: 'env', weight: Math.max(t.now, t.future), mons: t.ids.map((id: number) => plainSet(pool[id])) }))
     .sort((a: any, b: any) => b.weight - a.weight).slice(0, ENV_TOP);
 }
 const teams = (SOURCE === 'meta' ? metaTeams() : SOURCE === 'env' ? envTeams() : JSON.parse(readFileSync(seasonCfg.teams, 'utf8')).sort((a: any, b: any) => a.rank - b.rank))
