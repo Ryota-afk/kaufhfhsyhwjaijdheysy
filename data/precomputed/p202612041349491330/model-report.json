@@ -1,0 +1,62 @@
+{
+ "note": "相性の式（model.json）の当たり具合の記録。表を5組に分け、1組を外して残りで式を作り、外した組の試合を当てさせた（交差検証）。loss は1試合あたりの対数損失（小さいほど当たる）。row は相手を見ない式、const はいつも同じ勝率。top3 は実際に一番勝った3匹の組が上位3つに入った相手の数",
+ "history": [
+  {
+   "at": "2026-12-17T15:59:00.193Z",
+   "partyKey": "363cb8295b3ddd3c",
+   "faint": "search",
+   "tables": 312,
+   "games": 673920,
+   "folds": 5,
+   "loss": {
+    "model": 0.5377,
+    "row": 0.6223,
+    "const": 0.6242
+   },
+   "top3": {
+    "model": 236,
+    "row": 83,
+    "n": 312
+   },
+   "calib": [
+    {
+     "from": 0,
+     "to": 0.3,
+     "games": 16012,
+     "predicted": 0.2356,
+     "actual": 0.2004
+    },
+    {
+     "from": 0.3,
+     "to": 0.45,
+     "games": 54481,
+     "predicted": 0.3873,
+     "actual": 0.3461
+    },
+    {
+     "from": 0.45,
+     "to": 0.55,
+     "games": 73236,
+     "predicted": 0.504,
+     "actual": 0.4763
+    },
+    {
+     "from": 0.55,
+     "to": 0.7,
+     "games": 177891,
+     "predicted": 0.6312,
+     "actual": 0.6195
+    },
+    {
+     "from": 0.7,
+     "to": 1,
+     "games": 352300,
+     "predicted": 0.812,
+     "actual": 0.8335
+    }
+   ],
+   "adopted": true,
+   "reason": "最初の記録"
+  }
+ ]
+}
