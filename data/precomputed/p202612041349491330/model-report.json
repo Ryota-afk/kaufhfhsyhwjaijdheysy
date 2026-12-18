@@ -57,6 +57,63 @@
    ],
    "adopted": true,
    "reason": "最初の記録"
+  },
+  {
+   "at": "2026-12-18T11:47:56.966Z",
+   "partyKey": "363cb8295b3ddd3c",
+   "faint": "search",
+   "tables": 359,
+   "games": 764645,
+   "folds": 5,
+   "loss": {
+    "model": 0.5328,
+    "row": 0.6173,
+    "const": 0.6196
+   },
+   "top3": {
+    "model": 270,
+    "row": 101,
+    "n": 356
+   },
+   "calib": [
+    {
+     "from": 0,
+     "to": 0.3,
+     "games": 16515,
+     "predicted": 0.2367,
+     "actual": 0.1995
+    },
+    {
+     "from": 0.3,
+     "to": 0.45,
+     "games": 58296,
+     "predicted": 0.388,
+     "actual": 0.3451
+    },
+    {
+     "from": 0.45,
+     "to": 0.55,
+     "games": 79493,
+     "predicted": 0.5042,
+     "actual": 0.4702
+    },
+    {
+     "from": 0.55,
+     "to": 0.7,
+     "games": 198366,
+     "predicted": 0.6316,
+     "actual": 0.6173
+    },
+    {
+     "from": 0.7,
+     "to": 1,
+     "games": 411975,
+     "predicted": 0.8143,
+     "actual": 0.8349
+    }
+   ],
+   "adopted": true,
+   "reason": "前（0.5377）と比べて 0.5328"
   }
  ]
 }
