@@ -171,6 +171,63 @@
    ],
    "adopted": true,
    "reason": "前（0.5328）と比べて 0.5307"
+  },
+  {
+   "at": "2026-12-18T22:16:38.436Z",
+   "partyKey": "363cb8295b3ddd3c",
+   "faint": "search",
+   "tables": 416,
+   "games": 896313,
+   "folds": 5,
+   "loss": {
+    "model": 0.5291,
+    "row": 0.6125,
+    "const": 0.6147
+   },
+   "top3": {
+    "model": 316,
+    "row": 122,
+    "n": 415
+   },
+   "calib": [
+    {
+     "from": 0,
+     "to": 0.3,
+     "games": 17321,
+     "predicted": 0.2385,
+     "actual": 0.1962
+    },
+    {
+     "from": 0.3,
+     "to": 0.45,
+     "games": 64450,
+     "predicted": 0.3882,
+     "actual": 0.3436
+    },
+    {
+     "from": 0.45,
+     "to": 0.55,
+     "games": 89600,
+     "predicted": 0.5041,
+     "actual": 0.4693
+    },
+    {
+     "from": 0.55,
+     "to": 0.7,
+     "games": 227201,
+     "predicted": 0.6318,
+     "actual": 0.6166
+    },
+    {
+     "from": 0.7,
+     "to": 1,
+     "games": 497741,
+     "predicted": 0.8147,
+     "actual": 0.8352
+    }
+   ],
+   "adopted": true,
+   "reason": "前（0.5307）と比べて 0.5291"
   }
  ]
 }
