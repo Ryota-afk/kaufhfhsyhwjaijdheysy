@@ -4,8 +4,8 @@
  "minWeight": null,
  "top": 200,
  "tables": 200,
- "finished": 196,
- "done": false,
+ "finished": 200,
+ "done": true,
  "list": [
   {
    "file": "data/precomputed/p202612041349491330/env-366872162.json",
@@ -1132,8 +1132,8 @@
   {
    "file": "data/precomputed/p202612041349491330/env-728748613.json",
    "weight": 0.000152,
-   "done": false,
-   "games": 1633
+   "done": true,
+   "games": 2160
   },
   {
    "file": "data/precomputed/p202612041349491330/env-486163942.json",
@@ -1150,8 +1150,8 @@
   {
    "file": "data/precomputed/p202612041349491330/env-477142182.json",
    "weight": 0.000105,
-   "done": false,
-   "games": 709
+   "done": true,
+   "games": 2160
   },
   {
    "file": "data/precomputed/p202612041349491330/env-420412317.json",
@@ -1168,8 +1168,8 @@
   {
    "file": "data/precomputed/p202612041349491330/env-276359335.json",
    "weight": 0.000007,
-   "done": false,
-   "games": 1891
+   "done": true,
+   "games": 2160
   },
   {
    "file": "data/precomputed/p202612041349491330/env-530990099.json",
@@ -1204,9 +1204,9 @@
   {
    "file": "data/precomputed/p202612041349491330/env-80879983.json",
    "weight": 0,
-   "done": false,
-   "games": 0
+   "done": true,
+   "games": 2160
   }
  ],
- "at": "2026-12-18T22:19:28.143Z"
+ "at": "2026-12-18T23:51:08.948Z"
 }
