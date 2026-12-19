@@ -1,1212 +1,1212 @@
 {
  "source": "env",
- "round": "2026-12-17",
+ "round": "2026-12-18",
  "minWeight": null,
  "top": 200,
  "tables": 200,
- "finished": 200,
- "done": true,
+ "finished": 153,
+ "done": false,
  "list": [
   {
-   "file": "data/precomputed/p202612041349491330/env-366872162.json",
-   "weight": 0.028366,
+   "file": "data/precomputed/p202612041349491330/env-616127162.json",
+   "weight": 0.029514,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-872776219.json",
-   "weight": 0.012515,
+   "file": "data/precomputed/p202612041349491330/env-332349892.json",
+   "weight": 0.025713,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-704845208.json",
+   "weight": 0.020125,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-369026925.json",
+   "weight": 0.017942,
    "done": true,
    "games": 2160
   },
   {
    "file": "data/precomputed/p202612041349491330/env-185673790.json",
-   "weight": 0.010902,
+   "weight": 0.013579,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-778244602.json",
+   "weight": 0.010216,
    "done": true,
    "games": 2160
   },
   {
    "file": "data/precomputed/p202612041349491330/env-21413204.json",
-   "weight": 0.010828,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-315395830.json",
-   "weight": 0.010188,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-507022682.json",
-   "weight": 0.009827,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-143569282.json",
-   "weight": 0.009748,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-465722542.json",
-   "weight": 0.008729,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-986253892.json",
-   "weight": 0.00868,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-842634219.json",
-   "weight": 0.008416,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-590887080.json",
-   "weight": 0.008284,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-256603642.json",
-   "weight": 0.008086,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-815745258.json",
-   "weight": 0.006791,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-195731331.json",
-   "weight": 0.006523,
+   "weight": 0.010198,
    "done": true,
    "games": 2160
   },
   {
    "file": "data/precomputed/p202612041349491330/env-565533190.json",
-   "weight": 0.006307,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-316708688.json",
-   "weight": 0.006173,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-295804887.json",
-   "weight": 0.006144,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-536305981.json",
-   "weight": 0.005908,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-596380659.json",
-   "weight": 0.005622,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-61352445.json",
-   "weight": 0.00555,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-212760789.json",
-   "weight": 0.005258,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-109172545.json",
-   "weight": 0.005163,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-154423040.json",
-   "weight": 0.005028,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-139869351.json",
-   "weight": 0.00497,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-114408741.json",
-   "weight": 0.004917,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-786842753.json",
-   "weight": 0.004916,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-256428650.json",
-   "weight": 0.004853,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-467999389.json",
-   "weight": 0.004845,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-89959662.json",
-   "weight": 0.004791,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-210526507.json",
-   "weight": 0.004765,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-270677612.json",
-   "weight": 0.00467,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-822666787.json",
-   "weight": 0.00466,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-397329298.json",
-   "weight": 0.004488,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-787138397.json",
-   "weight": 0.004461,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-717602026.json",
-   "weight": 0.004381,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-83003802.json",
-   "weight": 0.004304,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-817919177.json",
-   "weight": 0.004075,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-578854417.json",
-   "weight": 0.004043,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-966702540.json",
-   "weight": 0.004015,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-717136582.json",
-   "weight": 0.004006,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-406386192.json",
-   "weight": 0.00396,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-48118988.json",
-   "weight": 0.003954,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-621526667.json",
-   "weight": 0.003948,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-97730022.json",
-   "weight": 0.003947,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-822514761.json",
-   "weight": 0.003921,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-391961988.json",
-   "weight": 0.003911,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-525383519.json",
-   "weight": 0.003787,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-179192024.json",
-   "weight": 0.00374,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-416340396.json",
-   "weight": 0.003689,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-353465107.json",
-   "weight": 0.003674,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-34923600.json",
-   "weight": 0.003571,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-670884956.json",
-   "weight": 0.003562,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-383328320.json",
-   "weight": 0.003513,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-918991354.json",
-   "weight": 0.003486,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-852125461.json",
-   "weight": 0.003444,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-719210332.json",
-   "weight": 0.003443,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-93388696.json",
-   "weight": 0.003393,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-453474813.json",
-   "weight": 0.003354,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-321501839.json",
-   "weight": 0.003329,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-342195449.json",
-   "weight": 0.003271,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-966422770.json",
-   "weight": 0.003198,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-959067428.json",
-   "weight": 0.003166,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-475414825.json",
-   "weight": 0.003154,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-424698738.json",
-   "weight": 0.003129,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-823720375.json",
-   "weight": 0.003098,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-413699146.json",
-   "weight": 0.003078,
+   "weight": 0.009122,
    "done": true,
    "games": 2160
   },
   {
    "file": "data/precomputed/p202612041349491330/env-18101741.json",
-   "weight": 0.003013,
+   "weight": 0.008006,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-890871345.json",
-   "weight": 0.002901,
+   "file": "data/precomputed/p202612041349491330/env-986253892.json",
+   "weight": 0.007792,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-832011244.json",
-   "weight": 0.002889,
+   "file": "data/precomputed/p202612041349491330/env-295804887.json",
+   "weight": 0.007476,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-614491756.json",
-   "weight": 0.002872,
+   "file": "data/precomputed/p202612041349491330/env-240495550.json",
+   "weight": 0.007451,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-535103750.json",
-   "weight": 0.002863,
+   "file": "data/precomputed/p202612041349491330/env-820239895.json",
+   "weight": 0.007335,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-398297307.json",
-   "weight": 0.00286,
+   "file": "data/precomputed/p202612041349491330/env-596380659.json",
+   "weight": 0.006997,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-960614620.json",
-   "weight": 0.002836,
+   "file": "data/precomputed/p202612041349491330/env-815745258.json",
+   "weight": 0.006875,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-727057118.json",
-   "weight": 0.002813,
+   "file": "data/precomputed/p202612041349491330/env-353465107.json",
+   "weight": 0.006535,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-72341557.json",
-   "weight": 0.002788,
+   "file": "data/precomputed/p202612041349491330/env-803824767.json",
+   "weight": 0.006397,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-518667230.json",
-   "weight": 0.002781,
+   "file": "data/precomputed/p202612041349491330/env-34923600.json",
+   "weight": 0.006257,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-977461886.json",
-   "weight": 0.002736,
+   "file": "data/precomputed/p202612041349491330/env-169776107.json",
+   "weight": 0.006159,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-210526507.json",
+   "weight": 0.006014,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-195731331.json",
+   "weight": 0.005742,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-840995058.json",
+   "weight": 0.00553,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-256428650.json",
+   "weight": 0.005163,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-316708688.json",
+   "weight": 0.005072,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-578854417.json",
+   "weight": 0.005025,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-717602026.json",
+   "weight": 0.004887,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-822666787.json",
+   "weight": 0.004824,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-139869351.json",
+   "weight": 0.004772,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-109172545.json",
+   "weight": 0.004718,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-666130806.json",
+   "weight": 0.004716,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-89959662.json",
+   "weight": 0.004591,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-77976581.json",
+   "weight": 0.004502,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-966702540.json",
+   "weight": 0.004463,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-611282497.json",
+   "weight": 0.004425,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-999468136.json",
+   "weight": 0.004386,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-267301810.json",
+   "weight": 0.004312,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-717136582.json",
+   "weight": 0.00422,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-48118988.json",
+   "weight": 0.004177,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-179192024.json",
+   "weight": 0.00409,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-787138397.json",
+   "weight": 0.004046,
    "done": true,
    "games": 2160
   },
   {
    "file": "data/precomputed/p202612041349491330/env-580912899.json",
-   "weight": 0.002673,
+   "weight": 0.003968,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-12306167.json",
-   "weight": 0.00265,
+   "file": "data/precomputed/p202612041349491330/env-391961988.json",
+   "weight": 0.00386,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-59595853.json",
-   "weight": 0.002622,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-867884111.json",
-   "weight": 0.00262,
+   "file": "data/precomputed/p202612041349491330/env-212760789.json",
+   "weight": 0.003854,
    "done": true,
    "games": 2160
   },
   {
    "file": "data/precomputed/p202612041349491330/env-14733235.json",
-   "weight": 0.002591,
+   "weight": 0.003844,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-505351760.json",
-   "weight": 0.002575,
+   "file": "data/precomputed/p202612041349491330/env-525383519.json",
+   "weight": 0.003835,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-274541233.json",
-   "weight": 0.002548,
+   "file": "data/precomputed/p202612041349491330/env-851538093.json",
+   "weight": 0.003697,
+   "done": false,
+   "games": 1341
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-946536458.json",
+   "weight": 0.003539,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-835066807.json",
-   "weight": 0.002548,
+   "file": "data/precomputed/p202612041349491330/env-467032607.json",
+   "weight": 0.003476,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-834969916.json",
-   "weight": 0.002542,
+   "file": "data/precomputed/p202612041349491330/env-217898045.json",
+   "weight": 0.003409,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-775963390.json",
-   "weight": 0.002511,
+   "file": "data/precomputed/p202612041349491330/env-424698738.json",
+   "weight": 0.003336,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-579008343.json",
-   "weight": 0.002509,
+   "file": "data/precomputed/p202612041349491330/env-935414097.json",
+   "weight": 0.003249,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-282392588.json",
-   "weight": 0.002506,
+   "file": "data/precomputed/p202612041349491330/env-413699146.json",
+   "weight": 0.003242,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-772523599.json",
-   "weight": 0.002504,
+   "file": "data/precomputed/p202612041349491330/env-832011244.json",
+   "weight": 0.003219,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-974489692.json",
-   "weight": 0.002501,
+   "file": "data/precomputed/p202612041349491330/env-93388696.json",
+   "weight": 0.003168,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-94523331.json",
-   "weight": 0.002489,
+   "file": "data/precomputed/p202612041349491330/env-557048139.json",
+   "weight": 0.003129,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-256651009.json",
-   "weight": 0.002482,
+   "file": "data/precomputed/p202612041349491330/env-453474813.json",
+   "weight": 0.003116,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-628104495.json",
-   "weight": 0.002481,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-521042279.json",
-   "weight": 0.002475,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-204293044.json",
-   "weight": 0.002474,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-132656935.json",
-   "weight": 0.002468,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-424868917.json",
-   "weight": 0.002457,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-925784073.json",
-   "weight": 0.002446,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-379023972.json",
-   "weight": 0.002435,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-984937212.json",
-   "weight": 0.002435,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-109052680.json",
-   "weight": 0.002406,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-473669885.json",
-   "weight": 0.0024,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-965945566.json",
-   "weight": 0.002316,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-577975753.json",
-   "weight": 0.002237,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-506717461.json",
-   "weight": 0.002224,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-369146198.json",
-   "weight": 0.002213,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-445916195.json",
-   "weight": 0.002209,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-188349636.json",
-   "weight": 0.002173,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-309759296.json",
-   "weight": 0.002171,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-441097063.json",
-   "weight": 0.002137,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-18154014.json",
-   "weight": 0.002121,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-709756062.json",
-   "weight": 0.002118,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-848033338.json",
-   "weight": 0.002088,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-338513802.json",
-   "weight": 0.002077,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-373557631.json",
-   "weight": 0.00204,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-317948322.json",
-   "weight": 0.002036,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-274628555.json",
-   "weight": 0.002019,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-487318082.json",
-   "weight": 0.002015,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-168501545.json",
-   "weight": 0.002011,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-93453509.json",
-   "weight": 0.00201,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-8381489.json",
-   "weight": 0.001989,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-276201345.json",
-   "weight": 0.001959,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-874823249.json",
-   "weight": 0.001916,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-26047770.json",
-   "weight": 0.001848,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-400459180.json",
-   "weight": 0.001819,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-609320820.json",
-   "weight": 0.001808,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-528523663.json",
-   "weight": 0.0018,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-568382465.json",
-   "weight": 0.001799,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-26491523.json",
-   "weight": 0.001789,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-918884825.json",
-   "weight": 0.001785,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-386644371.json",
-   "weight": 0.001776,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-825861945.json",
-   "weight": 0.001774,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-507509015.json",
-   "weight": 0.001772,
+   "file": "data/precomputed/p202612041349491330/env-977461886.json",
+   "weight": 0.00311,
    "done": true,
    "games": 2160
   },
   {
    "file": "data/precomputed/p202612041349491330/env-880685824.json",
-   "weight": 0.001771,
+   "weight": 0.003043,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-161629906.json",
-   "weight": 0.00177,
+   "file": "data/precomputed/p202612041349491330/env-317948322.json",
+   "weight": 0.003006,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-261710952.json",
-   "weight": 0.001715,
+   "file": "data/precomputed/p202612041349491330/env-475738403.json",
+   "weight": 0.002972,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-402759490.json",
-   "weight": 0.001711,
+   "file": "data/precomputed/p202612041349491330/env-974489692.json",
+   "weight": 0.002929,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-437777742.json",
-   "weight": 0.001704,
+   "file": "data/precomputed/p202612041349491330/env-321501839.json",
+   "weight": 0.002923,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-194847867.json",
-   "weight": 0.001689,
+   "file": "data/precomputed/p202612041349491330/env-817919177.json",
+   "weight": 0.002889,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-55018744.json",
-   "weight": 0.001667,
+   "file": "data/precomputed/p202612041349491330/env-98345025.json",
+   "weight": 0.002861,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-992469442.json",
-   "weight": 0.00166,
+   "file": "data/precomputed/p202612041349491330/env-274628555.json",
+   "weight": 0.002847,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-106655678.json",
-   "weight": 0.001633,
+   "file": "data/precomputed/p202612041349491330/env-852125461.json",
+   "weight": 0.00279,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-262420962.json",
-   "weight": 0.001633,
+   "file": "data/precomputed/p202612041349491330/env-256651009.json",
+   "weight": 0.00279,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-460586568.json",
-   "weight": 0.001624,
+   "file": "data/precomputed/p202612041349491330/env-945830535.json",
+   "weight": 0.002754,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-755708401.json",
-   "weight": 0.001622,
+   "file": "data/precomputed/p202612041349491330/env-719210332.json",
+   "weight": 0.002746,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-929703712.json",
-   "weight": 0.001601,
+   "file": "data/precomputed/p202612041349491330/env-269979116.json",
+   "weight": 0.002727,
+   "done": false,
+   "games": 0
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-204293044.json",
+   "weight": 0.002672,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-73659286.json",
-   "weight": 0.001584,
+   "file": "data/precomputed/p202612041349491330/env-475414825.json",
+   "weight": 0.002656,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-740454615.json",
-   "weight": 0.001579,
+   "file": "data/precomputed/p202612041349491330/env-290538964.json",
+   "weight": 0.002647,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-219824572.json",
-   "weight": 0.001577,
+   "file": "data/precomputed/p202612041349491330/env-505351760.json",
+   "weight": 0.002627,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-278627067.json",
-   "weight": 0.001572,
+   "file": "data/precomputed/p202612041349491330/env-97730022.json",
+   "weight": 0.002612,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-7234908.json",
-   "weight": 0.001566,
+   "file": "data/precomputed/p202612041349491330/env-959067428.json",
+   "weight": 0.002563,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-828082036.json",
-   "weight": 0.001554,
+   "file": "data/precomputed/p202612041349491330/env-247464079.json",
+   "weight": 0.002547,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-282392588.json",
+   "weight": 0.002424,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-359412832.json",
+   "weight": 0.002373,
    "done": true,
    "games": 2160
   },
   {
    "file": "data/precomputed/p202612041349491330/env-739126953.json",
-   "weight": 0.001551,
+   "weight": 0.002282,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-184361033.json",
-   "weight": 0.001512,
+   "file": "data/precomputed/p202612041349491330/env-795216002.json",
+   "weight": 0.002254,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-2801150.json",
-   "weight": 0.001506,
+   "file": "data/precomputed/p202612041349491330/env-577975753.json",
+   "weight": 0.002247,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-410723705.json",
-   "weight": 0.001497,
+   "file": "data/precomputed/p202612041349491330/env-976325509.json",
+   "weight": 0.002246,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-193334750.json",
-   "weight": 0.001489,
+   "file": "data/precomputed/p202612041349491330/env-23706242.json",
+   "weight": 0.002242,
+   "done": false,
+   "games": 239
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-825861945.json",
+   "weight": 0.002226,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-858154975.json",
-   "weight": 0.001476,
+   "file": "data/precomputed/p202612041349491330/env-188349636.json",
+   "weight": 0.002215,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-505318163.json",
-   "weight": 0.001473,
+   "file": "data/precomputed/p202612041349491330/env-397329298.json",
+   "weight": 0.002171,
    "done": true,
    "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-867884111.json",
+   "weight": 0.002152,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-636110230.json",
+   "weight": 0.002132,
+   "done": false,
+   "games": 951
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-372023929.json",
+   "weight": 0.002112,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-398297307.json",
+   "weight": 0.002111,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-966716277.json",
+   "weight": 0.002084,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-918991354.json",
+   "weight": 0.002062,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-441097063.json",
+   "weight": 0.001943,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-276201345.json",
+   "weight": 0.001926,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-373557631.json",
+   "weight": 0.001913,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-560786727.json",
+   "weight": 0.001876,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-362127930.json",
+   "weight": 0.001864,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-249339560.json",
+   "weight": 0.001862,
+   "done": false,
+   "games": 735
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-386644371.json",
+   "weight": 0.00184,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-528523663.json",
+   "weight": 0.001839,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-168501545.json",
+   "weight": 0.001838,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-18154014.json",
+   "weight": 0.001832,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-783167465.json",
+   "weight": 0.001827,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-185797295.json",
+   "weight": 0.001823,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-828082036.json",
+   "weight": 0.001777,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-799884580.json",
+   "weight": 0.001776,
+   "done": false,
+   "games": 1645
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-837717450.json",
+   "weight": 0.001771,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-411255340.json",
+   "weight": 0.001769,
+   "done": false,
+   "games": 971
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-194923021.json",
+   "weight": 0.001751,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-551042754.json",
+   "weight": 0.001731,
+   "done": false,
+   "games": 0
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-360603077.json",
+   "weight": 0.001725,
+   "done": false,
+   "games": 1829
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-773291708.json",
+   "weight": 0.001723,
+   "done": false,
+   "games": 0
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-219824572.json",
+   "weight": 0.001689,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-342195449.json",
+   "weight": 0.001686,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-72463176.json",
+   "weight": 0.001682,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-984937212.json",
+   "weight": 0.001672,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-21809815.json",
+   "weight": 0.001671,
+   "done": false,
+   "games": 0
   },
   {
    "file": "data/precomputed/p202612041349491330/env-128351281.json",
-   "weight": 0.001472,
+   "weight": 0.00166,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-727699751.json",
-   "weight": 0.001456,
+   "file": "data/precomputed/p202612041349491330/env-451199043.json",
+   "weight": 0.001656,
+   "done": false,
+   "games": 0
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-366405847.json",
+   "weight": 0.001651,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-380563618.json",
-   "weight": 0.001406,
+   "file": "data/precomputed/p202612041349491330/env-570604125.json",
+   "weight": 0.001646,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-121999539.json",
-   "weight": 0.001399,
+   "file": "data/precomputed/p202612041349491330/env-366290341.json",
+   "weight": 0.001645,
+   "done": false,
+   "games": 0
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-772523599.json",
+   "weight": 0.001643,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-242940253.json",
-   "weight": 0.001381,
+   "file": "data/precomputed/p202612041349491330/env-33148534.json",
+   "weight": 0.00161,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-345955704.json",
-   "weight": 0.001378,
+   "file": "data/precomputed/p202612041349491330/env-695937277.json",
+   "weight": 0.001607,
+   "done": false,
+   "games": 999
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-487318082.json",
+   "weight": 0.001603,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-384570131.json",
-   "weight": 0.001373,
+   "file": "data/precomputed/p202612041349491330/env-685610024.json",
+   "weight": 0.001592,
+   "done": false,
+   "games": 364
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-755708401.json",
+   "weight": 0.00158,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-30211634.json",
-   "weight": 0.00137,
+   "file": "data/precomputed/p202612041349491330/env-751914820.json",
+   "weight": 0.001566,
    "done": true,
    "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-86292042.json",
+   "weight": 0.001556,
+   "done": false,
+   "games": 0
   },
   {
    "file": "data/precomputed/p202612041349491330/env-22749989.json",
-   "weight": 0.001368,
+   "weight": 0.001555,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-246646190.json",
-   "weight": 0.001362,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-109030522.json",
-   "weight": 0.001362,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-158093292.json",
-   "weight": 0.001362,
+   "file": "data/precomputed/p202612041349491330/env-507509015.json",
+   "weight": 0.001539,
    "done": true,
    "games": 2160
   },
   {
    "file": "data/precomputed/p202612041349491330/env-559269286.json",
-   "weight": 0.001349,
+   "weight": 0.001532,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-676578603.json",
+   "file": "data/precomputed/p202612041349491330/env-321242379.json",
+   "weight": 0.001502,
+   "done": false,
+   "games": 0
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-535910274.json",
+   "weight": 0.001499,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-158093292.json",
+   "weight": 0.001496,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-873840607.json",
+   "weight": 0.001486,
+   "done": false,
+   "games": 0
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-642388464.json",
+   "weight": 0.001467,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-261710952.json",
+   "weight": 0.001466,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-775241819.json",
+   "weight": 0.001464,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-705551935.json",
+   "weight": 0.001458,
+   "done": false,
+   "games": 0
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-780966486.json",
+   "weight": 0.001434,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-685331118.json",
+   "weight": 0.001433,
+   "done": false,
+   "games": 0
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-59595853.json",
+   "weight": 0.001428,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-400459180.json",
+   "weight": 0.001411,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-297946774.json",
+   "weight": 0.001408,
+   "done": false,
+   "games": 0
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-983963851.json",
+   "weight": 0.001394,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-44816125.json",
+   "weight": 0.001388,
+   "done": false,
+   "games": 0
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-936909127.json",
+   "weight": 0.001381,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-9752333.json",
+   "weight": 0.00138,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-445916195.json",
+   "weight": 0.00138,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-186380533.json",
+   "weight": 0.001361,
+   "done": false,
+   "games": 1165
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-940942082.json",
+   "weight": 0.001355,
+   "done": false,
+   "games": 0
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-293754682.json",
+   "weight": 0.001347,
+   "done": true,
+   "games": 2160
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-956338181.json",
+   "weight": 0.001342,
+   "done": false,
+   "games": 0
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-421508568.json",
+   "weight": 0.001341,
+   "done": false,
+   "games": 0
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-824619558.json",
    "weight": 0.001329,
+   "done": false,
+   "games": 1103
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-965945566.json",
+   "weight": 0.001315,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-34668104.json",
-   "weight": 0.001038,
+   "file": "data/precomputed/p202612041349491330/env-83003802.json",
+   "weight": 0.001312,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-763262511.json",
-   "weight": 0.000895,
+   "file": "data/precomputed/p202612041349491330/env-272909362.json",
+   "weight": 0.001303,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-993829382.json",
-   "weight": 0.000722,
+   "file": "data/precomputed/p202612041349491330/env-381281733.json",
+   "weight": 0.001296,
+   "done": false,
+   "games": 0
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-791176979.json",
+   "weight": 0.001292,
+   "done": false,
+   "games": 2080
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-918884825.json",
+   "weight": 0.001285,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-423138578.json",
-   "weight": 0.000705,
+   "file": "data/precomputed/p202612041349491330/env-925784073.json",
+   "weight": 0.001282,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-200919378.json",
-   "weight": 0.00069,
+   "file": "data/precomputed/p202612041349491330/env-37614829.json",
+   "weight": 0.001269,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-766314811.json",
-   "weight": 0.000357,
+   "file": "data/precomputed/p202612041349491330/env-406386192.json",
+   "weight": 0.001265,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-983985074.json",
-   "weight": 0.000315,
+   "file": "data/precomputed/p202612041349491330/env-778880708.json",
+   "weight": 0.001265,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-753552778.json",
-   "weight": 0.000303,
+   "file": "data/precomputed/p202612041349491330/env-7234908.json",
+   "weight": 0.001256,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-147755580.json",
-   "weight": 0.000298,
+   "file": "data/precomputed/p202612041349491330/env-459930452.json",
+   "weight": 0.001253,
+   "done": false,
+   "games": 0
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-437777742.json",
+   "weight": 0.001241,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-172677134.json",
-   "weight": 0.000264,
+   "file": "data/precomputed/p202612041349491330/env-335196181.json",
+   "weight": 0.001226,
+   "done": false,
+   "games": 0
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-401452076.json",
+   "weight": 0.00122,
+   "done": false,
+   "games": 0
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-411194421.json",
+   "weight": 0.001217,
+   "done": false,
+   "games": 0
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-556633274.json",
+   "weight": 0.001214,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-569315984.json",
-   "weight": 0.00025,
+   "file": "data/precomputed/p202612041349491330/env-495865742.json",
+   "weight": 0.001213,
+   "done": false,
+   "games": 0
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-408031205.json",
+   "weight": 0.00121,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-764856043.json",
-   "weight": 0.000225,
+   "file": "data/precomputed/p202612041349491330/env-653529093.json",
+   "weight": 0.001199,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-113692228.json",
-   "weight": 0.000192,
+   "file": "data/precomputed/p202612041349491330/env-263672824.json",
+   "weight": 0.001199,
+   "done": false,
+   "games": 0
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-503274399.json",
+   "weight": 0.001186,
+   "done": false,
+   "games": 0
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-561622154.json",
+   "weight": 0.001182,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-728748613.json",
-   "weight": 0.000152,
+   "file": "data/precomputed/p202612041349491330/env-670884956.json",
+   "weight": 0.001181,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-486163942.json",
-   "weight": 0.000124,
+   "file": "data/precomputed/p202612041349491330/env-143376757.json",
+   "weight": 0.00118,
+   "done": false,
+   "games": 0
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-148781150.json",
+   "weight": 0.001174,
+   "done": false,
+   "games": 0
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-161629906.json",
+   "weight": 0.00117,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-329787682.json",
-   "weight": 0.000119,
+   "file": "data/precomputed/p202612041349491330/env-568382465.json",
+   "weight": 0.001168,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-477142182.json",
-   "weight": 0.000105,
+   "file": "data/precomputed/p202612041349491330/env-521042279.json",
+   "weight": 0.001151,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-420412317.json",
-   "weight": 0.000074,
+   "file": "data/precomputed/p202612041349491330/env-26047770.json",
+   "weight": 0.00115,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-947295067.json",
-   "weight": 0.000034,
+   "file": "data/precomputed/p202612041349491330/env-41411579.json",
+   "weight": 0.001139,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-276359335.json",
-   "weight": 0.000007,
+   "file": "data/precomputed/p202612041349491330/env-396465966.json",
+   "weight": 0.001137,
+   "done": false,
+   "games": 0
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-75376219.json",
+   "weight": 0.001136,
+   "done": false,
+   "games": 0
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-4792742.json",
+   "weight": 0.001125,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-530990099.json",
-   "weight": 0.000006,
+   "file": "data/precomputed/p202612041349491330/env-211991498.json",
+   "weight": 0.001121,
+   "done": false,
+   "games": 0
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-807441878.json",
+   "weight": 0.001119,
+   "done": false,
+   "games": 0
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-330284745.json",
+   "weight": 0.001113,
+   "done": false,
+   "games": 0
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-103889961.json",
+   "weight": 0.001105,
+   "done": false,
+   "games": 0
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-771056739.json",
+   "weight": 0.001096,
+   "done": false,
+   "games": 0
+  },
+  {
+   "file": "data/precomputed/p202612041349491330/env-469758067.json",
+   "weight": 0.001079,
    "done": true,
    "games": 2160
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-426506400.json",
-   "weight": 0.000006,
-   "done": true,
-   "games": 2160
+   "file": "data/precomputed/p202612041349491330/env-224827395.json",
+   "weight": 0.000507,
+   "done": false,
+   "games": 0
   },
   {
-   "file": "data/precomputed/p202612041349491330/env-851860163.json",
-   "weight": 0.000005,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-188973415.json",
-   "weight": 0,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-292715415.json",
-   "weight": 0,
-   "done": true,
-   "games": 2160
-  },
-  {
-   "file": "data/precomputed/p202612041349491330/env-80879983.json",
-   "weight": 0,
-   "done": true,
-   "games": 2160
+   "file": "data/precomputed/p202612041349491330/env-503185566.json",
+   "weight": 0.000389,
+   "done": false,
+   "games": 0
   }
  ],
- "at": "2026-12-18T23:51:08.948Z"
+ "at": "2026-12-19T11:32:32.426Z"
 }
