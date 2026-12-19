@@ -4,8 +4,8 @@
  "minWeight": null,
  "top": 200,
  "tables": 200,
- "finished": 199,
- "done": false,
+ "finished": 200,
+ "done": true,
  "list": [
   {
    "file": "data/precomputed/p202612041349491330/env-616127162.json",
@@ -1174,8 +1174,8 @@
   {
    "file": "data/precomputed/p202612041349491330/env-330284745.json",
    "weight": 0.001113,
-   "done": false,
-   "games": 1922
+   "done": true,
+   "games": 2160
   },
   {
    "file": "data/precomputed/p202612041349491330/env-103889961.json",
@@ -1208,5 +1208,5 @@
    "games": 2160
   }
  ],
- "at": "2026-12-19T21:57:29.471Z"
+ "at": "2026-12-19T22:13:39.668Z"
 }
