@@ -9,6 +9,7 @@ export interface EvalResult {
   loss: { model: number; row: number; const: number };   // 1試合あたりの対数損失（小さいほど当たる）
   top3: { model: number; row: number; n: number };       // 実際に一番勝った3匹の組が、上位3つに入った相手の数（n 構築のうち）
   calib: { from: number; to: number; games: number; predicted: number; actual: number }[];   // 見積もりの幅ごとの実際の勝率
+  perTable: { loss: number; games: number }[];             // 表ごとの損失の合計と試合数（表の並びは渡した順。式どうしを同じ表で比べるため）
 }
 
 const clip = (p: number) => Math.min(0.995, Math.max(0.005, p));
@@ -26,20 +27,23 @@ export function crossValidate(tables: TrainTable[], opt: { folds?: number; seed?
   const L = { model: 0, row: 0, const: 0 }; let N = 0;
   const top3 = { model: 0, row: 0, n: 0 };
   const cb = BINS.slice(0, -1).map(() => ({ n: 0, w: 0, p: 0 }));
+  const perTable = tables.map(() => ({ loss: 0, games: 0 }));
   for (let f = 0; f < folds; f++) {
-    const test = idx.filter((_, i) => i % folds === f).map(i => tables[i]);
+    const testIdx = idx.filter((_, i) => i % folds === f), test = testIdx.map(i => tables[i]);
     const train = idx.filter((_, i) => i % folds !== f).map(i => tables[i]);
     if (!test.length || !train.length) continue;
     const m = fit(train);
     const rn = new Array(SIZE).fill(0), rw = new Array(SIZE).fill(0); let tn = 0, tw = 0;
     for (const t of train) for (let k = 0; k < SIZE * SIZE; k++) { const r = Math.floor(k / SIZE); rn[r] += t.stats.n[k]; rw[r] += t.stats.w[k]; tn += t.stats.n[k]; tw += t.stats.w[k]; }
     const rowP = (k: number) => { const r = Math.floor(k / SIZE); return (rw[r] + 1) / (rn[r] + 2); };
-    for (const t of test) {
+    for (const [ti, t] of test.entries()) {
+      const pt = perTable[testIdx[ti]];
       const on = new Array(20).fill(0), ow = new Array(20).fill(0), pm = new Array(20).fill(0), pr = new Array(20).fill(0);
       for (let k = 0; k < SIZE * SIZE; k++) {
         const n = t.stats.n[k]; if (!n) continue;
         const y = t.stats.w[k], p = predictCell(m, t.species, k), q = rowP(k);
-        L.model += ll(p, y, n); L.row += ll(q, y, n); L.const += ll(tw / tn, y, n); N += n;
+        const lm = ll(p, y, n); pt.loss += lm; pt.games += n;
+        L.model += lm; L.row += ll(q, y, n); L.const += ll(tw / tn, y, n); N += n;
         const b = BINS.findIndex((x, i) => p >= x && p < BINS[i + 1]);
         cb[b].n += n; cb[b].w += y; cb[b].p += p * n;
         const trio = Math.floor(Math.floor(k / SIZE) / 3);
@@ -57,6 +61,7 @@ export function crossValidate(tables: TrainTable[], opt: { folds?: number; seed?
     tables: tables.length, games: N, folds,
     loss: { model: r4(L.model / N), row: r4(L.row / N), const: r4(L.const / N) },
     top3,
+    perTable: perTable.map(x => ({ loss: r4(x.loss), games: x.games })),
     calib: cb.map((c, i) => ({ from: BINS[i], to: Math.min(1, BINS[i + 1]), games: c.n, predicted: c.n ? r4(c.p / c.n) : 0, actual: c.n ? r4(c.w / c.n) : 0 })),
   };
 }
