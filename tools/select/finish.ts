@@ -11,6 +11,8 @@ const toID = (s: string) => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 // 当たり具合を測るのは、表が EVAL_MIN 個以上あり、前に測ったときから1割（最低10個）以上増えたとき。
 // 時間は表の数に比例して延びる（手元で、表465個・FIT_OPTS で測るのに60分、式づくりに14分）ので、表が多いほど間をあける
 const EVAL_MIN = 40;
+// --no-eval：当たり具合を測らない（上限30〜60分の background.yml の回で使う）。測る必要があるときは式を作り直さず、前の式を残す（測って切り替えるのは meta.yml の回）
+const NO_EVAL = process.argv.includes('--no-eval');
 const evalStep = (last: number) => Math.max(10, Math.ceil(last * 0.1));
 // 式に足す項（EV-6c、2026-12-19）：こちらの選び方そのものの強さ（row）と、相手の2匹の組の強さ（oppPair）。
 // 表465個の交差検証で、今の式より1試合あたりの損失が0.5275 → 0.5248、465構築のうち400構築で当たりがよく、差は誤差の21倍。
@@ -50,7 +52,12 @@ if (existsSync(root)) {
     let keepOld = false;
     // 式の作り方（FIT_OPTS）を変えたときは、表が増えていなくても必ず測る
     const fitChanged = !!lastChecked && JSON.stringify(lastChecked.fit ?? {}) !== JSON.stringify(FIT_OPTS);
-    if (train.length >= EVAL_MIN && (!lastChecked || fitChanged || train.length - lastChecked.tables >= evalStep(lastChecked.tables))) {
+    const evalDue = train.length >= EVAL_MIN && (!lastChecked || fitChanged || train.length - lastChecked.tables >= evalStep(lastChecked.tables));
+    if (evalDue && NO_EVAL && oldModel?.partyKey === key && (oldModel.faint ?? 'random') === faint) {
+      console.log(`${party}：当たり具合を測る時期だが --no-eval なので、式は作り直さず前の式を残す（測って切り替えるのは meta.yml の回）`);
+      continue;
+    }
+    if (evalDue && !NO_EVAL) {
       const t1 = Date.now();
       const ev = crossValidate(train, { folds: 5, seed: 1, fit: t => fitPairModel(t, FIT_OPTS) });
       const d = shouldAdopt(ev, lastAdopted);
@@ -59,7 +66,8 @@ if (existsSync(root)) {
       rep.history.push({ at: new Date().toISOString(), partyKey: key, faint, fit: FIT_OPTS, ...evSaved, adopted: d.adopt, reason: d.reason + (d.adopt || keepOld ? '' : '（前の式がこのパーティのものではないので、新しい式を使う）') });
       writeFileSync(repFile, JSON.stringify(rep, null, 1) + '\n');
       console.log(`${party}：当たり具合 表 ${ev.tables}、損失 式 ${ev.loss.model}／相手を見ない ${ev.loss.row}、一番勝った組が上位3に ${ev.top3.model}/${ev.top3.n}（相手を見ない ${ev.top3.row}）。${d.adopt ? '切り替える' : keepOld ? '切り替えない（前の式を使う）' : '新しい式を使う'}：${d.reason}（${((Date.now() - t1) / 1000).toFixed(0)}秒）`);
-    } else if (train.length >= EVAL_MIN) console.log(`${party}：当たり具合は測らない（前に測ったときから表の増えが ${train.length - (lastChecked?.tables ?? 0)} < ${evalStep(lastChecked?.tables ?? 0)}）`);
+    } else if (evalDue) console.log(`${party}：--no-eval なので当たり具合は測らない（前の式がこのパーティのものではないので、新しい式を作る）`);
+    else if (train.length >= EVAL_MIN) console.log(`${party}：当たり具合は測らない（前に測ったときから表の増えが ${train.length - (lastChecked?.tables ?? 0)} < ${evalStep(lastChecked?.tables ?? 0)}）`);
     if (keepOld) continue;
     const t0 = Date.now();
     const model = fitPairModel(train, FIT_OPTS);

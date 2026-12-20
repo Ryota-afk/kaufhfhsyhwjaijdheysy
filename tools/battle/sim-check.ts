@@ -113,6 +113,10 @@ for (let g = 0; g < GAMES; g++) {
     // 技が外れたか（画面に「当たらなかった」と出るので、利用者は「外れた」を押す。src/learn/viewer.ts と同じ）。技を出した側だけに入れる
     if (oursAct.kind === 'move') input.ourMissed = lines.some(l => l.startsWith('|-miss|p1a'));
     if (opp.kind === 'move') input.oppMissed = lines.some(l => l.startsWith('|-miss|p2a'));
+    // こんらんした（画面に「こんらんした」「つかれはてて こんらんした」と出るので、利用者は「こんらんした」を押す。src/web/battle.ts の button.chip.confused）。
+    // 前は入れていなかったので、げきりんの後に混乱して自分を攻撃したターンのHPの減りを、こちらの技のダメージとして使い、本当の型を消していた（2026-12-20 照合の通し 種193 試合0）
+    const conf = [1, 2].map(si => lines.some(l => new RegExp(`^\\|-start\\|p${si}a: [^|]*\\|confusion`).test(l))) as [boolean, boolean];
+    if (conf[0] || conf[1]) input.confused = conf;
     // 利用者が「今の状態」欄を画面どおりに直した、という前提で、見えるものは本当の値を渡す
     const boostsOf = (p: any): Record<string, number> => Object.fromEntries(Object.entries(p.boosts as Record<string, number>).filter(([, v]) => v));
     const condOf = (side: any) => { const c: any = {}; for (const k of ['stealthrock', 'spikes', 'toxicspikes', 'stickyweb', 'reflect', 'lightscreen', 'auroraveil', 'tailwind']) if (side.sideConditions[k]) c[k] = side.sideConditions[k].layers ?? 1; return c; };
