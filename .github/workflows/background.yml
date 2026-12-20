@@ -113,7 +113,7 @@ jobs:
   finish:
     # 1回に1度：今ある表の一覧と、近い構築から見積もるための相性を作り、対戦記録から型の割合を数えて保存
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -129,7 +129,8 @@ jobs:
           key: showdown-${{ hashFiles('tools/showdown/COMMIT') }}
       - run: npm run showdown:setup
       - name: 表の一覧と相性の見積もり
-        run: npx tsx tools/select/finish.ts
+        # 当たり具合を測るのは meta.yml の回（上限120分）。ここでは測らない（相性の式に2匹の組を足して、測るのに約1時間かかるようになったため。2026-12-20）
+        run: npx tsx tools/select/finish.ts --no-eval
       - name: 対戦記録から型の割合と選出の傾向を数える
         run: npx tsx tools/learn/learn-logs.ts
       - name: 保存
