@@ -4,6 +4,8 @@ import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { chooseTargets, envTableNo } from '../../src/env/targets.ts';
 import { partyKey } from '../../src/select/key.ts';
 import { TABLE_FAINT } from '../../src/select/cell.ts';
+import { monKeys } from '../../src/select/remap.ts';
+import { loadCarry, usableStats } from '../select/carry-lib.ts';
 
 export const TABLE_TOP = 200;
 // 1種族あたりの表の目安。何個あれば足りるかは測っていない（2026-12-17 の最初の値）。docs/plan.md EV-6b
@@ -25,9 +27,11 @@ export function tableCoverage(root = 'data/precomputed'): { cover: Map<string, n
     const c = new Map<string, number>(), d = new Set<number>();
     if (existsSync(dir)) for (const f of readdirSync(dir).filter(f => /^((m\d+|meta|env)-)?\d+\.json$/.test(f))) {
       const s = JSON.parse(readFileSync(`${dir}/${f}`, 'utf8'));
-      if (!(s.games > 0) || s.partyKey !== key || (s.ai?.faint ?? 'random') !== TABLE_FAINT) continue;
+      // パーティの一部を変える前の試合を引き継いだ表も数える（tools/select/carry-lib.ts）
+      if (!(s.games > 0) || (s.ai?.faint ?? 'random') !== TABLE_FAINT || !usableStats(s, loadCarry(dir, f), key, monKeys(p.mons))) continue;
       for (const sp of new Set<string>(s.team.species.map(toID))) c.set(sp, (c.get(sp) ?? 0) + 1);
-      if (s.team.season === 'env' && s.done) d.add(s.team.rank);
+      // 終わった表として使い回すのは、今のパーティで作り終えた表だけ（引き継いだ表は、変えたポケモンの行がまだない）
+      if (s.team.season === 'env' && s.done && s.partyKey === key) d.add(s.team.rank);
     }
     if (!cover) { cover = c; done = d; continue; }
     for (const k of new Set([...cover.keys(), ...c.keys()])) cover.set(k, Math.min(cover.get(k) ?? 0, c.get(k) ?? 0));

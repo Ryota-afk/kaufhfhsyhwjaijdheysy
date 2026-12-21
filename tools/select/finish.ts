@@ -6,6 +6,8 @@ import { fitPairModel, type TrainTable, type FitOptions } from '../../src/select
 import { crossValidate, shouldAdopt } from '../../src/select/model-eval.ts';
 import { partyKey } from '../../src/select/key.ts';
 import { TABLE_FAINT } from '../../src/select/cell.ts';
+import { monKeys } from '../../src/select/remap.ts';
+import { loadCarry, usableStats } from './carry-lib.ts';
 
 const toID = (s: string) => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 // 当たり具合を測るのは、表が EVAL_MIN 個以上あり、前に測ったときから1割（最低10個）以上増えたとき。
@@ -32,16 +34,24 @@ if (existsSync(root)) {
     const saved = readdirSync(dir).filter(f => /^((m\d+|meta|env)-)?\d+\.json$/.test(f)).map(f => ({ f, s: JSON.parse(readFileSync(`${dir}/${f}`, 'utf8')) }));
     // パーティのファイルがないとき（確かめ用）は、いちばん新しい表のパーティの目印を使う
     const latest = [...saved].sort((a, b) => String(b.s.updatedAt).localeCompare(String(a.s.updatedAt)))[0];
-    const key = existsSync(pf) ? partyKey(JSON.parse(readFileSync(pf, 'utf8')).mons) : latest?.s.partyKey ?? null;
+    const pmons = existsSync(pf) ? JSON.parse(readFileSync(pf, 'utf8')).mons : null;
+    const key = pmons ? partyKey(pmons) : latest?.s.partyKey ?? null;
+    // パーティの一部を変えたときは、型が変わっていないポケモンだけの組の試合も使う（tools/select/carry-lib.ts。表のファイルは書き換えない）
+    const keys = pmons ? monKeys(pmons) : [];
+    const use = (f: string, s: any) => key ? usableStats(s, pmons ? loadCarry(dir, f) : null, key, keys) : null;
+    const usable = new Map(saved.map(({ f, s }) => [f, s.games > 0 ? use(f, s) : null]));
     // 死に出しの選び方が今と違う表（2026-12-05 より前の、死に出しが無作為の表）は「古い作り方の表」として一覧に載せる（faint）。
     // 相性の見積もりは、今の作り方の表がそのパーティに1つでもあればそれだけで、なければ古い作り方の表で作る
     // （2026-12-05 利用者の承認「よろしい」。作り直しが止まって今の作り方の表が0になり、選出の画面が勝率50%の決め打ちになっていたため）
     const isNew = (s: any) => (s.ai?.faint ?? 'random') === TABLE_FAINT;
-    const anyNew = saved.some(({ s }) => isNew(s) && s.games > 0 && s.partyKey === key);
+    const anyNew = saved.some(({ f, s }) => isNew(s) && usable.get(f));
+    let carriedTables = 0;
     for (const { f, s } of saved) {
       index.push({ party, partyKey: s.partyKey, rank: s.team.rank, season: s.team.season, species: s.team.species, level: s.level, done: s.done, games: s.games, value: s.solution?.value ?? null, faint: s.ai?.faint ?? 'random', file: `${party}/${f}` });
-      if (s.games > 0 && s.partyKey === key && isNew(s) === anyNew) train.push({ species: s.team.species, stats: { n: s.n, w: s.w } });
+      const u = usable.get(f);
+      if (u && isNew(s) === anyNew) { train.push({ species: s.team.species, stats: { n: u.n, w: u.w } }); if (u.from !== 'same' || u.carried) carriedTables++; }
     }
+    if (carriedTables) console.log(`${party}：パーティを変える前の試合を引き継いだ表 ${carriedTables}`);
     // 表が増えたら、表にない構築への当たり具合を測って記録し、前より悪ければ切り替えない（EV-6b。src/select/model-eval.ts）
     const repFile = `${dir}/model-report.json`;
     const rep = existsSync(repFile) ? JSON.parse(readFileSync(repFile, 'utf8')) : { note: '相性の式（model.json）の当たり具合の記録。表を5組に分け、1組を外して残りで式を作り、外した組の試合を当てさせた（交差検証）。loss は1試合あたりの対数損失（小さいほど当たる）。row は相手を見ない式、const はいつも同じ勝率。top3 は実際に一番勝った3匹の組が上位3つに入った相手の数', history: [] };
