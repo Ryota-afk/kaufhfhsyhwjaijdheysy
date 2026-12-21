@@ -18,6 +18,8 @@ import { Worker } from 'node:worker_threads';
 import { loadShowdown, showdownCommit, FORMAT } from '../showdown/load.ts';
 import { emptyStats, nextWork, solveTable, allowedRows, SIZE, type TableStats } from '../../src/select/table.ts';
 import { TABLE_FAINT } from '../../src/select/cell.ts';
+import { monKeys } from '../../src/select/remap.ts';
+import { loadCarry, usableStats } from './carry-lib.ts';
 
 const arg = (name: string, d: string) => { const i = process.argv.indexOf(`--${name}`); return i >= 0 ? process.argv[i + 1] : d; };
 const MINUTES = Number(arg('minutes', '10')), SHARD = Number(arg('shard', '0')), SHARDS = Number(arg('shards', '1'));
@@ -85,7 +87,7 @@ for (const team of teams) for (const party of parties) items.push({ party, team 
 const mine = items.filter((_, i) => i % SHARDS === SHARD);
 console.log(`対象：パーティ ${parties.length}、構築 ${teams.length}、試合の打ち方 ${PLAY === 'hidden' ? '相手の型が見えない前提' : '両者が型を知っている'}、この分担の仕事 ${mine.length}、手伝い ${THREADS}、${MINUTES}分で区切る`);
 
-interface Saved { party: string; partyKey: string; showdown?: string; team: { rank: number; season: string; species: string[] }; ai: typeof AI; n: number[]; w: number[]; level: number; done: boolean; games: number; seconds: number; solution?: any; updatedAt: string }
+interface Saved { party: string; partyKey: string; mons?: string[]; carried?: string[]; showdown?: string; team: { rank: number; season: string; species: string[] }; ai: typeof AI; n: number[]; w: number[]; level: number; done: boolean; games: number; seconds: number; solution?: any; updatedAt: string }
 // パーティの中身（6匹の型）が同じかどうかの目印。名前や印を変えただけでは作り直さない
 const partyKey = (party: any) => keyOf(party.mons);
 // 表のファイル：M-7 は <順位>.json（最初に作った形のまま）、ほかのシーズンは m<番号>-<順位>.json。前のシーズンの表は残す
@@ -93,7 +95,16 @@ const fileOf = (party: any, team: any) => `${OUT}/${party.id}/${team.season === 
 function load(party: any, team: any): Saved {
   const f = fileOf(party, team);
   const fresh: Saved = { party: party.id, partyKey: partyKey(party), showdown: SHOWDOWN, team: { rank: team.rank, season: team.season, species: team.mons.map((m: any) => m.species) }, ai: AI, ...emptyStats(), level: 0, done: false, games: 0, seconds: 0, updatedAt: '' };
-  if (!existsSync(f)) return fresh;
+  // パーティの一部を変えたとき：型が変わっていないポケモンだけの組の試合を引き継ぐ（src/select/remap.ts、tools/select/carry-lib.ts。2026-12-21 利用者の承認「いいよ」）
+  const dir = `${OUT}/${party.id}`, name = f.slice(dir.length + 1), carry = loadCarry(dir, name), keys = monKeys(party.mons);
+  const carried = (base: Saved, src: any): Saved => {
+    const u = usableStats(src, carry, fresh.partyKey, keys, AI);
+    if (!u || u.from === 'same' && !u.carried) return base;
+    const games = u.n.reduce((a, b) => a + b, 0);
+    console.log(`引き継ぎ：${f}（${u.from === 'mons' ? '表の1匹ずつの目印から写した' : '引き継ぎのファイルを足した'}。試合 ${base === fresh ? 0 : base.games} → ${games}）`);
+    return { ...base, n: u.n, w: u.w, games, done: false, solution: undefined, carried: [...(base.carried ?? []), ...(u.carried ? [u.carried] : [])] };
+  };
+  if (!existsSync(f)) return carried(fresh, null);
   const s: Saved = JSON.parse(readFileSync(f, 'utf8'));
   // Showdown を上げて作り直す表（rebuild.json）：古い表を写して残し、空から作る
   const rb = rebuild.find(r => `${OUT}/${r.file}` === f);
@@ -104,7 +115,11 @@ function load(party: any, team: any): Saved {
     return fresh;
   }
   // パーティを直した、または AI の設定を変えたときは作り直す
-  if (s.partyKey !== partyKey(party) || s.ai?.iters !== AI.iters || s.ai?.n0 !== AI.n0 || (s.ai?.faint ?? 'random') !== AI.faint || (s.ai?.play ?? 'perfect') !== AI.play) { console.log(`作り直し：${f}（パーティか AI の設定が変わった）`); return fresh; }
+  if (s.ai?.iters !== AI.iters || s.ai?.n0 !== AI.n0 || (s.ai?.faint ?? 'random') !== AI.faint || (s.ai?.play ?? 'perfect') !== AI.play) { console.log(`作り直し：${f}（AI の設定が変わった）`); return carried(fresh, null); }
+  if (s.partyKey !== partyKey(party)) { const c = carried(fresh, s); if (c === fresh) console.log(`作り直し：${f}（パーティが変わり、引き継げる試合がない）`); return c; }
+  s.carried = s.carried ?? [];
+  const c = carried(s, s);
+  if (c !== s) return c;
   // 段階だけが違う：前の試合はそのまま使い、今の段階で続きから足す
   if (JSON.stringify(s.ai.levels) !== JSON.stringify(AI.levels)) { s.ai = AI; s.done = false; }
   return s;
@@ -122,6 +137,9 @@ function save(s: Saved, party: any, team: any) {
     s.solution = { value: Math.round(sol.value * 1e4) / 1e4, row: top(sol.row), col: top(sol.col), rule: rows ? 'mega1' : 'all' };
   }
   s.updatedAt = new Date().toISOString();
+  // 1匹ずつの型の目印：後でパーティの一部を変えたとき、変えていないポケモンの組の試合を引き継ぐため
+  s.mons = monKeys(party.mons);
+  if (!s.carried?.length) delete s.carried;
   writeFileSync(fileOf(party, team), JSON.stringify(s));
 }
 
