@@ -1,7 +1,7 @@
 {
  "id": "p202612041349491330",
  "name": "M-D 初期結論パ",
- "updatedAt": "2026-12-15T01:38:50.543Z",
+ "updatedAt": "2026-12-21T12:05:39.609Z",
  "precompute": true,
  "mons": [
   {
@@ -26,9 +26,9 @@
    "gender": "M"
   },
   {
-   "species": "Basculegion",
-   "item": "Choice Scarf",
-   "ability": "Adaptability",
+   "species": "Mimikyu",
+   "item": "Life Orb",
+   "ability": "Disguise",
    "nature": "Jolly",
    "evs": {
     "hp": 2,
@@ -39,10 +39,10 @@
     "spe": 32
    },
    "moves": [
-    "Last Respects",
-    "Aqua Jet",
-    "Wave Crash",
-    "Flip Turn"
+    "Shadow Claw",
+    "Play Rough",
+    "Shadow Sneak",
+    "Swords Dance"
    ],
    "gender": "M"
   },
