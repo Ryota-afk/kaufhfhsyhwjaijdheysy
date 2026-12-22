@@ -96,8 +96,8 @@ async function main() {
     const t0 = Date.now();
     const { teams, cover } = makeTableTargets(env.teams, id => env.pool[id].species, xNow, xFut,
       env.species.map((id, s) => ({ id, share: Math.max(mNow[s], mFut[s]) })), valid);
-    writeFileSync(tgFile, JSON.stringify({ note: '選出の表を作る相手（tools/select/precompute.ts --source env）。前の回の表が全部終わったときだけ作り直す。why：weight は使われ方の多い順、cover は表の足りない種族を含む構築', round: date, cover, teams }) + '\n');
-    console.log(`選出の表を作る相手を作り直した（${date}、${teams.length}構築。うち表の足りない種族のため ${cover.picks}。${((Date.now() - t0) / 1000).toFixed(0)}秒）`);
+    writeFileSync(tgFile, JSON.stringify({ note: '選出の表を作る相手（tools/select/precompute.ts --source env）。前の回の表が全部終わったときだけ作り直す。why：seen は画像から型まで読めた構築（mons の型をそのまま使う）、weight は使われ方の多い順、cover は表の足りない種族を含む構築', round: date, cover, teams }) + '\n');
+    console.log(`選出の表を作る相手を作り直した（${date}、${teams.length}構築。うち画像から型まで読めた構築 ${cover.seen}、表の足りない種族のため ${cover.picks}。${((Date.now() - t0) / 1000).toFixed(0)}秒）`);
     console.log(`  表が${cover.k}個に足りない環境の種族：前 ${cover.lowBefore.length} → この回の表ができたあと ${cover.short.length}（${cover.short.join('・')}）。候補の構築にいない種族：${cover.uncovered.join('・') || 'なし'}`);
   } else console.log(`選出の表を作る相手はそのまま（${tg.round}。表 ${tb?.finished ?? 0}/${tb?.tables ?? '?'}）`);
   console.log(`η ${eta}、実効的な構築の数 今 ${state.effectiveNow} → 7日後 ${state.effectiveFuture}、足した構築 ${state.added.length}`);

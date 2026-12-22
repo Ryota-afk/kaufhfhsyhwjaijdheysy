@@ -76,7 +76,7 @@ function envTeams(): any[] {
   const src = existsSync(tf) ? JSON.parse(readFileSync(tf, 'utf8')).teams : existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')).teams : null;
   if (!src) return [];
   const pool = JSON.parse(readFileSync('data/meta/pool.json', 'utf8')).sets;
-  return src.map((t: any) => ({ rank: envTableNo(t.ids), season: 'env', weight: Math.max(t.now, t.future), ids: t.ids, mons: t.ids.map((id: number) => plainSet(pool[id])) }))
+  return src.map((t: any) => ({ rank: envTableNo(t.ids, t.mons && monKeys(t.mons)), season: 'env', weight: Math.max(t.now, t.future), ids: t.ids, exact: !!t.mons, mons: (t.mons ?? t.ids.map((id: number) => pool[id])).map(plainSet) }))
     .sort((a: any, b: any) => b.weight - a.weight).slice(0, ENV_TOP);
 }
 const teams = (SOURCE === 'meta' ? metaTeams() : SOURCE === 'env' ? envTeams() : JSON.parse(readFileSync(seasonCfg.teams, 'utf8')).sort((a: any, b: any) => a.rank - b.rank))
@@ -87,7 +87,7 @@ for (const team of teams) for (const party of parties) items.push({ party, team 
 const mine = items.filter((_, i) => i % SHARDS === SHARD);
 console.log(`対象：パーティ ${parties.length}、構築 ${teams.length}、試合の打ち方 ${PLAY === 'hidden' ? '相手の型が見えない前提' : '両者が型を知っている'}、この分担の仕事 ${mine.length}、手伝い ${THREADS}、${MINUTES}分で区切る`);
 
-interface Saved { party: string; partyKey: string; mons?: string[]; carried?: string[]; showdown?: string; team: { rank: number; season: string; species: string[]; ids?: number[] }; ai: typeof AI; n: number[]; w: number[]; level: number; done: boolean; games: number; seconds: number; solution?: any; updatedAt: string }
+interface Saved { party: string; partyKey: string; mons?: string[]; carried?: string[]; showdown?: string; team: { rank: number; season: string; species: string[]; ids?: number[]; keys?: string[] }; ai: typeof AI; n: number[]; w: number[]; level: number; done: boolean; games: number; seconds: number; solution?: any; updatedAt: string }
 // パーティの中身（6匹の型）が同じかどうかの目印。名前や印を変えただけでは作り直さない
 const partyKey = (party: any) => keyOf(party.mons);
 // 表のファイル：M-7 は <順位>.json（最初に作った形のまま）、ほかのシーズンは m<番号>-<順位>.json。前のシーズンの表は残す
@@ -145,7 +145,9 @@ function save(s: Saved, party: any, team: any) {
   // 1匹ずつの型の目印：後でパーティの一部を変えたとき、変えていないポケモンの組の試合を引き継ぐため
   s.mons = monKeys(party.mons);
   // 相手の型の番号（data/meta/pool.json）：表の試合を相性の式の材料にするとき、相手の型を引くため（tools/meta/table-source.ts）
-  if (team.ids) s.team = { ...s.team, ids: team.ids };
+  // 画像から読んだ型をそのまま使う構築（EV-9b）は、一覧にない型なので、1匹ずつの目印を残す
+  if (team.exact) s.team = { ...s.team, keys: monKeys(team.mons) };
+  else if (team.ids) s.team = { ...s.team, ids: team.ids };
   if (!s.carried?.length) delete s.carried;
   writeFileSync(fileOf(party, team), JSON.stringify(s));
 }
