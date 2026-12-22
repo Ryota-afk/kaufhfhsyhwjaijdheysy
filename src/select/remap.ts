@@ -47,3 +47,22 @@ export function unpackCarry(c: Carry): TableStats {
   c.rows.forEach((r, i) => { for (let col = 0; col < SIZE; col++) { n[r * SIZE + col] = c.n[i][col]; w[r * SIZE + col] = c.w[i][col]; } });
   return { n, w };
 }
+
+/** 相手の並びを、表に書いてある種族の並びにそろえる添字（items の何番目を、表の何番目に置くか）。同じ6匹でなければ null。
+ *  同じ6匹でも並びの違う構築が、同じ表の番号になる（番号は型の番号を並べ替えて作る）。並びを無視して試合を足すと、列の意味がずれる */
+export function alignOrder(species: string[], tableSpecies: string[]): number[] | null {
+  if (species.length !== tableSpecies.length) return null;
+  const left = species.map((s, i) => ({ s, i })), out: number[] = [];
+  for (const t of tableSpecies) { const k = left.findIndex(x => x.s === t); if (k < 0) return null; out.push(left.splice(k, 1)[0].i); }
+  return out;
+}
+
+/** 相手の列を並べ替える：order[j] は、新しい並びの j 番目が元の並びの何番目か */
+export function permuteCols(st: TableStats, order: number[]): TableStats {
+  const n = new Array(SIZE * SIZE).fill(0), w = new Array(SIZE * SIZE).fill(0);
+  for (let c = 0; c < SIZE; c++) {
+    const { trio, lead } = pickOf(c), oc = indexOf(trio.map(j => order[j]), order[lead]);
+    for (let r = 0; r < SIZE; r++) { n[r * SIZE + c] = st.n[r * SIZE + oc]; w[r * SIZE + c] = st.w[r * SIZE + oc]; }
+  }
+  return { n, w };
+}

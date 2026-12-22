@@ -62,3 +62,16 @@ test('使える試合：目印のある前の表は写し、引き継ぎは1回�
   assert.equal(added.n.reduce((a, b) => a + b), 30 * SIZE + 1);
   assert.equal(usableStats({ ...cur, carried: ['old'] }, carry, 'new', keysNew, ai)!.n.reduce((a, b) => a + b), 1);
 });
+
+import { alignOrder, permuteCols } from '../src/select/remap.ts';
+test('相手の並びが違う表は、列を並べ替えて同じ相手の選び方にそろえる', () => {
+  const oldSp = ['A', 'B', 'C', 'D', 'E', 'F'], newSp = ['A', 'F', 'D', 'B', 'E', 'C'];
+  const order = alignOrder(oldSp, newSp)!;
+  assert.deepEqual(order.map(i => oldSp[i]), newSp);
+  assert.equal(alignOrder(oldSp, ['A', 'B', 'C', 'D', 'E', 'X']), null);
+  const st = emptyStats(); for (let k = 0; k < SIZE * SIZE; k++) { st.n[k] = k + 1; st.w[k] = k / 2; }
+  const out = permuteCols(st, order);
+  const label = (sp: string[], c: number) => { const p = pickOf(c); return p.trio.map(i => sp[i]).sort().join('') + '/' + sp[p.lead]; };
+  const oldAt = new Map([...Array(SIZE).keys()].map(c => [label(oldSp, c), c]));
+  for (let c = 0; c < SIZE; c++) { assert.equal(out.n[7 * SIZE + c], st.n[7 * SIZE + oldAt.get(label(newSp, c))!]); assert.equal(out.w[7 * SIZE + c], st.w[7 * SIZE + oldAt.get(label(newSp, c))!]); }
+});

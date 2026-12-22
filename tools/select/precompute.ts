@@ -18,7 +18,7 @@ import { Worker } from 'node:worker_threads';
 import { loadShowdown, showdownCommit, FORMAT } from '../showdown/load.ts';
 import { emptyStats, nextWork, solveTable, allowedRows, SIZE, type TableStats } from '../../src/select/table.ts';
 import { TABLE_FAINT } from '../../src/select/cell.ts';
-import { monKeys } from '../../src/select/remap.ts';
+import { monKeys, alignOrder } from '../../src/select/remap.ts';
 import { loadCarry, usableStats } from './carry-lib.ts';
 
 const arg = (name: string, d: string) => { const i = process.argv.indexOf(`--${name}`); return i >= 0 ? process.argv[i + 1] : d; };
@@ -76,7 +76,7 @@ function envTeams(): any[] {
   const src = existsSync(tf) ? JSON.parse(readFileSync(tf, 'utf8')).teams : existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')).teams : null;
   if (!src) return [];
   const pool = JSON.parse(readFileSync('data/meta/pool.json', 'utf8')).sets;
-  return src.map((t: any) => ({ rank: envTableNo(t.ids), season: 'env', weight: Math.max(t.now, t.future), mons: t.ids.map((id: number) => plainSet(pool[id])) }))
+  return src.map((t: any) => ({ rank: envTableNo(t.ids), season: 'env', weight: Math.max(t.now, t.future), ids: t.ids, mons: t.ids.map((id: number) => plainSet(pool[id])) }))
     .sort((a: any, b: any) => b.weight - a.weight).slice(0, ENV_TOP);
 }
 const teams = (SOURCE === 'meta' ? metaTeams() : SOURCE === 'env' ? envTeams() : JSON.parse(readFileSync(seasonCfg.teams, 'utf8')).sort((a: any, b: any) => a.rank - b.rank))
@@ -87,13 +87,18 @@ for (const team of teams) for (const party of parties) items.push({ party, team 
 const mine = items.filter((_, i) => i % SHARDS === SHARD);
 console.log(`対象：パーティ ${parties.length}、構築 ${teams.length}、試合の打ち方 ${PLAY === 'hidden' ? '相手の型が見えない前提' : '両者が型を知っている'}、この分担の仕事 ${mine.length}、手伝い ${THREADS}、${MINUTES}分で区切る`);
 
-interface Saved { party: string; partyKey: string; mons?: string[]; carried?: string[]; showdown?: string; team: { rank: number; season: string; species: string[] }; ai: typeof AI; n: number[]; w: number[]; level: number; done: boolean; games: number; seconds: number; solution?: any; updatedAt: string }
+interface Saved { party: string; partyKey: string; mons?: string[]; carried?: string[]; showdown?: string; team: { rank: number; season: string; species: string[]; ids?: number[] }; ai: typeof AI; n: number[]; w: number[]; level: number; done: boolean; games: number; seconds: number; solution?: any; updatedAt: string }
 // パーティの中身（6匹の型）が同じかどうかの目印。名前や印を変えただけでは作り直さない
 const partyKey = (party: any) => keyOf(party.mons);
 // 表のファイル：M-7 は <順位>.json（最初に作った形のまま）、ほかのシーズンは m<番号>-<順位>.json。前のシーズンの表は残す
 const fileOf = (party: any, team: any) => `${OUT}/${party.id}/${team.season === 'M-7' ? '' : `${String(team.season).toLowerCase().replace('-', '')}-`}${team.rank}.json`;
 function load(party: any, team: any): Saved {
   const f = fileOf(party, team);
+  // 保存した表がある相手は、表に書いてある並びにそろえる（同じ6匹で並びだけ違う構築が、同じ番号になるため。src/select/remap.ts の alignOrder）
+  if (existsSync(f)) {
+    const order = alignOrder(team.mons.map((m: any) => m.species), JSON.parse(readFileSync(f, 'utf8')).team.species);
+    if (order) { team.mons = order.map(i => team.mons[i]); if (team.ids) team.ids = order.map(i => team.ids[i]); }
+  }
   const fresh: Saved = { party: party.id, partyKey: partyKey(party), showdown: SHOWDOWN, team: { rank: team.rank, season: team.season, species: team.mons.map((m: any) => m.species) }, ai: AI, ...emptyStats(), level: 0, done: false, games: 0, seconds: 0, updatedAt: '' };
   // パーティの一部を変えたとき：型が変わっていないポケモンだけの組の試合を引き継ぐ（src/select/remap.ts、tools/select/carry-lib.ts。2026-12-21 利用者の承認「いいよ」）
   const dir = `${OUT}/${party.id}`, name = f.slice(dir.length + 1), carry = loadCarry(dir, name), keys = monKeys(party.mons);
@@ -139,6 +144,8 @@ function save(s: Saved, party: any, team: any) {
   s.updatedAt = new Date().toISOString();
   // 1匹ずつの型の目印：後でパーティの一部を変えたとき、変えていないポケモンの組の試合を引き継ぐため
   s.mons = monKeys(party.mons);
+  // 相手の型の番号（data/meta/pool.json）：表の試合を相性の式の材料にするとき、相手の型を引くため（tools/meta/table-source.ts）
+  if (team.ids) s.team = { ...s.team, ids: team.ids };
   if (!s.carried?.length) delete s.carried;
   writeFileSync(fileOf(party, team), JSON.stringify(s));
 }
