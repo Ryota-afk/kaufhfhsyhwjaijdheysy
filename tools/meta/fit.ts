@@ -18,8 +18,9 @@ const arg = (k: string, dflt: string) => { const i = process.argv.indexOf('--' +
 const WRITE = process.argv.includes('--write'), DS = arg('ds', '0,2,4,8').split(',').map(Number), EPOCHS = Number(arg('epochs', '15'));
 const DIR = arg('dir', 'data/meta/games');
 // 表の試合を足した式の作り方（2026-12-22 に、確かめ用の試合で決めた。docs/plan.md の EV-3）：
-// L2 は元の10倍。TABLE_SCALE は、見積もりを五分のほうへ縮める倍率。TABLE_MAX は、足す試合の上限（時間が延びすぎないため。超えたら等間隔に間引く）
-const TABLE_L2 = 1e-3, TABLE_SCALE = 0.7, TABLE_MAX = 3e6, CHECK = 'data/env/check-games.txt';
+// L2 は元の10倍。TABLE_SCALE は、見積もりを五分のほうへ縮める倍率。TABLE_MAX は、足す試合の上限（時間が延びすぎないため。超えたら等間隔に間引く）。
+// BASE_SCALE は、表の試合を足さずに縮めるだけの式（表の試合を足した分の良さを、縮めた分と分けて記録するため。使うのは足した式か、元の式）
+const TABLE_L2 = 1e-3, TABLE_SCALE = 0.7, BASE_SCALE = 0.5, TABLE_MAX = 3e6, CHECK = 'data/env/check-games.txt';
 const pool = JSON.parse(readFileSync('data/meta/pool.json', 'utf8')).sets;
 const n = pool.length;
 const files = existsSync(DIR) ? readdirSync(DIR).filter(f => f.endsWith('.txt')).sort() : [];
@@ -56,10 +57,11 @@ if (WRITE) {
     const extra: Game[] = []; for (let x = 0; x < src.games.length; x += step) extra.push(src.games[Math.floor(x)]);
     const joint = scaleModel(trimModel(fitMeta([...games, ...extra], src.extra.total, { d: D, epochs: EPOCHS, l2: TABLE_L2, l2uv: TABLE_L2 }), n), TABLE_SCALE);
     const c = compareOn(check, base, joint);
+    const shrunk = compareOn(check, scaleModel(base, BASE_SCALE), joint);
     const adopted = c.diff + 2 * c.se < 0;
     if (adopted) m = joint;
-    tables = { tables: src.tables, skipped: src.skipped, games: extra.length, l2: TABLE_L2, scale: TABLE_SCALE, check: c, adopted, seconds: (Date.now() - t1) / 1000 };
-    console.log(`選出の表の試合 ${extra.length}（表 ${src.tables}、使えない表 ${src.skipped}）を足した式：環境の構築どうし ${c.n}試合の損失 ${c.lossA.toFixed(4)} → ${c.lossB.toFixed(4)}（差 ${c.diff.toFixed(4)} ± ${c.se.toFixed(4)}）。${adopted ? '足した式を使う' : '足さない式を使う'}`);
+    tables = { tables: src.tables, skipped: src.skipped, games: extra.length, l2: TABLE_L2, scale: TABLE_SCALE, check: c, vsShrunkOnly: { scale: BASE_SCALE, ...shrunk }, adopted, seconds: (Date.now() - t1) / 1000 };
+    console.log(`選出の表の試合 ${extra.length}（表 ${src.tables}、使えない表 ${src.skipped}）を足した式：環境の構築どうし ${c.n}試合の損失 ${c.lossA.toFixed(4)} → ${c.lossB.toFixed(4)}（差 ${c.diff.toFixed(4)} ± ${c.se.toFixed(4)}。元の式を縮めるだけなら ${shrunk.lossA.toFixed(4)}）。${adopted ? '足した式を使う' : '足さない式を使う'}`);
   } else console.log('選出の表の試合か、確かめ用の試合がないので、足さない式を使う');
   const r4 = (x: number) => Math.round(x * 1e4) / 1e4;
   writeFileSync('data/meta/model.json', JSON.stringify({ ...m, bias: r4(m.bias), s: m.s.map(r4), l: m.l.map(r4), u: m.u.map(r => r.map(r4)), v: m.v.map(r => r.map(r4)), games: games.length, tableGames: tables?.adopted ? tables.games : 0, fittedAt: new Date().toISOString() }));
