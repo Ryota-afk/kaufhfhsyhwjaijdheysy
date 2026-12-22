@@ -3,7 +3,7 @@
 // 書き出すときに外す（trimModel）。環境の構築の型の番号は、表に書いてある並び（ids）を使う。
 import { pickOf } from '../select/cell.ts';
 import { SIZE, type TableStats } from '../select/table.ts';
-import type { Game, MetaModel } from './model.ts';
+import { winProb, type Game, type MetaModel } from './model.ts';
 
 /** 一覧の外の型に番号をつける。同じ型（1匹ずつの目印が同じ）は、パーティや表が違っても同じ番号 */
 export class ExtraSets {
@@ -28,4 +28,18 @@ export function tableGames(st: TableStats, ours: number[], theirs: number[]): Ga
 /** 一覧の外の型を外す（番号は一覧の型が先頭なので、先頭 n 個だけ残す） */
 export function trimModel(m: MetaModel, n: number): MetaModel {
   return { ...m, n, s: m.s.slice(0, n), l: m.l.slice(0, n), u: m.u.slice(0, n), v: m.v.slice(0, n) };
+}
+
+/** 勝ちやすさ（ロジット）を c 倍にする。c＜1 で、見積もりを五分のほうへ縮める（相性は u と v の積なので、それぞれ √c 倍） */
+export function scaleModel(m: MetaModel, c: number): MetaModel {
+  const q = Math.sqrt(c), v1 = (x: number[]) => x.map(v => v * c), v2 = (x: number[][]) => x.map(r => r.map(v => v * q));
+  return { ...m, bias: m.bias * c, s: v1(m.s), l: v1(m.l), u: v2(m.u), v: v2(m.v) };
+}
+
+/** 2つの式を同じ試合で比べる：1試合あたりの対数の損失と、差（b−a）の平均・標準誤差。左右の差（bias）は入れない（環境を回すときと同じ使い方） */
+export function compareOn(games: Game[], a: MetaModel, b: MetaModel): { n: number; lossA: number; lossB: number; diff: number; se: number } {
+  const loss = (m: MetaModel, g: Game) => { const p = Math.min(1 - 1e-9, Math.max(1e-9, winProb(m, g.a, g.b))); return -(g.y * Math.log(p) + (1 - g.y) * Math.log(1 - p)); };
+  const la = games.map(g => loss(a, g)), lb = games.map(g => loss(b, g)), d = lb.map((x, i) => x - la[i]);
+  const avg = (x: number[]) => x.reduce((p, q) => p + q, 0) / x.length, m = avg(d);
+  return { n: games.length, lossA: avg(la), lossB: avg(lb), diff: m, se: Math.sqrt(avg(d.map(x => (x - m) ** 2)) / d.length) };
 }
