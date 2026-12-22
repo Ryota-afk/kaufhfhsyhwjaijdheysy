@@ -1,7 +1,7 @@
 {
  "note": "種族の使われ方（構築に入る割合）の見積もり。ゲーム内の順位を、順位→割合の表（data/env/rank-fit.json）で割合に直した。％はゲームのデータにはなく、見積もり",
  "source": "Battle data provided by Pokémon Champions Battle Data (https://championsbattledata.com/)",
- "date": "2026-12-21",
+ "date": "2026-12-22",
  "season": "M9",
  "species": 288,
  "usage": [
@@ -236,12 +236,12 @@
    "share": 0.0357
   },
   {
-   "id": "ceruledge",
+   "id": "staraptor",
    "rank": 47,
    "share": 0.0357
   },
   {
-   "id": "staraptor",
+   "id": "ceruledge",
    "rank": 48,
    "share": 0.0347
   },
@@ -471,12 +471,12 @@
    "share": 0.0056
   },
   {
-   "id": "araquanid",
+   "id": "kleavor",
    "rank": 94,
    "share": 0.0056
   },
   {
-   "id": "kleavor",
+   "id": "araquanid",
    "rank": 95,
    "share": 0.0056
   },
@@ -546,17 +546,17 @@
    "share": 0.0035
   },
   {
-   "id": "emboar",
+   "id": "toucannon",
    "rank": 109,
    "share": 0.0035
   },
   {
-   "id": "toucannon",
+   "id": "sinistcha",
    "rank": 110,
    "share": 0.0035
   },
   {
-   "id": "sinistcha",
+   "id": "emboar",
    "rank": 111,
    "share": 0.0035
   },
@@ -681,22 +681,22 @@
    "share": 0.001
   },
   {
-   "id": "houndstone",
+   "id": "eelektross",
    "rank": 136,
    "share": 0.001
   },
   {
-   "id": "eelektross",
+   "id": "houndstone",
    "rank": 137,
    "share": 0.001
   },
   {
-   "id": "tatsugiristretchy",
+   "id": "talonflame",
    "rank": 138,
    "share": 0.001
   },
   {
-   "id": "talonflame",
+   "id": "tatsugiristretchy",
    "rank": 139,
    "share": 0.001
   },
@@ -731,12 +731,12 @@
    "share": 0.001
   },
   {
-   "id": "beedrill",
+   "id": "inteleon",
    "rank": 146,
    "share": 0.001
   },
   {
-   "id": "inteleon",
+   "id": "beedrill",
    "rank": 147,
    "share": 0.001
   },
@@ -751,7 +751,7 @@
    "share": 0.0009
   },
   {
-   "id": "cofagrigus",
+   "id": "runerigus",
    "rank": 150,
    "share": 0.0009
   },
@@ -761,12 +761,12 @@
    "share": 0.0009
   },
   {
-   "id": "runerigus",
+   "id": "scrafty",
    "rank": 152,
    "share": 0.0009
   },
   {
-   "id": "scrafty",
+   "id": "cofagrigus",
    "rank": 153,
    "share": 0.0009
   },
@@ -841,12 +841,12 @@
    "share": 0.0003
   },
   {
-   "id": "vileplume",
+   "id": "hawlucha",
    "rank": 168,
    "share": 0.0003
   },
   {
-   "id": "hawlucha",
+   "id": "vileplume",
    "rank": 169,
    "share": 0.0003
   },
@@ -976,12 +976,12 @@
    "share": 0.0003
   },
   {
-   "id": "seviper",
+   "id": "abomasnow",
    "rank": 195,
    "share": 0.0003
   },
   {
-   "id": "abomasnow",
+   "id": "seviper",
    "rank": 196,
    "share": 0.0003
   },
@@ -1081,12 +1081,12 @@
    "share": 0
   },
   {
-   "id": "leafeon",
+   "id": "torterra",
    "rank": 216,
    "share": 0
   },
   {
-   "id": "torterra",
+   "id": "leafeon",
    "rank": 217,
    "share": 0
   },
@@ -1131,12 +1131,12 @@
    "share": 0
   },
   {
-   "id": "toxicroak",
+   "id": "typhlosion",
    "rank": 226,
    "share": 0
   },
   {
-   "id": "typhlosion",
+   "id": "toxicroak",
    "rank": 227,
    "share": 0
   },
@@ -1176,12 +1176,12 @@
    "share": 0
   },
   {
-   "id": "liepard",
+   "id": "farigiraf",
    "rank": 235,
    "share": 0
   },
   {
-   "id": "farigiraf",
+   "id": "liepard",
    "rank": 236,
    "share": 0
   },
@@ -1256,12 +1256,12 @@
    "share": 0
   },
   {
-   "id": "gourgeistsuper",
+   "id": "falinks",
    "rank": 251,
    "share": 0
   },
   {
-   "id": "falinks",
+   "id": "gourgeistsuper",
    "rank": 252,
    "share": 0
   },
@@ -1336,12 +1336,12 @@
    "share": 0
   },
   {
-   "id": "lycanrocmidnight",
+   "id": "appletun",
    "rank": 267,
    "share": 0
   },
   {
-   "id": "appletun",
+   "id": "lycanrocmidnight",
    "rank": 268,
    "share": 0
   },
@@ -1366,12 +1366,12 @@
    "share": 0
   },
   {
-   "id": "simipour",
+   "id": "farfetchd",
    "rank": 273,
    "share": 0
   },
   {
-   "id": "farfetchd",
+   "id": "simipour",
    "rank": 274,
    "share": 0
   },
