@@ -41,3 +41,16 @@ export function teamFromText(text: string, dict: NameDict): string[] | null {
   const sp = findSpecies(text, dict);
   return sp.length === 6 ? sp : null;
 }
+
+/** 投稿の文字から、ダブルバトルの話と分かるか */
+export const isDoublesText = (text: string): boolean => /ダブル(?!ウイング|アタック|チョップ)|VGC|doubles/i.test(text.normalize('NFKC'));
+
+// まもる系の技と、味方がいないと意味のない技（シングルの上位構築206件〔M-7〕で、まもる系を持つポケモンが3匹以上なのは2件、下の技は0件。2026-12-22）
+const PROTECT = new Set(['protect', 'detect', 'spikyshield', 'kingsshield', 'silktrap', 'burningbulwark', 'banefulbunker']);
+const ALLY = new Set(['followme', 'ragepowder', 'helpinghand', 'allyswitch', 'coaching', 'wideguard', 'quickguard', 'decorate']);
+/** 6匹の技から、ダブルの構築と見えるか */
+export function looksDoubles(mons: { moves?: string[] }[]): boolean {
+  const mv = mons.map(m => m.moves ?? []);
+  const prot = mv.filter(l => l.some(x => PROTECT.has(x))).length;
+  return prot >= 3 || mv.flat().some(x => ALLY.has(x)) || (prot >= 2 && mv.flat().includes('tailwind'));
+}
