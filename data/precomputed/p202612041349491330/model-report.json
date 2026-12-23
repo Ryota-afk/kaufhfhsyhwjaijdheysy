@@ -464,6 +464,67 @@
    ],
    "adopted": true,
    "reason": "最初の記録"
+  },
+  {
+   "at": "2026-12-23T12:40:40.044Z",
+   "partyKey": "39b0fcaf5b3ddd3c",
+   "faint": "search",
+   "fit": {
+    "row": true,
+    "oppPair": true
+   },
+   "tables": 693,
+   "games": 1055614,
+   "folds": 5,
+   "loss": {
+    "model": 0.5187,
+    "row": 0.6128,
+    "const": 0.6163
+   },
+   "top3": {
+    "model": 596,
+    "row": 389,
+    "n": 692
+   },
+   "calib": [
+    {
+     "from": 0,
+     "to": 0.3,
+     "games": 29869,
+     "predicted": 0.2317,
+     "actual": 0.1896
+    },
+    {
+     "from": 0.3,
+     "to": 0.45,
+     "games": 84698,
+     "predicted": 0.3866,
+     "actual": 0.3427
+    },
+    {
+     "from": 0.45,
+     "to": 0.55,
+     "games": 104277,
+     "predicted": 0.5039,
+     "actual": 0.4679
+    },
+    {
+     "from": 0.55,
+     "to": 0.7,
+     "games": 253968,
+     "predicted": 0.6313,
+     "actual": 0.6186
+    },
+    {
+     "from": 0.7,
+     "to": 1,
+     "games": 582802,
+     "predicted": 0.823,
+     "actual": 0.8433
+    }
+   ],
+   "adopted": false,
+   "reason": "前に使い始めた式の当たり具合（0.5082）より 0.01 より大きく悪い（0.5187）"
   }
  ]
 }
