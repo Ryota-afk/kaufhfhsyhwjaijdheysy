@@ -1,7 +1,7 @@
 {
  "note": "種族の使われ方（構築に入る割合）の見積もり。ゲーム内の順位を、順位→割合の表（data/env/rank-fit.json）で割合に直した。％はゲームのデータにはなく、見積もり",
  "source": "Battle data provided by Pokémon Champions Battle Data (https://championsbattledata.com/)",
- "date": "2026-12-23",
+ "date": "2026-12-24",
  "season": "M9",
  "species": 288,
  "usage": [
