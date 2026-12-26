@@ -4,8 +4,8 @@
  "minWeight": null,
  "top": 200,
  "tables": 200,
- "finished": 193,
- "done": false,
+ "finished": 200,
+ "done": true,
  "list": [
   {
    "file": "data/precomputed/p202612041349491330/env-730292090.json",
@@ -730,8 +730,8 @@
   {
    "file": "data/precomputed/p202612041349491330/env-869116606.json",
    "weight": 0.001824,
-   "done": false,
-   "games": 400
+   "done": true,
+   "games": 2160
   },
   {
    "file": "data/precomputed/p202612041349491330/env-787138397.json",
@@ -946,8 +946,8 @@
   {
    "file": "data/precomputed/p202612041349491330/env-688263299.json",
    "weight": 0.001456,
-   "done": false,
-   "games": 0
+   "done": true,
+   "games": 2160
   },
   {
    "file": "data/precomputed/p202612041349491330/env-190780201.json",
@@ -1018,8 +1018,8 @@
   {
    "file": "data/precomputed/p202612041349491330/env-750643430.json",
    "weight": 0.001396,
-   "done": false,
-   "games": 0
+   "done": true,
+   "games": 2160
   },
   {
    "file": "data/precomputed/p202612041349491330/env-247853452.json",
@@ -1066,14 +1066,14 @@
   {
    "file": "data/precomputed/p202612041349491330/env-368158574.json",
    "weight": 0.001279,
-   "done": false,
-   "games": 1627
+   "done": true,
+   "games": 2160
   },
   {
    "file": "data/precomputed/p202612041349491330/env-346597339.json",
    "weight": 0.001266,
-   "done": false,
-   "games": 1102
+   "done": true,
+   "games": 2160
   },
   {
    "file": "data/precomputed/p202612041349491330/env-849504155.json",
@@ -1090,8 +1090,8 @@
   {
    "file": "data/precomputed/p202612041349491330/env-776703975.json",
    "weight": 0.001232,
-   "done": false,
-   "games": 0
+   "done": true,
+   "games": 2160
   },
   {
    "file": "data/precomputed/p202612041349491330/env-609320820.json",
@@ -1162,8 +1162,8 @@
   {
    "file": "data/precomputed/p202612041349491330/env-896305710.json",
    "weight": 0.001161,
-   "done": false,
-   "games": 0
+   "done": true,
+   "games": 2160
   },
   {
    "file": "data/precomputed/p202612041349491330/env-123406092.json",
@@ -1208,5 +1208,5 @@
    "games": 2160
   }
  ],
- "at": "2026-12-26T17:38:49.878Z"
+ "at": "2026-12-26T22:41:48.246Z"
 }
