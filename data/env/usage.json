@@ -1,7 +1,7 @@
 {
  "note": "種族の使われ方（構築に入る割合）の見積もり。ゲーム内の順位を、順位→割合の表（data/env/rank-fit.json）で割合に直した。％はゲームのデータにはなく、見積もり",
  "source": "Battle data provided by Pokémon Champions Battle Data (https://championsbattledata.com/)",
- "date": "2026-12-26",
+ "date": "2026-12-27",
  "season": "M9",
  "species": 288,
  "usage": [
@@ -236,12 +236,12 @@
    "share": 0.0357
   },
   {
-   "id": "ceruledge",
+   "id": "indeedee",
    "rank": 47,
    "share": 0.0357
   },
   {
-   "id": "indeedee",
+   "id": "ceruledge",
    "rank": 48,
    "share": 0.0347
   },
@@ -536,12 +536,12 @@
    "share": 0.0035
   },
   {
-   "id": "toucannon",
+   "id": "sinistcha",
    "rank": 107,
    "share": 0.0035
   },
   {
-   "id": "sinistcha",
+   "id": "toucannon",
    "rank": 108,
    "share": 0.0035
   },
@@ -631,12 +631,12 @@
    "share": 0.001
   },
   {
-   "id": "vaporeon",
+   "id": "politoed",
    "rank": 126,
    "share": 0.001
   },
   {
-   "id": "politoed",
+   "id": "vaporeon",
    "rank": 127,
    "share": 0.001
   },
@@ -656,12 +656,12 @@
    "share": 0.001
   },
   {
-   "id": "overqwil",
+   "id": "arcanine",
    "rank": 131,
    "share": 0.001
   },
   {
-   "id": "arcanine",
+   "id": "overqwil",
    "rank": 132,
    "share": 0.001
   },
@@ -771,12 +771,12 @@
    "share": 0.0009
   },
   {
-   "id": "runerigus",
+   "id": "grapploct",
    "rank": 154,
    "share": 0.0009
   },
   {
-   "id": "grapploct",
+   "id": "runerigus",
    "rank": 155,
    "share": 0.0009
   },
@@ -786,12 +786,12 @@
    "share": 0.0009
   },
   {
-   "id": "cryogonal",
+   "id": "kommoo",
    "rank": 157,
    "share": 0.0009
   },
   {
-   "id": "kommoo",
+   "id": "cryogonal",
    "rank": 158,
    "share": 0.0009
   },
@@ -1091,12 +1091,12 @@
    "share": 0
   },
   {
-   "id": "leafeon",
+   "id": "drampa",
    "rank": 218,
    "share": 0
   },
   {
-   "id": "drampa",
+   "id": "leafeon",
    "rank": 219,
    "share": 0
   },
@@ -1121,12 +1121,12 @@
    "share": 0
   },
   {
-   "id": "audino",
+   "id": "luxray",
    "rank": 224,
    "share": 0
   },
   {
-   "id": "luxray",
+   "id": "audino",
    "rank": 225,
    "share": 0
   },
@@ -1176,12 +1176,12 @@
    "share": 0
   },
   {
-   "id": "liepard",
+   "id": "pangoro",
    "rank": 235,
    "share": 0
   },
   {
-   "id": "pangoro",
+   "id": "liepard",
    "rank": 236,
    "share": 0
   },
@@ -1346,12 +1346,12 @@
    "share": 0
   },
   {
-   "id": "flapple",
+   "id": "mabosstiff",
    "rank": 269,
    "share": 0
   },
   {
-   "id": "mabosstiff",
+   "id": "flapple",
    "rank": 270,
    "share": 0
   },
@@ -1411,12 +1411,12 @@
    "share": 0
   },
   {
-   "id": "gogoat",
+   "id": "simisage",
    "rank": 282,
    "share": 0
   },
   {
-   "id": "simisage",
+   "id": "gogoat",
    "rank": 283,
    "share": 0
   },
