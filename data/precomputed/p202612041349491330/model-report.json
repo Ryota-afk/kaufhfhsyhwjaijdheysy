@@ -647,6 +647,67 @@
    ],
    "adopted": false,
    "reason": "前に使い始めた式の当たり具合（0.5082）より 0.01 より大きく悪い（0.5213）"
+  },
+  {
+   "at": "2026-12-27T13:06:47.211Z",
+   "partyKey": "39b0fcaf5b3ddd3c",
+   "faint": "search",
+   "fit": {
+    "row": true,
+    "oppPair": true
+   },
+   "tables": 992,
+   "games": 1732591,
+   "folds": 5,
+   "loss": {
+    "model": 0.5217,
+    "row": 0.6153,
+    "const": 0.6194
+   },
+   "top3": {
+    "model": 829,
+    "row": 524,
+    "n": 987
+   },
+   "calib": [
+    {
+     "from": 0,
+     "to": 0.3,
+     "games": 50521,
+     "predicted": 0.2307,
+     "actual": 0.1923
+    },
+    {
+     "from": 0.3,
+     "to": 0.45,
+     "games": 144163,
+     "predicted": 0.3862,
+     "actual": 0.3412
+    },
+    {
+     "from": 0.45,
+     "to": 0.55,
+     "games": 176608,
+     "predicted": 0.5037,
+     "actual": 0.4707
+    },
+    {
+     "from": 0.55,
+     "to": 0.7,
+     "games": 421742,
+     "predicted": 0.631,
+     "actual": 0.619
+    },
+    {
+     "from": 0.7,
+     "to": 1,
+     "games": 939557,
+     "predicted": 0.8221,
+     "actual": 0.8427
+    }
+   ],
+   "adopted": false,
+   "reason": "前に使い始めた式の当たり具合（0.5082）より 0.01 より大きく悪い（0.5217）"
   }
  ]
 }
