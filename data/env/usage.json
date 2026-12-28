@@ -1,7 +1,7 @@
 {
  "note": "種族の使われ方（構築に入る割合）の見積もり。ゲーム内の順位を、順位→割合の表（data/env/rank-fit.json）で割合に直した。％はゲームのデータにはなく、見積もり",
  "source": "Battle data provided by Pokémon Champions Battle Data (https://championsbattledata.com/)",
- "date": "2026-12-27",
+ "date": "2026-12-28",
  "season": "M9",
  "species": 288,
  "usage": [
@@ -806,12 +806,12 @@
    "share": 0.0009
   },
   {
-   "id": "chimecho",
+   "id": "heliolisk",
    "rank": 161,
    "share": 0.0009
   },
   {
-   "id": "heliolisk",
+   "id": "chimecho",
    "rank": 162,
    "share": 0.0003
   },
@@ -821,12 +821,12 @@
    "share": 0.0003
   },
   {
-   "id": "glaceon",
+   "id": "hawlucha",
    "rank": 164,
    "share": 0.0003
   },
   {
-   "id": "hawlucha",
+   "id": "glaceon",
    "rank": 165,
    "share": 0.0003
   },
@@ -976,12 +976,12 @@
    "share": 0.0003
   },
   {
-   "id": "golurk",
+   "id": "manectric",
    "rank": 195,
    "share": 0.0003
   },
   {
-   "id": "manectric",
+   "id": "golurk",
    "rank": 196,
    "share": 0.0003
   },
@@ -1011,12 +1011,12 @@
    "share": 0.0003
   },
   {
-   "id": "houndoom",
+   "id": "machamp",
    "rank": 202,
    "share": 0.0003
   },
   {
-   "id": "machamp",
+   "id": "houndoom",
    "rank": 203,
    "share": 0.0003
   },
@@ -1251,12 +1251,12 @@
    "share": 0
   },
   {
-   "id": "squawkabilly",
+   "id": "gourgeistsuper",
    "rank": 250,
    "share": 0
   },
   {
-   "id": "gourgeistsuper",
+   "id": "squawkabilly",
    "rank": 251,
    "share": 0
   },
@@ -1281,12 +1281,12 @@
    "share": 0
   },
   {
-   "id": "furfrou",
+   "id": "wyrdeer",
    "rank": 256,
    "share": 0
   },
   {
-   "id": "wyrdeer",
+   "id": "furfrou",
    "rank": 257,
    "share": 0
   },
@@ -1366,12 +1366,12 @@
    "share": 0
   },
   {
-   "id": "simipour",
+   "id": "passimian",
    "rank": 273,
    "share": 0
   },
   {
-   "id": "passimian",
+   "id": "simipour",
    "rank": 274,
    "share": 0
   },
@@ -1421,12 +1421,12 @@
    "share": 0
   },
   {
-   "id": "oranguru",
+   "id": "aromatisse",
    "rank": 284,
    "share": 0
   },
   {
-   "id": "aromatisse",
+   "id": "oranguru",
    "rank": 285,
    "share": 0
   },
