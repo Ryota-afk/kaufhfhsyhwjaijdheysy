@@ -1,7 +1,7 @@
 {
  "note": "種族の使われ方（構築に入る割合）の見積もり。ゲーム内の順位を、順位→割合の表（data/env/rank-fit.json）で割合に直した。％はゲームのデータにはなく、見積もり",
  "source": "Battle data provided by Pokémon Champions Battle Data (https://championsbattledata.com/)",
- "date": "2026-12-28",
+ "date": "2026-12-29",
  "season": "M9",
  "species": 288,
  "usage": [
@@ -666,12 +666,12 @@
    "share": 0.001
   },
   {
-   "id": "orthworm",
+   "id": "eelektross",
    "rank": 133,
    "share": 0.001
   },
   {
-   "id": "eelektross",
+   "id": "orthworm",
    "rank": 134,
    "share": 0.001
   },
@@ -681,12 +681,12 @@
    "share": 0.001
   },
   {
-   "id": "tatsugiridroopy",
+   "id": "houndstone",
    "rank": 136,
    "share": 0.001
   },
   {
-   "id": "houndstone",
+   "id": "tatsugiridroopy",
    "rank": 137,
    "share": 0.001
   },
@@ -871,12 +871,12 @@
    "share": 0.0003
   },
   {
-   "id": "rhyperior",
+   "id": "decidueyehisui",
    "rank": 174,
    "share": 0.0003
   },
   {
-   "id": "decidueyehisui",
+   "id": "rhyperior",
    "rank": 175,
    "share": 0.0003
   },
@@ -971,12 +971,12 @@
    "share": 0.0003
   },
   {
-   "id": "pinsir",
+   "id": "manectric",
    "rank": 194,
    "share": 0.0003
   },
   {
-   "id": "manectric",
+   "id": "pinsir",
    "rank": 195,
    "share": 0.0003
   },
@@ -991,12 +991,12 @@
    "share": 0.0003
   },
   {
-   "id": "forretress",
+   "id": "ampharos",
    "rank": 198,
    "share": 0.0003
   },
   {
-   "id": "ampharos",
+   "id": "forretress",
    "rank": 199,
    "share": 0.0003
   },
@@ -1071,12 +1071,12 @@
    "share": 0
   },
   {
-   "id": "pincurchin",
+   "id": "torterra",
    "rank": 214,
    "share": 0
   },
   {
-   "id": "torterra",
+   "id": "pincurchin",
    "rank": 215,
    "share": 0
   },
@@ -1236,12 +1236,12 @@
    "share": 0
   },
   {
-   "id": "falinks",
+   "id": "beartic",
    "rank": 247,
    "share": 0
   },
   {
-   "id": "beartic",
+   "id": "falinks",
    "rank": 248,
    "share": 0
   },
@@ -1396,12 +1396,12 @@
    "share": 0
   },
   {
-   "id": "castform",
+   "id": "gourgeistsmall",
    "rank": 279,
    "share": 0
   },
   {
-   "id": "gourgeistsmall",
+   "id": "castform",
    "rank": 280,
    "share": 0
   },
