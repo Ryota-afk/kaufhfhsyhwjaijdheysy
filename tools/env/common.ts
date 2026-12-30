@@ -2,10 +2,12 @@
 import { readFileSync } from 'node:fs';
 import type { PoolSet } from '../../src/meta/team.ts';
 import type { RankTable } from '../../src/env/usage.ts';
+import type { ExactSet } from '../../src/env/exact.ts';
 
 const toID = (s: string) => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
-export interface EnvTeam { src: string; ref: string; ids: number[] }
+/** mons・date：画像から読んだ型をそのまま持つ構築だけ（EV-9b）。ids はそのときも、相性の式で見積もるための近い型の番号 */
+export interface EnvTeam { src: string; ref: string; ids: number[]; mons?: ExactSet[]; date?: string }
 
 /**
  * 構築の最初の重み p0：上位構築は新しいシーズンほど重く（1シーズン古いごとに半分）、

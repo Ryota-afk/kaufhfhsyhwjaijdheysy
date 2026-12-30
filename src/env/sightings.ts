@@ -6,7 +6,8 @@
 // 上げる先の順位（20位・50位）と日数（14日）は、確かめた値ではなく決めた値。docs/plan.md の EV-10 に書いてある。
 import { rankShare, type RankTable } from './usage.ts';
 
-export interface SightingMon { species: string; item?: string; moves?: string[] }
+/** ability・evs・nature は、画像から読んだときだけ入る（tools/env/ocr_team.py） */
+export interface SightingMon { species: string; item?: string; moves?: string[]; ability?: string; evs?: Record<string, number>; nature?: string }
 export interface Sighting {
   id: string;
   /** 入れた日（YYYY-MM-DD、日本時間） */

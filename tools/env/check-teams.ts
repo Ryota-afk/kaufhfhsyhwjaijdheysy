@@ -10,7 +10,8 @@ const pool = JSON.parse(readFileSync('data/meta/pool.json', 'utf8')).sets;
 const { teams } = JSON.parse(readFileSync('data/env/teams.json', 'utf8'));
 let bad = 0;
 for (const t of teams) {
-  const sets = t.ids.map((id: number) => { const s = pool[id]; return { name: '', species: s.species, item: s.item, ability: s.ability, nature: s.nature, evs: s.evs, ivs: IVS, moves: s.moves, level: 50 }; });
+  // 画像から読んだ型をそのまま持つ構築（mons、EV-9b）は、その型で確かめる
+  const sets = (t.mons ?? t.ids.map((id: number) => pool[id])).map((s: any) => { return { name: '', species: s.species, item: s.item, ability: s.ability, nature: s.nature, evs: s.evs, ivs: IVS, moves: s.moves, level: 50 }; });
   const err = validator.validateTeam(sets as any);
   if (err) { bad++; if (bad <= 5) console.log(t.src, t.ref, err.slice(0, 3).join(' / ')); }
 }

@@ -10,6 +10,7 @@ import { emptyStats, solveTable, allowedRows, estimate, SIZE, type TableStats } 
 import { BenchModel } from '../infer/bench.ts';
 import { pickOf, indexOf as cellIndex, TABLE_FAINT } from '../select/cell.ts';
 import { partyKey, plainSet } from '../select/key.ts';
+import { alignOrder, permuteCols, addStats } from '../select/remap.ts';
 import { predictCell } from '../select/model.ts';
 import { likelySet } from '../select/likely.ts';
 import { mergePriors } from '../learn/merge.ts';
@@ -207,9 +208,10 @@ async function computeSelection(p: any, ids: string[]) {
   const sorted = [...ids].sort().join(',');
   // 同じ6匹の表が複数のシーズンにあれば、新しいシーズンのものを使う
   const seasonNo = (x: string) => Number(String(x ?? '').replace(/\D/g, '')) || 0;
-  const entry = (index?.tables ?? []).filter((t: any) => t.party === p.id && t.partyKey === key && t.species.map(toID).sort().join(',') === sorted && t.games > 0)
+  const entries = (index?.tables ?? []).filter((t: any) => t.party === p.id && t.partyKey === key && t.species.map(toID).sort().join(',') === sorted && t.games > 0)
     // 今の作り方（死に出しを探索で選ぶ）の表を先に、同じなら新しいシーズンを先に
-    .sort((a: any, b: any) => Number(b.faint === TABLE_FAINT) - Number(a.faint === TABLE_FAINT) || seasonNo(b.season) - seasonNo(a.season))[0];
+    .sort((a: any, b: any) => Number(b.faint === TABLE_FAINT) - Number(a.faint === TABLE_FAINT) || seasonNo(b.season) - seasonNo(a.season));
+  const entry = entries[0];
   const basis: string[] = [];
   let weakNote = '';
   let stats: TableStats = emptyStats(), species: string[] = ids, theirs: any[] = [];
@@ -217,7 +219,14 @@ async function computeSelection(p: any, ids: string[]) {
     const saved = await fetchJson(`${base}data/precomputed/${entry.file}`);
     if (saved) {
       stats = { n: saved.n, w: saved.w }; species = saved.team.species;
-      basis.push(`保存した${(saved.ai?.faint ?? 'random') === TABLE_FAINT ? '' : '古い作り方の（死に出しが無作為の）'}表（${saved.team.season === 'meta' ? `裏の計算で見つけた構築 ${saved.team.rank}番` : saved.team.season === 'env' ? '環境を回す仕組みで集めた構築' : `${saved.team.season} ${saved.team.rank}位の構築`}、${saved.games}試合${saved.done ? '' : '、まだ途中'}）`);
+      // 同じ6匹で型の違う環境の構築の表（画像から読んだ型の表など、EV-9b）があれば、試合を合わせる。相手の型はまだ分からないので、どちらの型もあり得るものとして扱う
+      let games0 = saved.games;
+      if (entry.season === 'env') for (const t of entries.slice(1).filter((t: any) => t.season === 'env' && t.faint === entry.faint)) {
+        const more = await fetchJson(`${base}data/precomputed/${t.file}`);
+        const order = more && alignOrder(more.team.species, species);
+        if (order) { stats = addStats(stats, permuteCols({ n: more.n, w: more.w }, order)); games0 += more.games; }
+      }
+      basis.push(`保存した${(saved.ai?.faint ?? 'random') === TABLE_FAINT ? '' : '古い作り方の（死に出しが無作為の）'}表（${saved.team.season === 'meta' ? `裏の計算で見つけた構築 ${saved.team.rank}番` : saved.team.season === 'env' ? '環境を回す仕組みで集めた構築' : `${saved.team.season} ${saved.team.rank}位の構築`}、${games0}試合${saved.done ? '' : '、まだ途中'}）`);
     }
   }
   const model = await fetchJson(`${base}data/precomputed/${p.id}/model.json`);
