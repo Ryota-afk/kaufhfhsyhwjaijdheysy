@@ -1,13 +1,13 @@
 {
  "note": "Bluesky の投稿の文字から読んだ構築（tools/env/bluesky.ts、EV-8）。url は投稿の場所、species は種族 id。投稿の文字は保存しない",
- "updatedAt": "2026-12-31T03:02:30.409Z",
+ "updatedAt": "2027-01-01T00:25:23.231Z",
  "queries": [
   "ポケチャン 構築",
   "ポケモンチャンピオンズ 構築",
   "チャンピオンズ 構築 シングル"
  ],
  "lastRun": {
-  "read": 220,
+  "read": 221,
   "withImages": 57,
   "added": 1,
   "failed": 0,
